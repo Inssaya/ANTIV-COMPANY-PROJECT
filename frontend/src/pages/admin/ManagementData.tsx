@@ -14,12 +14,12 @@ export default function ManagementData() {
       <PageHeader title="Data" subtitle="Import the catalogue and history, and trace every import, export and backup" />
 
       <section className="mgmt-block">
-        <h2 className="mgmt-block-title">📥 Import</h2>
+        <h2 className="mgmt-block-title">Import</h2>
         <Import />
       </section>
 
       <section className="mgmt-block">
-        <h2 className="mgmt-block-title">🗄️ Files &amp; backups</h2>
+        <h2 className="mgmt-block-title">Files &amp; backups</h2>
         <Files />
       </section>
     </ManagementSection>

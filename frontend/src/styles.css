@@ -1500,8 +1500,18 @@ input[type="checkbox"] {
   gap: var(--space-3);
 }
 .mgmt-hub-head h2 { flex: 1; }
-.mgmt-hub-head .icon { color: var(--text-muted); }
-.mgmt-hub-emoji { font-size: 22px; line-height: 1; }
+.mgmt-hub-head > svg { color: var(--text-muted); }
+.mgmt-hub-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-50);
+  color: var(--brand-600);
+  flex-shrink: 0;
+}
 .mgmt-hub-stats {
   margin-top: auto;
   display: flex;

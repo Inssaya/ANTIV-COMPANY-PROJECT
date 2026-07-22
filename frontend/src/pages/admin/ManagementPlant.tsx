@@ -16,12 +16,12 @@ export default function ManagementPlant() {
       <PageHeader title="Plant" subtitle="Catalogue, KPI targets and failure types" />
 
       <section className="mgmt-block">
-        <h2 className="mgmt-block-title">🏭 Catalogue</h2>
+        <h2 className="mgmt-block-title">Catalogue</h2>
         <Catalogue />
       </section>
 
       <section className="mgmt-block">
-        <h2 className="mgmt-block-title">🎯 KPI targets</h2>
+        <h2 className="mgmt-block-title">KPI targets</h2>
         <p className="muted mgmt-block-sub">
           The dashboard flags each KPI green or red against these. Most specific scope wins:
           equipment &gt; line &gt; project &gt; global.
@@ -30,7 +30,7 @@ export default function ManagementPlant() {
       </section>
 
       <section className="mgmt-block">
-        <h2 className="mgmt-block-title">⚡ Failure types</h2>
+        <h2 className="mgmt-block-title">Failure types</h2>
         <FailureTypes />
       </section>
     </ManagementSection>

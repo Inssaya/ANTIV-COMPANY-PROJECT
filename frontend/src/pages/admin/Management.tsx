@@ -99,7 +99,7 @@ export default function Management() {
         {MGMT_SECTIONS.map((s) => (
           <Link key={s.key} to={s.to} className="mgmt-hub-card card">
             <div className="mgmt-hub-head">
-              <span className="mgmt-hub-emoji" aria-hidden>{s.emoji}</span>
+              <span className="mgmt-hub-icon" aria-hidden><Icon name={s.icon} /></span>
               <h2>{s.label}</h2>
               <Icon name="chevronRight" size={18} />
             </div>

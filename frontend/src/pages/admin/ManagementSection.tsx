@@ -8,14 +8,13 @@ export const MGMT_SECTIONS: {
   key: string;
   label: string;
   icon: IconName;
-  emoji: string;
   blurb: string;
 }[] = [
-  { to: "/management/plant", key: "plant", label: "Plant", icon: "wrench", emoji: "🏭",
+  { to: "/management/plant", key: "plant", label: "Plant", icon: "wrench",
     blurb: "Projects, lines, machines — with their KPI targets and failure types." },
-  { to: "/management/users", key: "users", label: "Users", icon: "user", emoji: "👥",
+  { to: "/management/users", key: "users", label: "Users", icon: "user",
     blurb: "Accounts, roles and access." },
-  { to: "/management/data", key: "data", label: "Data", icon: "doc", emoji: "💾",
+  { to: "/management/data", key: "data", label: "Data", icon: "doc",
     blurb: "Import the workbook, and the trace of every import, export and backup." },
 ];
 
