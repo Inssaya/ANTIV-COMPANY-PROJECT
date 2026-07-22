@@ -28,7 +28,7 @@ You never install Python, Node, or PostgreSQL on your PC — Docker contains all
 **This is the only command you need 95% of the time:**
 
 ```powershell
-cd c:\Users\yassi\projectAntiv
+cd c:\Users\yassi\projectAntiv ,         note:: u should open ur own path , hda rh dyali ana  
 docker compose up -d --build
 ```
 

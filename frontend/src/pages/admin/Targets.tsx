@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import type { Equipment, KpiTarget, Line, Project } from "../../types";
+import { Button, Card, DataTable, EmptyState, Select, TextInput, type Column } from "../../ui";
 
 /** KPI target editor. Most specific scope wins: equipment > line > project > global. */
 export default function Targets() {
@@ -65,84 +66,107 @@ export default function Targets() {
     load();
   };
 
-  return (
-    <div>
-      <div className="card">
-        <h3>Set a KPI target</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
-          <div>
-            <label>Scope</label>
-            <select value={scopeType} onChange={(e) => { setScopeType(e.target.value as KpiTarget["scope_type"]); setScopeId(""); }}>
-              <option value="global">Global</option>
-              <option value="project">Project</option>
-              <option value="line">Line</option>
-              <option value="equipment">Equipment</option>
-            </select>
-          </div>
-          {scopeType !== "global" && (
-            <div>
-              <label>Which {scopeType}</label>
-              <select value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
-                <option value="">Select…</option>
-                {scopeOptions.map((o) => (
-                  <option key={o.id} value={o.id}>{o.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          <div>
-            <label>Availability ≥ (%)</label>
-            <input type="number" step="0.1" value={availability} onChange={(e) => setAvailability(e.target.value)} />
-          </div>
-          <div>
-            <label>MTTR ≤ (min)</label>
-            <input type="number" step="0.1" value={mttr} onChange={(e) => setMttr(e.target.value)} />
-          </div>
-          <div>
-            <label>MTBF ≥ (h)</label>
-            <input type="number" step="0.1" value={mtbf} onChange={(e) => setMtbf(e.target.value)} />
-          </div>
-          <div>
-            <label>Downtime rate ≤ (%)</label>
-            <input type="number" step="0.1" value={downtimeRate} onChange={(e) => setDowntimeRate(e.target.value)} />
-          </div>
+  const columns: Column<KpiTarget>[] = [
+    { key: "scope", header: "Scope", render: (t) => scopeName(t) },
+    {
+      key: "availability",
+      header: "Availability ≥",
+      align: "right",
+      render: (t) => (t.availability_target != null ? `${t.availability_target}%` : "—"),
+    },
+    { key: "mttr", header: "MTTR ≤ (min)", align: "right", render: (t) => t.mttr_target_minutes ?? "—" },
+    { key: "mtbf", header: "MTBF ≥ (h)", align: "right", render: (t) => t.mtbf_target_hours ?? "—" },
+    {
+      key: "downtime_rate",
+      header: "Downtime rate ≤",
+      align: "right",
+      render: (t) => (t.downtime_rate_target != null ? `${t.downtime_rate_target}%` : "—"),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (t) => (
+        <div className="row-actions">
+          <Button size="sm" variant="danger-outline" onClick={() => remove(t.id)}>Delete</Button>
         </div>
-        {error && <div className="error">{error}</div>}
-        <button style={{ marginTop: 12 }} onClick={save} disabled={scopeType !== "global" && !scopeId}>
-          Save target
-        </button>
-      </div>
+      ),
+    },
+  ];
 
-      <div className="card" style={{ overflowX: "auto" }}>
-        <h3>Existing targets</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Scope</th>
-              <th>Availability ≥</th>
-              <th>MTTR ≤ (min)</th>
-              <th>MTBF ≥ (h)</th>
-              <th>Downtime rate ≤</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {targets.map((t) => (
-              <tr key={t.id}>
-                <td>{scopeName(t)}</td>
-                <td>{t.availability_target ?? "—"}{t.availability_target != null ? "%" : ""}</td>
-                <td>{t.mttr_target_minutes ?? "—"}</td>
-                <td>{t.mtbf_target_hours ?? "—"}</td>
-                <td>{t.downtime_rate_target ?? "—"}{t.downtime_rate_target != null ? "%" : ""}</td>
-                <td>
-                  <button className="danger" onClick={() => remove(t.id)}>Delete</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {targets.length === 0 && <p className="muted">No targets defined yet.</p>}
-      </div>
-    </div>
+  return (
+    <>
+      <Card title="Set a KPI target" subtitle="The most specific scope wins: equipment > line > project > global">
+        <div className="grid grid-tiles">
+          <Select
+            label="Scope"
+            value={scopeType}
+            onChange={(e) => { setScopeType(e.target.value as KpiTarget["scope_type"]); setScopeId(""); }}
+          >
+            <option value="global">Global</option>
+            <option value="project">Project</option>
+            <option value="line">Line</option>
+            <option value="equipment">Equipment</option>
+          </Select>
+          {scopeType !== "global" && (
+            <Select label={`Which ${scopeType}`} value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
+              <option value="">Select…</option>
+              {scopeOptions.map((o) => (
+                <option key={o.id} value={o.id}>{o.name}</option>
+              ))}
+            </Select>
+          )}
+          <TextInput
+            type="number"
+            step="0.1"
+            label="Availability ≥ (%)"
+            value={availability}
+            onChange={(e) => setAvailability(e.target.value)}
+          />
+          <TextInput
+            type="number"
+            step="0.1"
+            label="MTTR ≤ (min)"
+            value={mttr}
+            onChange={(e) => setMttr(e.target.value)}
+          />
+          <TextInput
+            type="number"
+            step="0.1"
+            label="MTBF ≥ (h)"
+            value={mtbf}
+            onChange={(e) => setMtbf(e.target.value)}
+          />
+          <TextInput
+            type="number"
+            step="0.1"
+            label="Downtime rate ≤ (%)"
+            value={downtimeRate}
+            onChange={(e) => setDowntimeRate(e.target.value)}
+          />
+        </div>
+        {error && <div className="error" style={{ marginTop: "var(--space-4)" }}>{error}</div>}
+        <div className="row" style={{ marginTop: "var(--space-4)" }}>
+          <Button variant="primary" onClick={save} disabled={scopeType !== "global" && !scopeId}>
+            Save target
+          </Button>
+        </div>
+      </Card>
+
+      <Card title="Existing targets">
+        <DataTable
+          columns={columns}
+          rows={targets}
+          rowKey={(t) => t.id}
+          empty={
+            <EmptyState
+              icon="🎯"
+              title="No targets defined yet"
+              hint="Set one above and the dashboard will start comparing against it."
+            />
+          }
+        />
+      </Card>
+    </>
   );
 }

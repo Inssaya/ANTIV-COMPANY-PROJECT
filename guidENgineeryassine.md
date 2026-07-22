@@ -56,9 +56,9 @@ projectAntiv/
 │   │       ├── users.py           # admin CRUD of users (+ photo serve)
 │   │       ├── profile.py         # own profile: stats, self-edit, avatar upload
 │   │       ├── catalogue.py       # projects / lines / equipment CRUD
-│   │       ├── interventions.py   # start/finish/list/correct interventions (+ audit)
+│   │       ├── interventions.py   # start/finish/handover/takeover/manual/list/correct (+ audit, segments, parts)
 │   │       ├── failure_types.py   # admin-managed failure categories
-│   │       ├── kpi.py             # summary / pareto / trend / failure-types + targets
+│   │       ├── kpi.py             # summary / pareto / trend / failure-types / parts / parts-by-equipment + targets
 │   │       ├── export.py          # Excel (.xlsx) exports
 │   │       ├── imports.py         # Excel/CSV import + full data wipe
 │   │       └── data.py            # import/export TRACE + backups listing
@@ -75,8 +75,9 @@ projectAntiv/
         ├── auth.tsx         # AuthProvider/useAuth: holds the logged-in user + token
         ├── types.ts         # TS interfaces mirroring backend schemas.py
         ├── util.ts          # formatting + ISO-week helpers
-        ├── components/       # reusable pieces: Navbar, Modal, CascadeFilter, Chronometer, AuthImage
+        ├── components/       # reusable pieces: Navbar, Modal, CascadeFilter, Chronometer, AuthImage, PartsEditor, TakeoverBanner
         └── pages/            # one component per screen; pages/admin/* are admin-only
+                              #   Intervention (live), ManualEntry (bulk/manual), History, Profile, admin/*
 ```
 
 **Rule of thumb for "where do I change X":**
@@ -131,8 +132,10 @@ HTTP response (JSON)
 SQLAlchemy 2.0 typed models. The entity graph:
 
 ```
-Project 1───* Line 1───* Equipment 1───* Intervention *───1 User (technician)
-                                              │
+Project 1───* Line 1───* Equipment 1───* Intervention *───1 User (opening technician)
+                                              │                *───1 User (active technician, nullable)
+                                              ├──* InterventionSegment *──1 User  (per-tech work stretch)
+                                              ├──* InterventionPart              (spare parts consumed)
                                               └──* InterventionAudit  (who changed what, when)
 
 FailureType   (category names; interventions store the name as a string, not an FK)
@@ -141,10 +144,12 @@ DataOperation (trace of every import/export; optional FK to the acting user)
 ```
 
 Key design decisions baked into the models — **understand these or you'll fight them**:
-- **Downtime and repair time are never stored.** They're Python `@property`s computed from timestamps: `downtime = end - stop`, `repair = end - start`. Single source of truth = the timestamps.
-- **Soft-delete on Equipment** (`is_active`) so historical interventions never dangle.
+- **Downtime and repair time are never stored.** They're Python `@property`s computed from timestamps: `downtime = end - stop` (one continuous breakdown → one failure for MTBF), `repair = Σ segment durations` (real hands-on time, **excludes** hand-over pauses), `pause = gaps between segments`. Single source of truth = the timestamps + segments. Imported interventions have no segments, so repair falls back to `end - start`.
+- **Shift hand-over via segments.** An intervention has 1+ `InterventionSegment`s, each a single technician's continuous work stretch. "Hand over" closes the open segment and sets `active_technician_id = NULL` (the intervention now shows in `GET /waiting`, the takeover bell). "Take over" opens a new segment for the taker. `technician_id` = who opened it; `active_technician_id` = who's on it right now.
+- **Spare parts are a usage log, not stock.** `InterventionPart` = free-text `part_name` + `quantity` per intervention. Analytics only (`GET /api/kpi/parts`); no stock levels. Designed to later link to a real stock system.
+- **Soft-delete on Equipment** (`is_active`) so historical interventions never dangle. Equipment also carries machine identity: `serial_no` (globally unique when present), `manufacturer`, `model`, `notes`.
 - **Equipment is scoped to its line** (`unique(line_id, name)`) — same machine name under two lines = two rows.
-- **One in-progress intervention per technician**, enforced by a *partial unique index* at the DB level (`uq_interventions_one_in_progress_per_tech`), so two concurrent requests can't both start a repair.
+- **One OPEN segment per technician**, enforced by a *partial unique index* at the DB level (`uq_segments_one_open_per_tech`, `WHERE ended_at IS NULL`), so a technician can never be working two repairs at once and two concurrent requests can't both open one. (This replaced the old "one in-progress intervention per technician" rule, since a tech who hands over is free to take another.)
 - **User.photo** is stored as bytes in-row but never sent in JSON — a separate endpoint streams it (keeps payloads small). `has_photo` is a boolean property.
 
 ### 2.5 The API contract — `schemas.py`
@@ -300,3 +305,59 @@ There are no frontend unit tests — the frontend is verified by building (TypeS
 7. `docker compose up -d --build`, hard-refresh, done.
 
 That 7-step shape — **model → migration → schema → type → router → page → rebuild** — is the rhythm of almost every change in this codebase. Learn it once and the whole system is yours.
+
+---
+
+## 9. Configuring `.env` on a fresh clone (first thing after cloning)
+
+The repo ships `.env.example` but **not** `.env` — the real `.env` holds secrets and is git-ignored. On a new machine you create it yourself; **you invent the passwords**, they just have to be internally consistent.
+
+```powershell
+copy .env.example .env
+```
+
+Then fill it in. What each field is and how to choose it:
+
+| Field | What to put |
+|---|---|
+| `POSTGRES_USER` | Leave `maintenance` (internal only). |
+| `POSTGRES_PASSWORD` | **Invent a strong password.** DB password, used only inside Docker — nobody types it. |
+| `POSTGRES_DB` | Leave `maintenance`. |
+| `DATABASE_URL` | ⚠️ **Contains the same password again — must match `POSTGRES_PASSWORD` exactly.** Format: `postgresql+psycopg2://maintenance:SAME_PASSWORD@db:5432/maintenance` |
+| `JWT_SECRET` | Long random hex string (signs login tokens). Generate one (below). |
+| `JWT_EXPIRE` | `720` (minutes = 12h shift). |
+| `ADMIN_EMAIL` | Your first admin login, e.g. `admin@local`. |
+| `ADMIN_PASSWORD` | The password you'll type to log in the first time. |
+| `ADMIN_FULL_NAME` | Anything, e.g. `Administrator`. |
+| `APP_PORT` | `80` (opens at `http://<ip>` with no port). |
+| `LOCAL_TIMEZONE` | `Africa/Casablanca`. |
+| `KPI_REFRESH_MINUTES` | `15`. |
+
+**The two rules that break deployments if ignored:**
+1. **`POSTGRES_PASSWORD` and the password inside `DATABASE_URL` must be identical** — otherwise the app can't connect to the DB.
+2. **`ADMIN_PASSWORD` only takes effect on the very first start with an empty database.** After that, change it from the Users page — editing `.env` later does nothing (the admin already exists in the DB).
+
+**Generate the JWT secret** (PowerShell):
+```powershell
+-join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
+```
+(or on Linux/Mac: `python -c "import secrets; print(secrets.token_hex(32))"`)
+
+**Ready-to-edit example** (change only the two passwords + the secret):
+```env
+POSTGRES_USER=maintenance
+POSTGRES_PASSWORD=MyStr0ngDbPass_2026
+POSTGRES_DB=maintenance
+DATABASE_URL=postgresql+psycopg2://maintenance:MyStr0ngDbPass_2026@db:5432/maintenance
+JWT_SECRET=3f9c1a7e8b2d4f6a0c5e9d1b7a3f8c2e6d4b9a1f7c3e5d8b2a6f4c9e1d7b3a5f
+JWT_EXPIRE=720
+ADMIN_EMAIL=admin@local
+ADMIN_PASSWORD=Admin_2026
+ADMIN_FULL_NAME=Administrator
+APP_PORT=80
+LOCAL_TIMEZONE=Africa/Casablanca
+KPI_REFRESH_MINUTES=15
+```
+Note `MyStr0ngDbPass_2026` appears **twice** — that's rule #1.
+
+Then `docker compose up -d --build`. The database is created with that password and the admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD`. A fresh clone starts with an **empty database** (no equipment/interventions) — re-import the Excel on the new machine, or restore a backup from `./backups` (restore command is in [yassineRV.md](yassineRV.md)).

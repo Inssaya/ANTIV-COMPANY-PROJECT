@@ -16,6 +16,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 COPY --from=frontend /frontend/dist ./static
 
+# Serialized ML models (Predictive Maintenance, Level 2) live here; mounted from
+# the host in docker-compose so trained models survive a container rebuild.
+RUN mkdir -p /models
+
 EXPOSE 8000
 # Apply migrations, seed the initial admin, then start the API server.
 CMD ["sh", "-c", "alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

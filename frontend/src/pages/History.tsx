@@ -1,12 +1,32 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import CascadeFilter, { EMPTY_SCOPE, type Scope } from "../components/CascadeFilter";
-import Modal from "../components/Modal";
-import type { AuditEntry, Intervention, User } from "../types";
+import PartsEditor, { type PartDraft, toDrafts } from "../components/PartsEditor";
+import type { AuditEntry, Intervention, InterventionKind, User } from "../types";
+import {
+  Button,
+  Card,
+  DataTable,
+  EmptyState,
+  FilterBar,
+  Modal,
+  PageHeader,
+  Pill,
+  Segmented,
+  Select,
+  TextInput,
+  Textarea,
+  type Column,
+} from "../ui";
 import { formatDuration, formatLocal } from "../util";
 
 type SortKey = "date" | "repair" | "downtime";
+
+const KIND_OPTIONS = [
+  { value: "corrective" as const, label: "🔧 Corrective" },
+  { value: "preventive" as const, label: "🗓️ Preventive" },
+];
 
 /**
  * Intervention list. Technicians see their own history; admins see all
@@ -31,8 +51,19 @@ export default function History() {
   const [sortAsc, setSortAsc] = useState(false);
 
   const [editing, setEditing] = useState<Intervention | null>(null);
+  const [viewing, setViewing] = useState<Intervention | null>(null);
+  const [deleting, setDeleting] = useState<Intervention | null>(null);
 
-  const load = () => {
+  // Pagination: fetch PAGE_SIZE rows at a time and append with "Load more", so a
+  // month with thousands of rows never blocks the first paint. Loaded rows stay
+  // in state (in-session cache) and are also mirrored to sessionStorage, so
+  // returning to this page — or a reload — shows instantly without refetching.
+  const PAGE_SIZE = 30;
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const filterParams = () => {
     const params = new URLSearchParams();
     if (scope.projectId) params.set("project_id", scope.projectId);
     if (scope.lineId) params.set("line_id", scope.lineId);
@@ -40,12 +71,64 @@ export default function History() {
     if (technicianId) params.set("technician_id", technicianId);
     if (dateFrom) params.set("date_from", dateFrom);
     if (dateTo) params.set("date_to", dateTo);
+    return params;
+  };
+  const cacheKey = () => `history:${filterParams().toString()}`;
+
+  const fetchPage = (nextOffset: number, replace: boolean) => {
+    const params = filterParams();
+    params.set("limit", String(PAGE_SIZE));
+    params.set("offset", String(nextOffset));
+    setLoading(true);
     api
       .get<Intervention[]>(`/api/interventions?${params}`)
-      .then(setItems)
-      .catch((e) => setError(e.message));
+      .then((rows) => {
+        setItems((prev) => (replace ? rows : [...prev, ...rows]));
+        // Cache the first page only (keeps sessionStorage small but gives an
+        // instant paint on return; deeper pages refetch on demand).
+        if (replace) {
+          try {
+            sessionStorage.setItem(cacheKey(), JSON.stringify(rows));
+          } catch { /* quota / private mode — caching is best-effort */ }
+        }
+        setHasMore(rows.length === PAGE_SIZE);
+        setOffset(nextOffset + rows.length);
+        setError("");
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
   };
 
+  const load = () => {
+    // Instant paint from cache (if any), then refresh the first page in the
+    // background so the list is both fast and up to date.
+    try {
+      const cached = sessionStorage.getItem(cacheKey());
+      if (cached) {
+        const rows = JSON.parse(cached) as Intervention[];
+        setItems(rows);
+        setHasMore(rows.length === PAGE_SIZE);
+        setOffset(rows.length);
+      } else {
+        setItems([]);
+      }
+    } catch { setItems([]); }
+    fetchPage(0, true);
+  };
+
+  const deleteIntervention = async (iv: Intervention) => {
+    try {
+      await api.delete(`/api/interventions/${iv.id}`);
+      setDeleting(null);
+      // Drop it locally and invalidate the cache so it doesn't reappear.
+      setItems((prev) => prev.filter((x) => x.id !== iv.id));
+      try { sessionStorage.removeItem(cacheKey()); } catch { /* best-effort */ }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Delete failed");
+    }
+  };
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [scope, technicianId, dateFrom, dateTo]);
   useEffect(() => {
     if (isAdmin) api.get<User[]>("/api/users").then(setTechnicians);
@@ -63,112 +146,222 @@ export default function History() {
     return arr;
   }, [items, sortKey, sortAsc]);
 
-  const header = (label: string, key: SortKey) => (
-    <th
-      onClick={() => {
-        if (sortKey === key) setSortAsc(!sortAsc);
-        else {
-          setSortKey(key);
-          setSortAsc(false);
-        }
-      }}
-    >
-      {label} {sortKey === key ? (sortAsc ? "▲" : "▼") : ""}
-    </th>
-  );
+  const onSort = (key: string) => {
+    if (sortKey === key) setSortAsc(!sortAsc);
+    else {
+      setSortKey(key as SortKey);
+      setSortAsc(false);
+    }
+  };
+
+  const columns: Column<Intervention>[] = [
+    {
+      key: "date",
+      header: "Stop time",
+      align: "right",
+      sortable: true,
+      render: (iv) => formatLocal(iv.stop_time),
+    },
+    ...(isAdmin
+      ? [{ key: "technician", header: "Technician", render: (iv: Intervention) => iv.technician_name }]
+      : []),
+    { key: "cw", header: "CW", align: "right", render: (iv) => iv.cw },
+    { key: "project", header: "Project", render: (iv) => iv.project_name },
+    { key: "line", header: "Line", render: (iv) => iv.line_name },
+    {
+      key: "equipment",
+      header: "Equipment",
+      render: (iv) => (
+        <span className="badge-cluster">
+          {iv.equipment_name}
+          {iv.parts.length > 0 && (
+            <Pill tone="neutral" title={iv.parts.map((p) => `${p.part_name} ×${p.quantity}`).join(", ")}>
+              🔩 {iv.parts.length}
+            </Pill>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: "kind",
+      header: "Type",
+      render: (iv) => (
+        <Pill
+          tone={iv.kind === "corrective" ? "brand" : "info"}
+          title={iv.kind === "corrective" ? "Breakdown — counts as a failure" : "Planned maintenance — not a failure"}
+        >
+          {iv.kind === "corrective" ? "Corrective" : "Preventive"}
+        </Pill>
+      ),
+    },
+    { key: "failure", header: "Failure", render: (iv) => iv.failure_type },
+    {
+      key: "repair",
+      header: "Repair time",
+      align: "right",
+      sortable: true,
+      render: (iv) => (
+        <>
+          <span className="badge-cluster">
+            {formatDuration(iv.repair_time_seconds)}
+            {iv.segments.length > 1 && (
+              <Pill
+                tone="neutral"
+                title={iv.segments.map((s) => `${s.technician_name}: ${formatDuration(s.seconds)}`).join("\n")}
+              >
+                👥 {iv.segments.length}
+              </Pill>
+            )}
+          </span>
+          {iv.pause_seconds > 0 && <div className="cell-sub">pause {formatDuration(iv.pause_seconds)}</div>}
+        </>
+      ),
+    },
+    {
+      key: "downtime",
+      header: "Downtime",
+      align: "right",
+      sortable: true,
+      render: (iv) => formatDuration(iv.downtime_seconds),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (iv) => (
+        <Pill tone={iv.status === "finished" ? "success" : "warning"}>{iv.status}</Pill>
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (iv) => (
+        <div className="row-actions">
+          <Button size="sm" onClick={() => setViewing(iv)}>Open</Button>
+          <Button size="sm" onClick={() => setEditing(iv)}>Correct</Button>
+          {isAdmin && (
+            <Button
+              size="sm"
+              variant="danger-outline"
+              title="Delete this intervention permanently"
+              onClick={() => setDeleting(iv)}
+            >
+              Delete
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ];
 
   return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h2>{isAdmin ? "Interventions" : "My history"}</h2>
-          <p className="page-sub">
-            {isAdmin ? "All technicians' interventions — click Correct to fix an entry (audited)" : "Your recorded interventions"}
-            {" · "}{sorted.length} shown
-          </p>
-        </div>
-      </div>
-      <div className="card toolbar">
-        <div className="filter-row">
-          <CascadeFilter value={scope} onChange={setScope} includeInactiveEquipment />
-          {isAdmin && (
-            <div>
-              <label>Technician</label>
-              <select value={technicianId} onChange={(e) => setTechnicianId(e.target.value)}>
-                <option value="">All</option>
-                {technicians.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.full_name}{t.matricule ? ` (${t.matricule})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          <div>
-            <label>From</label>
-            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-          </div>
-          <div>
-            <label>To</label>
-            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-          </div>
-        </div>
-      </div>
+    <>
+      <PageHeader
+        title={isAdmin ? "Interventions" : "My history"}
+        subtitle={
+          isAdmin
+            ? "All technicians' interventions — Open to inspect, Correct to fix (audited)"
+            : "Your recorded interventions"
+        }
+        badge={
+          <Pill tone="neutral">
+            {sorted.length} loaded{hasMore ? " · more available" : ""}
+          </Pill>
+        }
+      />
+
+      <FilterBar
+        groups={[
+          {
+            label: "Scope",
+            controls: <CascadeFilter value={scope} onChange={setScope} includeInactiveEquipment />,
+          },
+          {
+            label: "Who & when",
+            controls: (
+              <>
+                {isAdmin && (
+                  <Select label="Technician" value={technicianId} onChange={(e) => setTechnicianId(e.target.value)}>
+                    <option value="">All</option>
+                    {technicians.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.full_name}{t.matricule ? ` (${t.matricule})` : ""}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+                <TextInput type="date" label="From" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                <TextInput type="date" label="To" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+              </>
+            ),
+          },
+        ]}
+      />
 
       {error && <div className="error">{error}</div>}
 
-      <div className="card">
-        {sorted.length === 0 ? (
-          <div className="empty">
-            <div className="icon">🗂</div>
-            <h4>No interventions match the filters</h4>
-            <p style={{ margin: 0 }}>Try widening the date range or clearing a filter.</p>
+      <Card>
+        <DataTable
+          columns={columns}
+          rows={sorted}
+          rowKey={(iv) => iv.id}
+          sort={{ key: sortKey, asc: sortAsc }}
+          onSort={onSort}
+          stickyHeader
+          empty={
+            <EmptyState
+              icon="🗂"
+              title="No interventions match the filters"
+              hint="Try widening the date range or clearing a filter."
+            />
+          }
+        />
+
+        {/* Incremental loading: never render thousands of rows at once. */}
+        {hasMore && (
+          <div className="row" style={{ justifyContent: "center", marginTop: "var(--space-4)" }}>
+            <Button onClick={() => fetchPage(offset, false)} disabled={loading}>
+              {loading ? "Loading…" : `Load ${PAGE_SIZE} more`}
+            </Button>
           </div>
-        ) : (
-        <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              {header("Stop time", "date")}
-              {isAdmin && <th>Technician</th>}
-              <th>CW</th>
-              <th>Project</th>
-              <th>Line</th>
-              <th>Equipment</th>
-              <th>Failure</th>
-              {header("Repair time", "repair")}
-              {header("Downtime", "downtime")}
-              <th>Status</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((iv) => (
-              <tr key={iv.id}>
-                <td className="num">{formatLocal(iv.stop_time)}</td>
-                {isAdmin && <td>{iv.technician_name}</td>}
-                <td className="num">{iv.cw}</td>
-                <td>{iv.project_name}</td>
-                <td>{iv.line_name}</td>
-                <td>{iv.equipment_name}</td>
-                <td>{iv.failure_type}</td>
-                <td className="num">{formatDuration(iv.repair_time_seconds)}</td>
-                <td className="num">{formatDuration(iv.downtime_seconds)}</td>
-                <td>
-                  <span className={`badge ${iv.status === "finished" ? "ok" : "progress"}`}>{iv.status}</span>
-                </td>
-                <td>
-                  <button className="secondary" style={{ minHeight: 34, padding: "4px 12px" }} onClick={() => setEditing(iv)}>
-                    Correct
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
         )}
-      </div>
+        {!hasMore && sorted.length > PAGE_SIZE && (
+          <p className="muted" style={{ textAlign: "center", marginTop: "var(--space-4)" }}>
+            All {sorted.length} interventions loaded.
+          </p>
+        )}
+      </Card>
+
+      {viewing && (
+        <DetailModal
+          intervention={viewing}
+          isAdmin={isAdmin}
+          onClose={() => setViewing(null)}
+          onCorrect={() => { setEditing(viewing); setViewing(null); }}
+          onDelete={() => { setDeleting(viewing); setViewing(null); }}
+        />
+      )}
+
+      {deleting && (
+        <Modal
+          maxWidth={440}
+          title={`Delete intervention #${deleting.id}?`}
+          subtitle={`${deleting.equipment_name} · ${formatLocal(deleting.stop_time)}`}
+          onClose={() => setDeleting(null)}
+        >
+          <p>
+            This permanently removes the intervention, its work segments, parts and audit trail.
+            KPIs and failure history will change. <strong className="strong">This cannot be undone.</strong>
+          </p>
+          {error && <div className="error">{error}</div>}
+          <div className="modal-actions">
+            <Button variant="danger" block onClick={() => deleteIntervention(deleting)}>
+              Delete permanently
+            </Button>
+            <Button block onClick={() => setDeleting(null)}>Cancel</Button>
+          </div>
+        </Modal>
+      )}
 
       {editing && (
         <EditModal
@@ -181,7 +374,129 @@ export default function History() {
           }}
         />
       )}
+    </>
+  );
+}
+
+/** One label/value line in the read-only detail view. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="detail-row">
+      <span className="detail-key">{label}</span>
+      <span className="detail-val">{children}</span>
     </div>
+  );
+}
+
+/**
+ * Read-only "Open" view of an intervention: everything recorded about it in one
+ * place, with the audit trail. Correct / Delete are launched from here.
+ */
+function DetailModal({
+  intervention: iv,
+  isAdmin,
+  onClose,
+  onCorrect,
+  onDelete,
+}: {
+  intervention: Intervention;
+  isAdmin: boolean;
+  onClose: () => void;
+  onCorrect: () => void;
+  onDelete: () => void;
+}) {
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  useEffect(() => {
+    api.get<AuditEntry[]>(`/api/interventions/${iv.id}/audit`).then(setAudit).catch(() => setAudit([]));
+  }, [iv.id]);
+
+  return (
+    <Modal
+      maxWidth={560}
+      title={`Intervention #${iv.id}`}
+      subtitle={`${iv.project_name} · ${iv.line_name} · ${iv.equipment_name}`}
+      onClose={onClose}
+    >
+      <div className="row">
+        <Pill tone={iv.kind === "corrective" ? "brand" : "info"}>
+          {iv.kind === "corrective" ? "🔧 Corrective" : "🗓️ Preventive"}
+        </Pill>
+        <Pill tone={iv.status === "finished" ? "success" : "warning"}>{iv.status}</Pill>
+        <Pill tone="neutral">{iv.failure_type}</Pill>
+        <Pill tone="neutral">CW {iv.cw}</Pill>
+      </div>
+
+      <div className="card flush pad-sm">
+        <div className="detail-list">
+          <Row label="Machine stopped">{formatLocal(iv.stop_time)}</Row>
+          <Row label="Repair started">{formatLocal(iv.start_time)}</Row>
+          <Row label="Repair ended">{formatLocal(iv.end_time)}</Row>
+          <Row label="Downtime (stopped → running)">{formatDuration(iv.downtime_seconds)}</Row>
+          <Row label="Repair time (hands-on)">{formatDuration(iv.repair_time_seconds)}</Row>
+          {iv.pause_seconds > 0 && <Row label="Pause (hand-over gap)">{formatDuration(iv.pause_seconds)}</Row>}
+          <Row label="Opened by">{iv.technician_name}</Row>
+          <Row label="Counts as a failure?">
+            {iv.kind === "corrective" ? "Yes — used for MTBF & risk" : "No — planned work"}
+          </Row>
+        </div>
+      </div>
+
+      {iv.segments.length > 0 && (
+        <div className="stack-sm">
+          <h3>Who worked on it</h3>
+          <div className="card flush pad-sm">
+            <div className="detail-list">
+              {iv.segments.map((s) => (
+                <Row key={s.id} label={s.technician_name}>
+                  {formatLocal(s.started_at)} → {s.ended_at ? formatLocal(s.ended_at) : "still working"} ·{" "}
+                  <strong className="strong">{formatDuration(s.seconds)}</strong>
+                </Row>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {iv.parts.length > 0 && (
+        <div className="stack-sm">
+          <h3>Spare parts used</h3>
+          <div className="card flush pad-sm">
+            <div className="detail-list">
+              {iv.parts.map((p) => (
+                <Row key={p.id} label={p.part_name}>×{p.quantity}</Row>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="stack-sm">
+        <h3>Problem &amp; action</h3>
+        <p className="note">
+          <strong>Cause:</strong> {iv.problem_description || "—"}
+          <br />
+          <strong>Action taken:</strong> {iv.action_taken || "—"}
+        </p>
+      </div>
+
+      {audit.length > 0 && (
+        <div className="stack-sm">
+          <h3>Corrections history</h3>
+          <div style={{ maxHeight: 120, overflowY: "auto" }}>
+            {audit.map((a) => (
+              <p key={a.id} className="muted" style={{ padding: "var(--space-1) 0" }}>
+                {formatLocal(a.changed_at)} — <strong>{a.field_changed}</strong>: “{a.old_value ?? "—"}” → “{a.new_value ?? "—"}”
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="modal-actions">
+        <Button variant="primary" block onClick={onCorrect}>Correct this entry</Button>
+        {isAdmin && <Button variant="danger-outline" onClick={onDelete}>Delete</Button>}
+      </div>
+    </Modal>
   );
 }
 
@@ -208,6 +523,8 @@ function EditModal({
   const [problem, setProblem] = useState(intervention.problem_description);
   const [action, setAction] = useState(intervention.action_taken);
   const [failureType, setFailureType] = useState(intervention.failure_type);
+  const [kind, setKind] = useState<InterventionKind>(intervention.kind);
+  const [parts, setParts] = useState<PartDraft[]>(toDrafts(intervention.parts));
   const [stop, setStop] = useState(toLocalInputValue(intervention.stop_time));
   const [start, setStart] = useState(toLocalInputValue(intervention.start_time));
   const [end, setEnd] = useState(toLocalInputValue(intervention.end_time));
@@ -228,6 +545,8 @@ function EditModal({
         problem_description: problem,
         action_taken: action,
         failure_type: failureType,
+        kind,
+        parts,
       };
       if (stop) body.stop_time = new Date(stop).toISOString();
       if (start) body.start_time = new Date(start).toISOString();
@@ -242,43 +561,66 @@ function EditModal({
   };
 
   return (
-    <Modal maxWidth={440}>
-      <h3>Correct intervention #{intervention.id}</h3>
-        <p className="muted">Every change is recorded in the audit trail.</p>
+    <Modal
+      maxWidth={480}
+      title={`Correct intervention #${intervention.id}`}
+      subtitle="Every change is recorded in the audit trail."
+      onClose={onClose}
+    >
+      <div className="form-grid form-row-2">
+        <TextInput type="datetime-local" label="Stop time" value={stop} onChange={(e) => setStop(e.target.value)} />
+        <TextInput type="datetime-local" label="Start repair" value={start} onChange={(e) => setStart(e.target.value)} />
+        <TextInput type="datetime-local" label="End repair" value={end} onChange={(e) => setEnd(e.target.value)} />
+      </div>
 
-        <label>Stop time</label>
-        <input type="datetime-local" value={stop} onChange={(e) => setStop(e.target.value)} />
-        <label>Start repair</label>
-        <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
-        <label>End repair</label>
-        <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
-
-        <label>Type (failure category — for KPI grouping)</label>
-        <select value={failureType} onChange={(e) => setFailureType(e.target.value)}>
-          {failureTypes.map((ft) => (
-            <option key={ft}>{ft}</option>
-          ))}
-        </select>
-        <label>Problem description — cause (free text)</label>
-        <textarea rows={2} value={problem} onChange={(e) => setProblem(e.target.value)} />
-        <label>Action taken (free text)</label>
-        <textarea rows={2} value={action} onChange={(e) => setAction(e.target.value)} />
-
-        {error && <div className="error">{error}</div>}
-        <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          <button onClick={save} disabled={busy} style={{ flex: 1 }}>Save</button>
-          <button className="secondary" onClick={onClose} style={{ flex: 1 }}>Cancel</button>
+      <div className="field">
+        <span className="field-label">Type of intervention</span>
+        <div>
+          <Segmented value={kind} options={KIND_OPTIONS} onChange={setKind} ariaLabel="Type of intervention" />
         </div>
+      </div>
+
+      <Select label="Failure category — for KPI grouping" value={failureType} onChange={(e) => setFailureType(e.target.value)}>
+        {failureTypes.map((ft) => (
+          <option key={ft}>{ft}</option>
+        ))}
+      </Select>
+      <Textarea label="Problem description — cause" value={problem} onChange={(e) => setProblem(e.target.value)} />
+      <Textarea label="Action taken" value={action} onChange={(e) => setAction(e.target.value)} />
+
+      <div className="field">
+        <span className="field-label">Spare parts used</span>
+        <PartsEditor parts={parts} onChange={setParts} />
+      </div>
+
+      {intervention.segments.length > 0 && (
+        <div className="stack-sm">
+          <h3>Technicians on this intervention</h3>
+          <div className="note">
+            {intervention.segments.map((s) => (
+              <div key={s.id}>
+                {s.technician_name}: {formatDuration(s.seconds)}
+              </div>
+            ))}
+            {intervention.pause_seconds > 0 && <div>Pause (handover gap): {formatDuration(intervention.pause_seconds)}</div>}
+          </div>
+        </div>
+      )}
+
+      {error && <div className="error">{error}</div>}
+      <div className="modal-actions">
+        <Button variant="primary" block onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+        <Button block onClick={onClose}>Cancel</Button>
+      </div>
 
       {audit.length > 0 && (
-        <div style={{ marginTop: 14 }}>
-          <h4 style={{ margin: "0 0 6px" }}>Previous corrections</h4>
+        <div className="stack-sm">
+          <h3>Previous corrections</h3>
           <div style={{ maxHeight: 140, overflowY: "auto" }}>
             {audit.map((a) => (
-              <div key={a.id} className="muted" style={{ padding: "4px 0", borderBottom: "1px solid var(--border)" }}>
-                {formatLocal(a.changed_at)} — <strong>{a.field_changed}</strong>: “{a.old_value ?? "—"}” → “
-                {a.new_value ?? "—"}”
-              </div>
+              <p key={a.id} className="muted" style={{ padding: "var(--space-1) 0" }}>
+                {formatLocal(a.changed_at)} — <strong>{a.field_changed}</strong>: “{a.old_value ?? "—"}” → “{a.new_value ?? "—"}”
+              </p>
             ))}
           </div>
         </div>

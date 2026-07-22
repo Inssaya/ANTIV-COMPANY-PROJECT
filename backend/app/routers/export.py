@@ -36,6 +36,11 @@ def _local(dt: datetime | None) -> str:
     return dt.astimezone(ZoneInfo(get_settings().local_timezone)).strftime("%Y-%m-%d %H:%M")
 
 
+def _qty(q: float) -> str:
+    """Drop the trailing .0 on whole quantities (2.0 → '2', 1.5 → '1.5')."""
+    return str(int(q)) if float(q).is_integer() else str(q)
+
+
 @router.get("/interventions.xlsx")
 def export_interventions(
     admin: AdminUser,
@@ -66,21 +71,26 @@ def export_interventions(
     ws = wb.active
     ws.title = "Interventions"
     headers = [
-        "ID", "CW", "Date", "Project", "Line", "Equipment", "Technician",
+        "ID", "CW", "Date", "Project", "Line", "Equipment", "Technician (opened by)",
         "Stop time", "Start repair", "End repair",
-        "Downtime (min)", "Repair time (min)", "Status", "Failure type", "Problem", "Action",
+        "Downtime (min)", "Repair time (min)", "Pause (min)", "Technicians involved",
+        "Status", "Kind", "Failure type", "Problem", "Action", "Spare parts",
     ]
     ws.append(headers)
     for cell in ws[1]:
         cell.font = Font(bold=True)
 
     for r in rows:
+        techs = sorted({s.technician_name for s in r.segments if s.technician_name}) or [r.technician_name]
+        parts = "; ".join(f"{p.part_name} ×{_qty(p.quantity)}" for p in r.parts)
         ws.append([
             r.id, r.cw, r.date.isoformat(), r.project_name, r.line_name, r.equipment_name, r.technician_name,
             _local(r.stop_time), _local(r.start_time), _local(r.end_time),
             round(r.downtime_seconds / 60, 1) if r.downtime_seconds is not None else None,
             round(r.repair_time_seconds / 60, 1) if r.repair_time_seconds is not None else None,
-            r.status.value, r.failure_type, r.problem_description, r.action_taken,
+            round(r.pause_seconds / 60, 1) if r.pause_seconds else 0,
+            ", ".join(techs),
+            r.status.value, r.kind.value, r.failure_type, r.problem_description, r.action_taken, parts,
         ])
     record_operation(
         db, action="export", category="interventions", filename="interventions.xlsx",
@@ -131,10 +141,6 @@ def export_kpi(
             r.mttr_minutes, r.mtbf_hours, r.availability_pct, r.downtime_hours, r.downtime_rate_pct,
             r.availability_target, r.mttr_target_minutes, r.mtbf_target_hours, r.downtime_rate_target,
         ])
-    ws.append([])
-    note = ws.cell(row=ws.max_row + 1, column=1)
-    note.value = "Note: availability is measured against planned (shift-based) time — an approximation."
-    note.font = Font(italic=True)
     record_operation(
         db, action="export", category="kpi", filename="kpi-report.xlsx",
         summary=f"KPI report per {group_by} ({len(rows)} rows)", user_id=admin.id,

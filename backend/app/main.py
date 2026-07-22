@@ -11,7 +11,9 @@ from sqlalchemy import text
 
 from .config import get_settings
 from .database import engine
+from .predictive.scheduler import shutdown_scheduler, start_scheduler
 from .routers import (
+    assistant,
     auth,
     catalogue,
     data,
@@ -20,7 +22,9 @@ from .routers import (
     imports,
     interventions,
     kpi,
+    predictions,
     profile,
+    reports,
     users,
 )
 
@@ -48,7 +52,10 @@ async def _kpi_refresh_loop() -> None:
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
     task = asyncio.create_task(_kpi_refresh_loop())
+    # Nightly predictive-maintenance risk scoring (APScheduler, off-peak cron).
+    start_scheduler()
     yield
+    shutdown_scheduler()
     task.cancel()
 
 
@@ -69,6 +76,9 @@ app.include_router(export.router)
 app.include_router(imports.router)
 app.include_router(failure_types.router)
 app.include_router(data.router)
+app.include_router(predictions.router)
+app.include_router(assistant.router)
+app.include_router(reports.router)
 
 
 @app.get("/api/health")

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../auth";
+import { Button, TextInput } from "../ui";
 
 export default function Login() {
   const { login } = useAuth();
@@ -24,18 +25,31 @@ export default function Login() {
   return (
     <div className="login-wrap">
       <div className="card login-card">
-        <div className="login-logo">🔧</div>
-        <h2 style={{ textAlign: "center", marginBottom: 4 }}>Maintenance Platform</h2>
-        <p className="muted" style={{ textAlign: "center", marginTop: 0 }}>Sign in with your account</p>
-        <form onSubmit={submit}>
-          <label>Email</label>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-          <label>Password</label>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <div className="login-logo" aria-hidden>🔧</div>
+        <div className="stack-sm" style={{ textAlign: "center" }}>
+          <h1>Maintenance Platform</h1>
+          <p className="muted">Sign in with your account</p>
+        </div>
+        <form className="login-form" onSubmit={submit}>
+          <TextInput
+            type="email"
+            label="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoFocus
+          />
+          <TextInput
+            type="password"
+            label="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
           {error && <div className="error">{error}</div>}
-          <button type="submit" disabled={busy} style={{ marginTop: 14, width: "100%" }}>
+          <Button type="submit" variant="primary" block disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
-          </button>
+          </Button>
         </form>
       </div>
     </div>

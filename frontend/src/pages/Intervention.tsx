@@ -1,20 +1,47 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import Chronometer from "../components/Chronometer";
-import Modal from "../components/Modal";
-import type { Equipment, Intervention, Line, Project } from "../types";
-import { formatLocalTime } from "../util";
+import PartsEditor, { type PartDraft, toDrafts } from "../components/PartsEditor";
+import { useAuth } from "../auth";
+import type { Equipment, Intervention, InterventionKind, Line, Project } from "../types";
+import {
+  Button,
+  Card,
+  Field,
+  FormStep,
+  Modal,
+  PageHeader,
+  Pill,
+  Segmented,
+  Select,
+  TextInput,
+  Textarea,
+} from "../ui";
+import { formatDuration, formatLocalTime } from "../util";
 
 /**
  * "Record an intervention" flow, in the specified order:
  *   1. Line (type-to-filter)  2. Equipment (filtered dropdown)
  *   3. Stop time (AM/PM picker, date = today automatically)
- *   4. Start Repair (server persists start_time, chronometer starts)
- *   5. Finish (confirmation dialog)
- * On mount we ask the server for an in_progress intervention and resume it —
- * the chronometer survives logout, closed browser, or a dead phone.
+ *   4. Start Repair (server persists a work segment, chronometer starts)
+ *   5. Hand over (pause for the next technician) OR Finish (confirmation dialog)
+ * On mount we ask the server for MY active segment and resume it — the
+ * chronometer survives logout, closed browser, or a dead phone.
  */
+
+const KIND_OPTIONS = [
+  { value: "corrective" as const, label: "🔧 Corrective (breakdown)" },
+  { value: "preventive" as const, label: "🗓️ Preventive (planned)" },
+];
+
+/** Today as yyyy-mm-dd in LOCAL time (toISOString would shift the day in +TZ). */
+function localDateStr(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 export default function InterventionPage() {
+  const { user } = useAuth();
   const [inProgress, setInProgress] = useState<Intervention | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -28,26 +55,33 @@ export default function InterventionPage() {
   const [projectId, setProjectId] = useState<number | "">("");
   const [lineId, setLineId] = useState<number | "">("");
   const [equipmentId, setEquipmentId] = useState<number | "">("");
+  const [stopDate, setStopDate] = useState(localDateStr());
   const [stopHour, setStopHour] = useState(12);
   const [stopMinute, setStopMinute] = useState(0);
   const [stopAmPm, setStopAmPm] = useState<"AM" | "PM">("AM");
   const [problem, setProblem] = useState("");
   const [action, setAction] = useState("");
   const [failureType, setFailureType] = useState("Other");
+  const [kind, setKind] = useState<InterventionKind>("corrective");
+  const [parts, setParts] = useState<PartDraft[]>([]);
 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
 
+  const hydrateFrom = (iv: Intervention) => {
+    setProblem(iv.problem_description);
+    setAction(iv.action_taken);
+    setFailureType(iv.failure_type);
+    setKind(iv.kind);
+    setParts(toDrafts(iv.parts));
+  };
+
   useEffect(() => {
     // Resume-on-load: server state drives the chronometer.
-    api.get<Intervention | null>("/api/interventions/me/in-progress").then((iv) => {
+    api.get<Intervention | null>("/api/interventions/me/active").then((iv) => {
       setInProgress(iv);
-      if (iv) {
-        setProblem(iv.problem_description);
-        setAction(iv.action_taken);
-        setFailureType(iv.failure_type);
-      }
+      if (iv) hydrateFrom(iv);
       setLoaded(true);
     });
     api.get<Line[]>("/api/catalogue/lines").then(setLines);
@@ -83,13 +117,38 @@ export default function InterventionPage() {
     [lines, projectId],
   );
 
-  const stopTimeIso = (): string => {
-    // Date is always today — the technician never types a date.
-    const d = new Date();
+  /** The stop moment as a Date, from the picked day + time.
+   *
+   * The day defaults to today so the common case stays one-tap, but it is a
+   * real date picker: a breakdown from Friday night can be started on Monday
+   * (we never assume entry day = breakdown day). When the picked day IS today
+   * and the time lands in the future, it must have been last night — the
+   * night-shift case (it's 00:30 now, machine stopped at 23:30) — so we roll
+   * back one day instead of letting the server reject a future stop time. */
+  const stopMoment = (): Date => {
+    const [y, mo, da] = stopDate.split("-").map(Number);
+    const d = new Date(y, mo - 1, da);
     let h = stopHour % 12;
     if (stopAmPm === "PM") h += 12;
     d.setHours(h, stopMinute, 0, 0);
-    return d.toISOString();
+    const pickedToday = new Date().toDateString() === d.toDateString();
+    if (pickedToday && d.getTime() > Date.now()) d.setDate(d.getDate() - 1); // crossed midnight
+    return d;
+  };
+
+  const stopTimeIso = (): string => stopMoment().toISOString();
+
+  const resetForm = () => {
+    setInProgress(null);
+    setConfirmFinish(false);
+    setProblem("");
+    setAction("");
+    setKind("corrective");
+    setParts([]);
+    setStopDate(localDateStr());
+    setProjectId("");
+    setLineId("");
+    setEquipmentId("");
   };
 
   const startRepair = async () => {
@@ -105,10 +164,34 @@ export default function InterventionPage() {
         stop_time: stopTimeIso(),
         problem_description: problem,
         failure_type: failureType,
+        kind,
       });
       setInProgress(iv);
+      hydrateFrom(iv);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to start");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handOver = async () => {
+    if (!inProgress) return;
+    setBusy(true);
+    setError("");
+    try {
+      // Save any edits first (problem/parts) so the next technician sees them.
+      await api.patch(`/api/interventions/${inProgress.id}`, {
+        problem_description: problem,
+        action_taken: action,
+        failure_type: failureType,
+        kind,
+        parts,
+      });
+      await api.post(`/api/interventions/${inProgress.id}/handover`, {});
+      resetForm();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to hand over");
     } finally {
       setBusy(false);
     }
@@ -123,15 +206,10 @@ export default function InterventionPage() {
         problem_description: problem,
         action_taken: action,
         failure_type: failureType,
+        kind,
+        parts,
       });
-      // Reset the form for the next intervention.
-      setInProgress(null);
-      setConfirmFinish(false);
-      setProblem("");
-      setAction("");
-      setProjectId("");
-      setLineId("");
-      setEquipmentId("");
+      resetForm();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to finish");
     } finally {
@@ -139,52 +217,118 @@ export default function InterventionPage() {
     }
   };
 
+  /** Shared "what happened" fields — identical in the live and new flows. */
+  const detailFields = (
+    <div className="form-grid">
+      <Field label="Type of intervention">
+        <div>
+          <Segmented size="lg" value={kind} options={KIND_OPTIONS} onChange={setKind} ariaLabel="Type of intervention" />
+        </div>
+      </Field>
+      <Select
+        label="Failure category — for KPI grouping"
+        value={failureType}
+        onChange={(e) => setFailureType(e.target.value)}
+      >
+        {failureTypes.map((ft) => (
+          <option key={ft}>{ft}</option>
+        ))}
+      </Select>
+      <Textarea label="Problem description — cause" value={problem} onChange={(e) => setProblem(e.target.value)} />
+      <Textarea label="Action taken" value={action} onChange={(e) => setAction(e.target.value)} />
+      <Field label="Spare parts used">
+        <PartsEditor parts={parts} onChange={setParts} />
+      </Field>
+    </div>
+  );
+
   if (!loaded) return <p className="muted">Loading…</p>;
 
-  // ---------- In-progress view: chronometer + finish ----------
+  // ---------- In-progress view: chronometer + hand over / finish ----------
   if (inProgress) {
+    // Chronometer tracks MY current open segment (the one I'm working now),
+    // not the whole intervention — so a takeover starts a fresh visible timer.
+    const mySegment = inProgress.segments.find((s) => s.ended_at === null && s.technician_id === user?.id);
+    const timerStart = mySegment?.started_at ?? inProgress.start_time!;
+    const isTakeover = inProgress.technician_id !== user?.id;
+    const priorSegments = inProgress.segments.filter((s) => s.ended_at !== null);
+
     return (
-      <div style={{ maxWidth: 560, margin: "0 auto" }}>
-        <div className="card">
-          <h2>Repair in progress</h2>
-          <p>
-            <strong>{inProgress.equipment_name}</strong> — {inProgress.line_name} ({inProgress.project_name})
-            <br />
-            <span className="muted">
-              Machine stopped at {formatLocalTime(inProgress.stop_time)} · Repair started at{" "}
-              {formatLocalTime(inProgress.start_time)}
-            </span>
-          </p>
-          <Chronometer startTime={inProgress.start_time!} />
+      <div className="entry-layout">
+        <div className="entry-form">
+          <PageHeader
+            title={`Repair in progress${isTakeover ? " (taken over)" : ""}`}
+            subtitle={`${inProgress.equipment_name} — ${inProgress.line_name} (${inProgress.project_name})`}
+            badge={<Pill tone="warning">running</Pill>}
+          />
 
-          <label>Type (failure category — for KPI grouping)</label>
-          <select value={failureType} onChange={(e) => setFailureType(e.target.value)}>
-            {failureTypes.map((ft) => (
-              <option key={ft}>{ft}</option>
-            ))}
-          </select>
-          <label>Problem description — cause (free text)</label>
-          <textarea rows={2} value={problem} onChange={(e) => setProblem(e.target.value)} />
-          <label>Action taken (free text)</label>
-          <textarea rows={2} value={action} onChange={(e) => setAction(e.target.value)} />
+          <Card>
+            <div className="stack">
+              <p className="muted" style={{ textAlign: "center" }}>
+                Machine stopped at {formatLocalTime(inProgress.stop_time)} · Opened by {inProgress.technician_name}
+              </p>
+              <Chronometer startTime={timerStart} />
 
-          {error && <div className="error">{error}</div>}
-          <button className="danger" style={{ marginTop: 14, width: "100%" }} onClick={() => setConfirmFinish(true)}>
-            Finish
-          </button>
+              {priorSegments.length > 0 && (
+                <div className="stack-sm">
+                  <h2>Work already done on this intervention</h2>
+                  <div className="card flush pad-sm">
+                    <div className="detail-list">
+                      {priorSegments.map((s) => (
+                        <div className="detail-row" key={s.id}>
+                          <span className="detail-key">{s.technician_name}</span>
+                          <span className="detail-val">
+                            {formatDuration(s.seconds)}{" "}
+                            <span className="muted">
+                              ({formatLocalTime(s.started_at)} → {formatLocalTime(s.ended_at)})
+                            </span>
+                          </span>
+                        </div>
+                      ))}
+                      {inProgress.pause_seconds > 0 && (
+                        <div className="detail-row">
+                          <span className="detail-key">Pause between technicians</span>
+                          <span className="detail-val">{formatDuration(inProgress.pause_seconds)}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {detailFields}
+
+              {error && <div className="error">{error}</div>}
+
+              <div className="row">
+                <Button icon="pause" onClick={handOver} disabled={busy} block>
+                  Hand over
+                </Button>
+                <Button variant="primary" onClick={() => setConfirmFinish(true)} disabled={busy} block>
+                  Finish
+                </Button>
+              </div>
+              <p className="note">
+                Hand over pauses the repair so another technician can take it over when your shift ends.
+              </p>
+            </div>
+          </Card>
         </div>
 
         {confirmFinish && (
-          <Modal maxWidth={340}>
-            <h3>Are you sure you want to finish?</h3>
-            <p className="muted">End time will be recorded now and the intervention closed.</p>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button onClick={finishRepair} disabled={busy} style={{ flex: 1 }}>
+          <Modal
+            maxWidth={380}
+            title="Are you sure you want to finish?"
+            subtitle="End time will be recorded now and the intervention closed."
+            onClose={() => setConfirmFinish(false)}
+          >
+            <div className="modal-actions">
+              <Button variant="primary" block onClick={finishRepair} disabled={busy}>
                 Confirm
-              </button>
-              <button className="secondary" onClick={() => setConfirmFinish(false)} style={{ flex: 1 }}>
+              </Button>
+              <Button block onClick={() => setConfirmFinish(false)}>
                 Cancel
-              </button>
+              </Button>
             </div>
           </Modal>
         )}
@@ -193,91 +337,137 @@ export default function InterventionPage() {
   }
 
   // ---------- New-intervention form ----------
+  const resolvedStopLabel = (() => {
+    const m = stopMoment();
+    const isToday = m.toDateString() === new Date().toDateString();
+    if (isToday) return `Today at ${formatLocalTime(m.toISOString())} — change the date if the breakdown was on another day.`;
+    const wasRolledBack = stopDate === localDateStr();
+    return wasRolledBack
+      ? `⏱ Yesterday at ${formatLocalTime(m.toISOString())} (${m.toLocaleDateString()}) — that time hasn't happened yet today, so it's taken as last night.`
+      : `${m.toLocaleDateString()} at ${formatLocalTime(m.toISOString())}`;
+  })();
+
   return (
-    <div style={{ maxWidth: 560, margin: "0 auto" }}>
-      <div className="card">
-        <h2>New intervention</h2>
+    <div className="entry-layout">
+      <div className="entry-form">
+        <PageHeader
+          title="New intervention"
+          subtitle="Pick the machine and when it stopped, then start the chronometer."
+        />
 
-        <label><span className="step">1</span>Project</label>
-        <select
-          value={projectId}
-          onChange={(e) => {
-            setProjectId(e.target.value ? Number(e.target.value) : "");
-            setLineId("");
-            setEquipmentId("");
-          }}
-        >
-          <option value="">Select a project…</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
+        <Card>
+          <div className="form-steps">
+            <FormStep index={1} title="Which machine">
+              <div className="form-grid">
+                <Select
+                  label="Project"
+                  value={projectId}
+                  onChange={(e) => {
+                    setProjectId(e.target.value ? Number(e.target.value) : "");
+                    setLineId("");
+                    setEquipmentId("");
+                  }}
+                >
+                  <option value="">Select a project…</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </Select>
 
-        <label><span className="step">2</span>Line</label>
-        <select
-          value={lineId}
-          disabled={!projectId}
-          onChange={(e) => setLineId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">{projectId ? "Select a line…" : "Select a project first"}</option>
-          {projectLines.map((l) => (
-            <option key={l.id} value={l.id}>{l.name}</option>
-          ))}
-        </select>
+                <Select
+                  label="Line"
+                  value={lineId}
+                  disabled={!projectId}
+                  onChange={(e) => setLineId(e.target.value ? Number(e.target.value) : "")}
+                >
+                  <option value="">{projectId ? "Select a line…" : "Select a project first"}</option>
+                  {projectLines.map((l) => (
+                    <option key={l.id} value={l.id}>{l.name}</option>
+                  ))}
+                </Select>
 
-        <label><span className="step">3</span>Equipment</label>
-        <select
-          value={equipmentId}
-          disabled={!lineId}
-          onChange={(e) => setEquipmentId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">{lineId ? "Select equipment…" : "Select a line first"}</option>
-          {equipment.map((eq) => (
-            <option key={eq.id} value={eq.id}>
-              {eq.name}
-            </option>
-          ))}
-        </select>
+                <Select
+                  label="Equipment"
+                  value={equipmentId}
+                  disabled={!lineId}
+                  onChange={(e) => setEquipmentId(e.target.value ? Number(e.target.value) : "")}
+                >
+                  <option value="">{lineId ? "Select equipment…" : "Select a line first"}</option>
+                  {equipment.map((eq) => (
+                    <option key={eq.id} value={eq.id}>{eq.name}</option>
+                  ))}
+                </Select>
+              </div>
+            </FormStep>
 
-        <label><span className="step">4</span>Stop time (when the machine broke down — date is today automatically)</label>
-        <div style={{ display: "flex", gap: 8 }}>
-          <select value={stopHour} onChange={(e) => setStopHour(Number(e.target.value))}>
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
-              <option key={h} value={h}>
-                {h}
-              </option>
-            ))}
-          </select>
-          <select value={stopMinute} onChange={(e) => setStopMinute(Number(e.target.value))}>
-            {Array.from({ length: 60 }, (_, i) => i).map((m) => (
-              <option key={m} value={m}>
-                {String(m).padStart(2, "0")}
-              </option>
-            ))}
-          </select>
-          <select value={stopAmPm} onChange={(e) => setStopAmPm(e.target.value as "AM" | "PM")}>
-            <option>AM</option>
-            <option>PM</option>
-          </select>
-        </div>
+            <FormStep index={2} title="When the machine broke down" hint={resolvedStopLabel}>
+              <div className="stop-time-row">
+                <TextInput
+                  type="date"
+                  label="Day"
+                  value={stopDate}
+                  max={localDateStr()}
+                  onChange={(e) => setStopDate(e.target.value || localDateStr())}
+                />
+                <Select label="Hour" value={stopHour} onChange={(e) => setStopHour(Number(e.target.value))}>
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
+                    <option key={h} value={h}>{h}</option>
+                  ))}
+                </Select>
+                <Select label="Minute" value={stopMinute} onChange={(e) => setStopMinute(Number(e.target.value))}>
+                  {Array.from({ length: 60 }, (_, i) => i).map((m) => (
+                    <option key={m} value={m}>{String(m).padStart(2, "0")}</option>
+                  ))}
+                </Select>
+                <Select label="AM/PM" value={stopAmPm} onChange={(e) => setStopAmPm(e.target.value as "AM" | "PM")}>
+                  <option>AM</option>
+                  <option>PM</option>
+                </Select>
+              </div>
+            </FormStep>
 
-        <label>Type (failure category — for KPI grouping)</label>
-        <select value={failureType} onChange={(e) => setFailureType(e.target.value)}>
-          {failureTypes.map((ft) => (
-            <option key={ft}>{ft}</option>
-          ))}
-        </select>
+            <FormStep index={3} title="What happened" hint="The cause can be completed during the repair.">
+              <div className="form-grid">
+                <Field label="Type of intervention">
+                  <div>
+                    <Segmented
+                      size="lg"
+                      value={kind}
+                      options={KIND_OPTIONS}
+                      onChange={setKind}
+                      ariaLabel="Type of intervention"
+                    />
+                  </div>
+                </Field>
+                <Select
+                  label="Failure category — for KPI grouping"
+                  value={failureType}
+                  onChange={(e) => setFailureType(e.target.value)}
+                >
+                  {failureTypes.map((ft) => (
+                    <option key={ft}>{ft}</option>
+                  ))}
+                </Select>
+                <Textarea
+                  label="Problem description — cause"
+                  value={problem}
+                  onChange={(e) => setProblem(e.target.value)}
+                />
+              </div>
+            </FormStep>
+          </div>
 
-        <label>Problem description — cause (free text, can be completed during the repair)</label>
-        <textarea rows={2} value={problem} onChange={(e) => setProblem(e.target.value)} />
+          {error && <div className="error" style={{ marginTop: "var(--space-6)" }}>{error}</div>}
 
-        {error && <div className="error">{error}</div>}
-        <button style={{ marginTop: 14, width: "100%" }} onClick={startRepair} disabled={busy || !equipmentId}>
-          Start Repair ▶
-        </button>
-        <p className="muted" style={{ textAlign: "center" }}>
-          Pressing Start Repair saves the start time on the server and starts the chronometer.
-        </p>
+          <div className="stack-sm" style={{ marginTop: "var(--space-6)" }}>
+            <Button variant="primary" icon="play" block onClick={startRepair} disabled={busy || !equipmentId}>
+              Start Repair
+            </Button>
+            <p className="muted" style={{ textAlign: "center" }}>
+              Pressing Start Repair saves the start time on the server and starts the chronometer.
+            </p>
+          </div>
+        </Card>
       </div>
     </div>
   );

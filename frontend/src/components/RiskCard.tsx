@@ -1,0 +1,83 @@
+import type { PredictionList, PredictionRow, RiskLevel } from "../types";
+import { Card, DataTable, EmptyState, Pill, ProgressBar, type Column, type Tone } from "../ui";
+import { formatLocal } from "../util";
+
+const LEVEL_LABEL: Record<RiskLevel, string> = { red: "High", orange: "Medium", green: "Low" };
+
+/** Risk bands map onto the semantic tones — status colour lives only here. */
+export const LEVEL_TONE: Record<RiskLevel, Tone> = {
+  red: "danger",
+  orange: "warning",
+  green: "success",
+};
+
+/** A score bar coloured by risk band (0..1). The % lives in its tooltip — the
+ *  band Pill already names the level, so a third read-out would be redundant. */
+export function ScoreBar({ score, level }: { score: number; level: RiskLevel }) {
+  return <ProgressBar value={score} tone={LEVEL_TONE[level]} label="Failure risk score" />;
+}
+
+export function RiskBadge({ level }: { level: RiskLevel }) {
+  return <Pill tone={LEVEL_TONE[level]}>{LEVEL_LABEL[level]}</Pill>;
+}
+
+/**
+ * Ranked, colour-coded risk list — the heart of the predictive dashboard (FR-04).
+ * Machines are ordered highest-risk-first; clicking a row opens the detail view.
+ */
+export default function RiskCard({
+  data,
+  onSelect,
+}: {
+  data: PredictionList;
+  onSelect: (row: PredictionRow) => void;
+}) {
+  if (data.total === 0) {
+    return (
+      <Card>
+        <EmptyState
+          icon="🔮"
+          title="No predictions yet"
+          hint="Generate synthetic data (or import real history), then press “Recompute now”."
+        />
+      </Card>
+    );
+  }
+
+  const columns: Column<PredictionRow>[] = [
+    { key: "rank", header: "#", align: "right", width: "56px", render: (_r, i) => i + 1 },
+    { key: "machine", header: "Machine", render: (r) => r.equipment_name },
+    { key: "line", header: "Line", render: (r) => r.line_name },
+    { key: "risk", header: "Risk", render: (r) => <RiskBadge level={r.risk_level} /> },
+    {
+      key: "score",
+      header: "Score",
+      width: "160px",
+      render: (r) => <ScoreBar score={r.score} level={r.risk_level} />,
+    },
+    { key: "mtbf", header: "MTBF", align: "right", render: (r) => (r.mtbf_days != null ? `${r.mtbf_days} d` : "—") },
+    {
+      key: "since",
+      header: "Since last",
+      align: "right",
+      render: (r) => (r.days_since_last_failure != null ? `${r.days_since_last_failure} d` : "—"),
+    },
+    { key: "factor", header: "Top factor", render: (r) => r.top_factors[0]?.factor ?? "—" },
+  ];
+
+  return (
+    <Card
+      title={`Failure risk — next ${data.horizon_days} days`}
+      subtitle={`Last run ${formatLocal(data.run_date)} · model ${data.model_version ?? "—"} · click a machine to see why it is flagged`}
+    >
+      <DataTable
+        columns={columns}
+        rows={data.predictions}
+        rowKey={(r) => r.equipment_id}
+        onRowClick={onSelect}
+        rowTone={(r) => LEVEL_TONE[r.risk_level]}
+        stickyHeader
+      />
+    </Card>
+  );
+}

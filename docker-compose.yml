@@ -23,6 +23,9 @@ services:
     volumes:
       # Nightly DB backups: listed, downloaded and deleted from the Files page.
       - ./backups:/backups
+      # Trained predictive-maintenance models (Level 2), serialized with joblib.
+      # Kept on the host so a `docker compose up --build` never loses the champion.
+      - ./models:/models
     depends_on:
       db:
         condition: service_healthy

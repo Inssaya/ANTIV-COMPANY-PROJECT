@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, getToken } from "../../api";
-import Modal from "../../components/Modal";
+import { Button, Card, Modal, Pill } from "../../ui";
 
 interface Report {
   created: number;
@@ -77,75 +77,79 @@ export default function Import() {
   };
 
   return (
-    <div style={{ maxWidth: 760, margin: "0 auto" }}>
-      <div className="card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <h3 style={{ margin: 0 }}>Import your Excel file</h3>
-          <button className="secondary" onClick={() => setShowHelp(true)}>❔ How to use</button>
-        </div>
-        <p className="muted">
-          Upload your maintenance Excel workbook (.xlsx) — just as you keep it. Press Import and you're done.
-        </p>
-        <ul style={{ margin: "0 0 12px", paddingLeft: 20, lineHeight: 1.8 }}>
-          <li>Reads two sheets automatically: <strong>EQUIPEMENTS</strong> (machines) and <strong>GLOBAL</strong> (history).</li>
+    <div className="narrow-column">
+      <Card
+        title="Import your Excel file"
+        subtitle="Upload your maintenance workbook (.xlsx) — just as you keep it"
+        actions={<Button icon="help" onClick={() => setShowHelp(true)}>How to use</Button>}
+      >
+        <ul className="bullet-list" style={{ marginBottom: "var(--space-4)" }}>
+          <li>Reads two sheets automatically: <strong className="strong">EQUIPEMENTS</strong> (machines) and <strong className="strong">GLOBAL</strong> (history).</li>
           <li>Duplicates are skipped — importing the same file twice is safe.</li>
           <li>Technicians are created automatically from their matricule.</li>
         </ul>
         <input
           type="file"
+          aria-label="Workbook file"
           accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
         />
-        {error && <div className="error">{error}</div>}
-        <button style={{ marginTop: 12 }} onClick={upload} disabled={!file || busy}>
-          {busy ? "Importing…" : "Import"}
-        </button>
-      </div>
+        {error && <div className="error" style={{ marginTop: "var(--space-4)" }}>{error}</div>}
+        <div className="row" style={{ marginTop: "var(--space-4)" }}>
+          <Button variant="primary" icon="download" onClick={upload} disabled={!file || busy}>
+            {busy ? "Importing…" : "Import"}
+          </Button>
+        </div>
+      </Card>
 
       {report && (
-        <div className="card">
-          <h3>Import report</h3>
-          <ReportSection title="Equipment (EQUIPEMENTS sheet)" r={report.equipment} />
-          <ReportSection title="Interventions (GLOBAL sheet)" r={report.interventions} />
-        </div>
+        <Card title="Import report">
+          <div className="stack">
+            <ReportSection title="Equipment (EQUIPEMENTS sheet)" r={report.equipment} />
+            <ReportSection title="Interventions (GLOBAL sheet)" r={report.interventions} />
+          </div>
+        </Card>
       )}
 
       {showHelp && <HowToUse onClose={() => setShowHelp(false)} />}
 
-      <div className="card" style={{ borderColor: "var(--danger)" }}>
-        <h3 style={{ color: "var(--danger)" }}>Danger zone</h3>
-        <p className="muted">
-          Full reset — deletes <strong>everything</strong>: interventions, equipment, lines, projects, KPI
-          targets, <strong>all failure types</strong>, and <strong>every user account except your own</strong>{" "}
-          (you can't delete the account you're signed in with). Cannot be undone.
+      <Card
+        title={<span style={{ color: "var(--danger-600)" }}>Danger zone</span>}
+        subtitle="Full reset — cannot be undone"
+      >
+        <p className="note" style={{ marginBottom: "var(--space-4)" }}>
+          Deletes <strong>everything</strong>: interventions, equipment, lines, projects, KPI targets,{" "}
+          <strong>all failure types</strong>, and <strong>every user account except your own</strong> (you
+          can't delete the account you're signed in with).
         </p>
         {wipeError && <div className="error">{wipeError}</div>}
         {wipeReport && (
-          <p>
-            <span className="badge ok">
+          <p style={{ marginBottom: "var(--space-4)" }}>
+            <Pill tone="success">
               Deleted: {wipeReport.interventions} interventions, {wipeReport.equipment} equipment,{" "}
               {wipeReport.projects} projects, {wipeReport.targets} targets, {wipeReport.users} users,{" "}
               {wipeReport.failure_types} failure types
-            </span>
+            </Pill>
           </p>
         )}
-        <button className="danger" onClick={() => setConfirmWipe(true)}>🗑 Delete all data</button>
-      </div>
+        <Button variant="danger" icon="trash" onClick={() => setConfirmWipe(true)}>
+          Delete all data
+        </Button>
+      </Card>
 
       {confirmWipe && (
-        <Modal maxWidth={360}>
-          <h3>Delete ALL data?</h3>
+        <Modal maxWidth={400} title="Delete ALL data?" onClose={() => setConfirmWipe(false)}>
           <p className="muted">
             Every intervention, equipment, line, project, KPI target, failure type and user account (except
             yours) will be permanently deleted. This cannot be undone.
           </p>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button className="danger" onClick={wipe} disabled={wiping} style={{ flex: 1 }}>
+          <div className="modal-actions">
+            <Button variant="danger" block onClick={wipe} disabled={wiping}>
               {wiping ? "Deleting…" : "Yes, delete everything"}
-            </button>
-            <button className="secondary" onClick={() => setConfirmWipe(false)} style={{ flex: 1 }}>
+            </Button>
+            <Button block onClick={() => setConfirmWipe(false)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </Modal>
       )}
@@ -155,42 +159,41 @@ export default function Import() {
 
 function HowToUse({ onClose }: { onClose: () => void }) {
   return (
-    <Modal maxWidth={560}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h3 style={{ margin: 0 }}>How to import your Excel</h3>
-        <button className="icon-btn" style={{ fontSize: 18 }} onClick={onClose} aria-label="Close">✕</button>
-      </div>
-
-      <ol style={{ paddingLeft: 20, lineHeight: 1.7, marginTop: 12 }}>
-        <li><strong>Pick your file.</strong> Your normal maintenance Excel workbook (.xlsx). No need to clean, rename or split it.</li>
-        <li><strong>Press Import.</strong> That's it — the app reads what it needs and tells you what it loaded.</li>
+    <Modal maxWidth={560} title="How to import your Excel" onClose={onClose}>
+      <ol className="bullet-list">
+        <li><strong className="strong">Pick your file.</strong> Your normal maintenance Excel workbook (.xlsx). No need to clean, rename or split it.</li>
+        <li><strong className="strong">Press Import.</strong> That's it — the app reads what it needs and tells you what it loaded.</li>
       </ol>
 
-      <h4 style={{ marginTop: 8 }}>What the app reads</h4>
-      <p className="muted" style={{ marginTop: 0 }}>
-        Only two sheets, found by their column titles. Everything else in the file is left alone.
-      </p>
-      <ul style={{ paddingLeft: 20, lineHeight: 1.7, marginTop: 0 }}>
-        <li>📋 <strong>EQUIPEMENTS</strong> → your machines (and their shift hours).</li>
-        <li>🛠 <strong>GLOBAL</strong> → the full list of interventions (the history behind every KPI).</li>
-      </ul>
+      <div className="stack-sm">
+        <h3>What the app reads</h3>
+        <p className="muted">Only two sheets, found by their column titles. Everything else in the file is left alone.</p>
+        <ul className="bullet-list">
+          <li>📋 <strong className="strong">EQUIPEMENTS</strong> → your machines (and their shift hours).</li>
+          <li>🛠 <strong className="strong">GLOBAL</strong> → the full list of interventions (the history behind every KPI).</li>
+        </ul>
+      </div>
 
-      <h4>What happens for you, automatically</h4>
-      <ul style={{ paddingLeft: 20, lineHeight: 1.7, marginTop: 0 }}>
-        <li>✅ <strong>No double entries.</strong> The same intervention is never imported twice — re-uploading the same file is safe.</li>
-        <li>✅ <strong>Technicians recognized by matricule.</strong> New ones get an account created automatically (you can rename them and set a password later in Users).</li>
-        <li>✅ <strong>Messy rows are handled.</strong> A row missing a date or an end time is skipped and listed for you — it never blocks the rest.</li>
-        <li>✅ <strong>Extra columns are ignored.</strong> Columns the app doesn't use (spare parts, quantity, ID…) are simply skipped.</li>
-      </ul>
+      <div className="stack-sm">
+        <h3>What happens for you, automatically</h3>
+        <ul className="bullet-list">
+          <li>✅ <strong className="strong">No double entries.</strong> The same intervention is never imported twice — re-uploading the same file is safe.</li>
+          <li>✅ <strong className="strong">Technicians recognized by matricule.</strong> New ones get an account created automatically (you can rename them and set a password later in Users).</li>
+          <li>✅ <strong className="strong">Messy rows are handled.</strong> A row missing a date or an end time is skipped and listed for you — it never blocks the rest.</li>
+          <li>✅ <strong className="strong">Extra columns are ignored.</strong> Columns the app doesn't use (spare parts, quantity, ID…) are simply skipped.</li>
+        </ul>
+      </div>
 
-      <h4>You don't import KPIs</h4>
-      <p className="muted" style={{ marginTop: 0 }}>
-        The "KPI" and "DT per project" summary sheets don't need importing — the app calculates all KPIs,
-        charts and trends itself from the history. Import the raw data once, and the Dashboard does the math.
-      </p>
+      <div className="stack-sm">
+        <h3>You don't import KPIs</h3>
+        <p className="muted">
+          The "KPI" and "DT per project" summary sheets don't need importing — the app calculates all KPIs,
+          charts and trends itself from the history. Import the raw data once, and the Dashboard does the math.
+        </p>
+      </div>
 
-      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
-        <button onClick={onClose}>Got it</button>
+      <div className="row-end">
+        <Button variant="primary" onClick={onClose}>Got it</Button>
       </div>
     </Modal>
   );
@@ -198,17 +201,19 @@ function HowToUse({ onClose }: { onClose: () => void }) {
 
 function ReportSection({ title, r }: { title: string; r: Report }) {
   return (
-    <div style={{ marginBottom: 12 }}>
-      <h4 style={{ margin: "0 0 6px" }}>{title}</h4>
-      <p style={{ margin: 0 }}>
-        <span className="badge ok">{r.created} created</span>{" "}
-        <span className="badge progress">{r.skipped_duplicates} duplicates skipped</span>{" "}
-        <span className="badge bad">{r.errors.length} notes</span>
-      </p>
+    <div className="stack-sm">
+      <h3>{title}</h3>
+      <div className="row">
+        <Pill tone="success">{r.created} created</Pill>
+        <Pill tone="warning">{r.skipped_duplicates} duplicates skipped</Pill>
+        <Pill tone="danger">{r.errors.length} notes</Pill>
+      </div>
       {r.errors.length > 0 && (
-        <ul style={{ margin: "6px 0 0", maxHeight: 180, overflowY: "auto" }}>
+        <ul className="bullet-list" style={{ maxHeight: 180, overflowY: "auto" }}>
           {r.errors.map((e, i) => (
-            <li key={i} className={e.startsWith("ℹ") ? "muted" : "error"}>{e}</li>
+            <li key={i} className={e.startsWith("ℹ") ? "muted" : undefined} style={e.startsWith("ℹ") ? undefined : { color: "var(--danger-600)" }}>
+              {e}
+            </li>
           ))}
         </ul>
       )}

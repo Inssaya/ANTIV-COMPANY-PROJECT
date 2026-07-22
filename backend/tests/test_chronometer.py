@@ -25,9 +25,10 @@ def test_start_persists_server_start_time_and_status(client, auth_headers, machi
     assert body["status"] == "in_progress"
     assert body["start_time"] is not None  # server-side timestamp, not client-provided
     assert body["end_time"] is None
-    # start_time is "now", within a small tolerance
-    started = datetime.fromisoformat(body["start_time"])
-    assert abs((datetime.now(timezone.utc) - started).total_seconds()) < 5
+    # start_time is "now", within a small tolerance. (Compare tz-naively: the
+    # SQLite test DB drops the offset that PostgreSQL keeps.)
+    started = datetime.fromisoformat(body["start_time"]).replace(tzinfo=None)
+    assert abs((datetime.now(timezone.utc).replace(tzinfo=None) - started).total_seconds()) < 5
 
 
 def test_only_one_in_progress_per_technician(client, auth_headers, machine):

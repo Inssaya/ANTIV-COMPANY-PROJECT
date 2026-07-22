@@ -14,6 +14,32 @@ class Settings(BaseSettings):
     local_timezone: str = "UTC"
     kpi_refresh_minutes: int = 15
 
+    # ---- Predictive Maintenance Module ----
+    # Where serialized Level 2 models are stored (mounted volume in Docker).
+    models_dir: str = "/models"
+    # Hour (0-23, in local_timezone) at which the nightly risk-scoring job runs.
+    prediction_run_hour: int = 2
+    # Set false to disable the scheduled nightly job (e.g. in tests / dev).
+    prediction_scheduler_enabled: bool = True
+
+    # ---- AI assistant & weekly report ----
+    # Provider-neutral: any OpenAI-COMPATIBLE chat-completions endpoint works,
+    # so switching vendor is a .env change, never a code change:
+    #   OpenAI  → https://api.openai.com/v1        model: gpt-4o-mini
+    #   Groq    → https://api.groq.com/openai/v1   model: openai/gpt-oss-120b
+    #   Ollama  → http://host.docker.internal:11434/v1 (local; model must
+    #             support tools — e.g. qwen2.5:3b. phi3 does NOT.)
+    # The key lives ONLY in .env. Empty key = AI disabled gracefully: the
+    # assistant says "not configured" and weekly reports still generate with
+    # all their tool data and charts, just without narrative.
+    # NOTE: with a cloud provider, intervention text leaves the plant — confirm
+    # with IT that this is acceptable for production data (see CDC §9.2).
+    llm_api_key: str = ""
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_model: str = "gpt-4o-mini"
+    # Weekly AI report generation (Monday, 30 min after the nightly-scoring hour).
+    ai_report_enabled: bool = True
+
     model_config = {"env_file": ".env", "extra": "ignore"}
 
 

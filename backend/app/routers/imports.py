@@ -44,6 +44,9 @@ from ..models import (
     FailureType,
     Intervention,
     InterventionAudit,
+    InterventionKind,
+    InterventionPart,
+    InterventionSegment,
     InterventionStatus,
     KpiTarget,
     Line,
@@ -74,6 +77,8 @@ H_END = {"heure fin"}
 H_TECH = {"technicien", "technician"}
 H_PROBLEM_PREFIX = "description"
 H_ACTION = {"action"}
+H_PART = {"pieces de rechange", "pièces de rechange", "piece de rechange", "spare parts", "parts"}
+H_QTY = {"qty", "quantity", "quantité", "quantite"}
 
 
 class ImportReport(BaseModel):
@@ -249,6 +254,8 @@ def _header_map(ws) -> dict[str, int]:
         "end": find(H_END),
         "tech": find(H_TECH),
         "action": find(H_ACTION),
+        "part": find(H_PART),
+        "qty": find(H_QTY),
         "problem": next((idx for name, idx in cols.items() if name.startswith(H_PROBLEM_PREFIX)), None),
     }
     return {k: v for k, v in mapped.items() if v is not None}
@@ -403,21 +410,36 @@ def _import_interventions(db: DbSession, cat: _Catalogue, ws, col: dict[str, int
         except ValueError:
             cw = day.isocalendar().week
 
-        db.add(
-            Intervention(
-                equipment_id=equipment.id,
-                technician_id=techs.resolve(_cell_str(row, col.get("tech"))).id,
-                cw=cw,
-                date=day,
-                stop_time=stop_dt,
-                start_time=start_dt,
-                end_time=end_dt,
-                status=InterventionStatus.finished,
-                problem_description=_cell_str(row, col.get("problem")),
-                action_taken=_cell_str(row, col.get("action")),
-                failure_type=failure,
-            )
+        intervention = Intervention(
+            equipment_id=equipment.id,
+            technician_id=techs.resolve(_cell_str(row, col.get("tech"))).id,
+            cw=cw,
+            date=day,
+            stop_time=stop_dt,
+            start_time=start_dt,
+            end_time=end_dt,
+            status=InterventionStatus.finished,
+            problem_description=_cell_str(row, col.get("problem")),
+            action_taken=_cell_str(row, col.get("action")),
+            failure_type=failure,
+            # Legacy Excel has no explicit kind column: derive it from the old
+            # convention (failure_type 'Preventive' = planned work, else breakdown).
+            kind=InterventionKind.preventive if failure == "Preventive" else InterventionKind.corrective,
         )
+        db.add(intervention)
+
+        # Spare part(s) used (PIECES DE RECHANGE / QTY) — optional columns.
+        part_name = _cell_str(row, col.get("part"))
+        if part_name:
+            qty_raw = _cell_str(row, col.get("qty"))
+            try:
+                qty = float(qty_raw.replace(",", ".")) if qty_raw else 1.0
+                if qty <= 0:
+                    qty = 1.0
+            except ValueError:
+                qty = 1.0
+            db.flush()  # need intervention.id
+            db.add(InterventionPart(intervention_id=intervention.id, part_name=part_name[:160], quantity=qty))
         created += 1
 
     if techs.created:
@@ -544,6 +566,8 @@ def wipe_data(admin: AdminUser, db: DbSession) -> WipeReport:
     and every user EXCEPT the admin performing the wipe (you can't delete the
     account you're logged in with — that would lock everyone out)."""
     db.execute(delete(InterventionAudit))
+    db.execute(delete(InterventionPart))
+    db.execute(delete(InterventionSegment))
     n_interventions = db.execute(delete(Intervention)).rowcount or 0
     n_equipment = db.execute(delete(Equipment)).rowcount or 0
     n_lines = db.execute(delete(Line)).rowcount or 0

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { Equipment, Line, Project } from "../types";
+import { Field, Select } from "../ui";
+import { Icon } from "../ui/icons";
 import { isoWeek, isoWeekMonday } from "../util";
 
 export interface Scope {
@@ -12,8 +14,8 @@ export interface Scope {
 export const EMPTY_SCOPE: Scope = { projectId: "", lineId: "", equipmentId: "" };
 
 /**
- * Shared cascading Project → Line → Equipment filter.
- * Renders three labeled selects meant to sit inside a `.filter-row` grid.
+ * Shared cascading Project → Line → Equipment filter. Renders three labelled
+ * selects meant to sit inside a FilterBar's "Scope" group.
  * Changing project clears line+equipment; changing line clears equipment.
  */
 export default function CascadeFilter({
@@ -42,44 +44,41 @@ export default function CascadeFilter({
 
   return (
     <>
-      <div>
-        <label>Project</label>
-        <select
-          value={value.projectId}
-          onChange={(e) => onChange({ projectId: e.target.value, lineId: "", equipmentId: "" })}
-        >
-          <option value="">All</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label>Line</label>
-        <select
-          value={value.lineId}
-          onChange={(e) => onChange({ ...value, lineId: e.target.value, equipmentId: "" })}
-        >
-          <option value="">All</option>
-          {filteredLines.map((l) => (
-            <option key={l.id} value={l.id}>{l.name}</option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label>Equipment</label>
-        <select value={value.equipmentId} onChange={(e) => onChange({ ...value, equipmentId: e.target.value })}>
-          <option value="">All</option>
-          {filteredEquipment.map((eq) => (
-            <option key={eq.id} value={eq.id}>{eq.name}</option>
-          ))}
-        </select>
-      </div>
+      <Select
+        label="Project"
+        value={value.projectId}
+        onChange={(e) => onChange({ projectId: e.target.value, lineId: "", equipmentId: "" })}
+      >
+        <option value="">All</option>
+        {projects.map((p) => (
+          <option key={p.id} value={p.id}>{p.name}</option>
+        ))}
+      </Select>
+      <Select
+        label="Line"
+        value={value.lineId}
+        onChange={(e) => onChange({ ...value, lineId: e.target.value, equipmentId: "" })}
+      >
+        <option value="">All</option>
+        {filteredLines.map((l) => (
+          <option key={l.id} value={l.id}>{l.name}</option>
+        ))}
+      </Select>
+      <Select
+        label="Equipment"
+        value={value.equipmentId}
+        onChange={(e) => onChange({ ...value, equipmentId: e.target.value })}
+      >
+        <option value="">All</option>
+        {filteredEquipment.map((eq) => (
+          <option key={eq.id} value={eq.id}>{eq.name}</option>
+        ))}
+      </Select>
     </>
   );
 }
 
-/** Touch-friendly ISO-week stepper: ◀ CW n · year ▶ (replaces raw year+week inputs). */
+/** Touch-friendly ISO-week stepper: ◀ CW n · year ▶, sharing the control height. */
 export function WeekPicker({
   year,
   cw,
@@ -94,30 +93,18 @@ export function WeekPicker({
     monday.setUTCDate(monday.getUTCDate() + deltaDays);
     onChange(isoWeek(monday));
   };
+
   return (
-    <div style={{ minWidth: 0 }}>
-      <label>Week</label>
-      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-        <button
-          className="secondary"
-          style={{ width: 38, minWidth: 38, padding: "9px 0", flexShrink: 0 }}
-          aria-label="Previous week"
-          onClick={() => step(-7)}
-        >
-          ◀
+    <Field label="Week">
+      <div className="week-stepper">
+        <button className="week-step-btn" aria-label="Previous week" onClick={() => step(-7)}>
+          <Icon name="chevronLeft" size={16} />
         </button>
-        <span style={{ flex: 1, textAlign: "center", fontWeight: 600, whiteSpace: "nowrap", fontSize: 14, minWidth: 0 }}>
-          CW {cw} · {year}
-        </span>
-        <button
-          className="secondary"
-          style={{ width: 38, minWidth: 38, padding: "9px 0", flexShrink: 0 }}
-          aria-label="Next week"
-          onClick={() => step(7)}
-        >
-          ▶
+        <span className="week-stepper-value">CW {cw} · {year}</span>
+        <button className="week-step-btn" aria-label="Next week" onClick={() => step(7)}>
+          <Icon name="chevronRight" size={16} />
         </button>
       </div>
-    </div>
+    </Field>
   );
 }

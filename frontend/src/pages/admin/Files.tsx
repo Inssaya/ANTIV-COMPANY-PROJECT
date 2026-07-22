@@ -1,7 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, getToken } from "../../api";
 import type { BackupFile, DataOperation } from "../../types";
+import {
+  Button,
+  Card,
+  DataTable,
+  EmptyState,
+  FilterBar,
+  Pill,
+  Segmented,
+  TextInput,
+  type Column,
+} from "../../ui";
 import { formatLocal } from "../../util";
+
+type Tab = "import" | "export" | "backup";
+
+const TAB_OPTIONS = [
+  { value: "import" as const, label: "Imports" },
+  { value: "export" as const, label: "Exports" },
+  { value: "backup" as const, label: "Backups" },
+];
 
 /**
  * Files & data trace. We deliberately don't store uploaded/exported files in the
@@ -10,7 +29,7 @@ import { formatLocal } from "../../util";
  * audit of who moved what data and when.
  */
 export default function Files() {
-  const [tab, setTab] = useState<"import" | "export" | "backup">("import");
+  const [tab, setTab] = useState<Tab>("import");
   const [ops, setOps] = useState<DataOperation[]>([]);
   const [backups, setBackups] = useState<BackupFile[]>([]);
   const [dateFrom, setDateFrom] = useState("");
@@ -61,119 +80,131 @@ export default function Files() {
 
   const kb = (n: number) => (n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
+  const backupColumns: Column<BackupFile>[] = [
+    { key: "file", header: "File", render: (b) => b.filename },
+    { key: "date", header: "Date", align: "right", render: (b) => formatLocal(b.created_at) },
+    { key: "size", header: "Size", align: "right", render: (b) => kb(b.size_bytes) },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (b) => (
+        <div className="row-actions">
+          <Button size="sm" icon="download" onClick={() => downloadBackup(b.filename)}>
+            Download
+          </Button>
+          <Button
+            size="sm"
+            variant="danger-outline"
+            onClick={() => {
+              if (window.confirm(`Delete backup "${b.filename}"? This cannot be undone.`))
+                run(() => api.delete(`/api/data/backups/${encodeURIComponent(b.filename)}`), reloadBackups);
+            }}
+          >
+            Delete
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const opsColumns: Column<DataOperation>[] = [
+    { key: "date", header: "Date", align: "right", render: (o) => formatLocal(o.created_at) },
+    { key: "category", header: "Category", render: (o) => <Pill tone="neutral">{o.category}</Pill> },
+    { key: "file", header: "File", render: (o) => o.filename },
+    { key: "summary", header: "Summary", wrap: true, render: (o) => <span className="muted">{o.summary}</span> },
+    { key: "by", header: "By", render: (o) => o.user_name ?? "—" },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (o) => (
+        <div className="row-actions">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="close"
+            iconOnly
+            title="Delete this record"
+            aria-label="Delete this record"
+            onClick={() => run(() => api.delete(`/api/data/operations/${o.id}`), loadOps)}
+          />
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div>
-      <div className="tabs">
-        <button className={"tab" + (tab === "import" ? " active" : "")} onClick={() => setTab("import")}>Imports</button>
-        <button className={"tab" + (tab === "export" ? " active" : "")} onClick={() => setTab("export")}>Exports</button>
-        <button className={"tab" + (tab === "backup" ? " active" : "")} onClick={() => setTab("backup")}>Backups</button>
-      </div>
+    <>
+      <Segmented size="lg" value={tab} options={TAB_OPTIONS} onChange={setTab} ariaLabel="File category" />
 
       {error && <div className="error">{error}</div>}
 
       {tab === "backup" ? (
-        <div className="card">
-          <h3>Database backups <span className="muted">({backups.length})</span></h3>
-          <p className="muted" style={{ marginTop: 0 }}>
-            Automatic nightly dumps of the whole database, kept on the server (14 most recent). Download one to
-            keep an off-site copy.
-          </p>
-          {backups.length === 0 ? (
-            <div className="empty"><div className="icon">💾</div><h4>No backups yet</h4>
-              <p style={{ margin: 0 }}>The first nightly backup will appear here within 24h of starting the app.</p></div>
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>File</th><th>Date</th><th>Size</th><th>Actions</th></tr></thead>
-                <tbody>
-                  {backups.map((b) => (
-                    <tr key={b.filename}>
-                      <td>{b.filename}</td>
-                      <td className="num">{formatLocal(b.created_at)}</td>
-                      <td className="num">{kb(b.size_bytes)}</td>
-                      <td>
-                        <div style={{ display: "flex", gap: 6 }}>
-                          <button className="secondary" style={{ minHeight: 34, padding: "4px 12px" }} onClick={() => downloadBackup(b.filename)}>
-                            ⬇ Download
-                          </button>
-                          <button
-                            className="danger"
-                            style={{ minHeight: 34, padding: "4px 12px" }}
-                            onClick={() => {
-                              if (window.confirm(`Delete backup "${b.filename}"? This cannot be undone.`))
-                                run(() => api.delete(`/api/data/backups/${encodeURIComponent(b.filename)}`), reloadBackups);
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <Card
+          title={<>Database backups <span className="muted">({backups.length})</span></>}
+          subtitle="Automatic nightly dumps of the whole database, kept on the server (14 most recent). Download one to keep an off-site copy."
+        >
+          <DataTable
+            columns={backupColumns}
+            rows={backups}
+            rowKey={(b) => b.filename}
+            empty={
+              <EmptyState
+                icon="💾"
+                title="No backups yet"
+                hint="The first nightly backup will appear here within 24h of starting the app."
+              />
+            }
+          />
+        </Card>
       ) : (
-        <div className="card">
-          <div className="filter-row" style={{ marginBottom: 12 }}>
-            <div className="field">
-              <label>From</label>
-              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-            </div>
-            <div className="field">
-              <label>To</label>
-              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-            </div>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <h3 style={{ margin: 0 }}>{tab === "import" ? "Import" : "Export"} history <span className="muted">({ops.length})</span></h3>
-            {ops.length > 0 && (
-              <button
-                className="secondary"
-                style={{ minHeight: 36 }}
-                onClick={() => {
-                  if (window.confirm(`Clear the entire ${tab} history? The traced records are removed (your data is not touched).`))
-                    run(() => api.delete(`/api/data/operations?action=${tab}`), loadOps);
-                }}
-              >
-                Clear history
-              </button>
-            )}
-          </div>
-          {ops.length === 0 ? (
-            <div className="empty"><div className="icon">🗂</div><h4>Nothing here yet</h4>
-              <p style={{ margin: 0 }}>{tab === "import" ? "Imports" : "Exports"} you run will be traced here with date and details.</p></div>
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>Date</th><th>Category</th><th>File</th><th>Summary</th><th>By</th><th></th></tr></thead>
-                <tbody>
-                  {ops.map((o) => (
-                    <tr key={o.id}>
-                      <td className="num">{formatLocal(o.created_at)}</td>
-                      <td><span className="badge neutral">{o.category}</span></td>
-                      <td>{o.filename}</td>
-                      <td className="muted" style={{ whiteSpace: "normal" }}>{o.summary}</td>
-                      <td>{o.user_name ?? "—"}</td>
-                      <td>
-                        <button
-                          className="icon-btn"
-                          title="Delete this record"
-                          onClick={() => run(() => api.delete(`/api/data/operations/${o.id}`), loadOps)}
-                        >
-                          ✕
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <>
+          <FilterBar
+            groups={[
+              {
+                label: "Date range",
+                controls: (
+                  <>
+                    <TextInput type="date" label="From" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                    <TextInput type="date" label="To" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                  </>
+                ),
+              },
+            ]}
+          />
+
+          <Card
+            title={<>{tab === "import" ? "Import" : "Export"} history <span className="muted">({ops.length})</span></>}
+            actions={
+              ops.length > 0 && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    if (window.confirm(`Clear the entire ${tab} history? The traced records are removed (your data is not touched).`))
+                      run(() => api.delete(`/api/data/operations?action=${tab}`), loadOps);
+                  }}
+                >
+                  Clear history
+                </Button>
+              )
+            }
+          >
+            <DataTable
+              columns={opsColumns}
+              rows={ops}
+              rowKey={(o) => o.id}
+              empty={
+                <EmptyState
+                  icon="🗂"
+                  title="Nothing here yet"
+                  hint={`${tab === "import" ? "Imports" : "Exports"} you run will be traced here with date and details.`}
+                />
+              }
+            />
+          </Card>
+        </>
       )}
-    </div>
+    </>
   );
 }

@@ -134,14 +134,41 @@ def list_equipment(
     return list(db.scalars(query))
 
 
+def _norm(value: str | None) -> str | None:
+    """Trim; treat empty string as NULL (so a blank serial doesn't collide)."""
+    if value is None:
+        return None
+    v = value.strip()
+    return v or None
+
+
+def _guard_serial_unique(db: DbSession, serial_no: str | None, exclude_id: int | None = None) -> None:
+    if not serial_no:
+        return
+    query = select(Equipment).where(Equipment.serial_no == serial_no)
+    if exclude_id is not None:
+        query = query.where(Equipment.id != exclude_id)
+    if db.scalar(query):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Serial number '{serial_no}' is already used by another machine")
+
+
 @router.post("/equipment", response_model=EquipmentOut, status_code=status.HTTP_201_CREATED)
 def create_equipment(payload: EquipmentCreate, _: AdminUser, db: DbSession) -> Equipment:
     if db.get(Line, payload.line_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Line not found")
     if db.scalar(select(Equipment).where(Equipment.line_id == payload.line_id, Equipment.name == payload.name)):
         raise HTTPException(status.HTTP_409_CONFLICT, "This line already has equipment with that name")
+    serial_no = _norm(payload.serial_no)
+    _guard_serial_unique(db, serial_no)
     equipment = Equipment(
-        name=payload.name, line_id=payload.line_id, n_shift=payload.n_shift, h_shift=payload.h_shift
+        name=payload.name,
+        line_id=payload.line_id,
+        n_shift=payload.n_shift,
+        h_shift=payload.h_shift,
+        serial_no=serial_no,
+        manufacturer=_norm(payload.manufacturer),
+        model=_norm(payload.model),
+        notes=_norm(payload.notes),
     )
     db.add(equipment)
     db.commit()
@@ -173,6 +200,16 @@ def update_equipment(equipment_id: int, payload: EquipmentUpdate, _: AdminUser, 
         equipment.h_shift = payload.h_shift
     if payload.is_active is not None:
         equipment.is_active = payload.is_active
+    if payload.serial_no is not None:
+        serial_no = _norm(payload.serial_no)
+        _guard_serial_unique(db, serial_no, exclude_id=equipment.id)
+        equipment.serial_no = serial_no
+    if payload.manufacturer is not None:
+        equipment.manufacturer = _norm(payload.manufacturer)
+    if payload.model is not None:
+        equipment.model = _norm(payload.model)
+    if payload.notes is not None:
+        equipment.notes = _norm(payload.notes)
     db.commit()
     db.refresh(equipment)
     return equipment

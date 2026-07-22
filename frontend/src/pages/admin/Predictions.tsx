@@ -1,0 +1,104 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../../api";
+import MachineRiskDetail from "../../components/MachineRiskDetail";
+import RiskCard from "../../components/RiskCard";
+import type { DataOperation, PredictionConfig, PredictionList, RecomputeResult } from "../../types";
+import { Button, PageHeader, Pill, StatCard } from "../../ui";
+
+/**
+ * Predictive Maintenance dashboard. Shows the ranked failure-risk list.
+ * Everything operational is automated: scoring runs nightly, and the
+ * backtest + train/challenge self-check runs weekly in the scheduler —
+ * the last self-check result is surfaced as a one-line status. The only
+ * manual action left is "Recompute now" (instant refresh after an import).
+ */
+export default function Predictions() {
+  const [list, setList] = useState<PredictionList | null>(null);
+  const [config, setConfig] = useState<PredictionConfig | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [lastCheck, setLastCheck] = useState<DataOperation | null>(null);
+
+  const loadList = useCallback(() => {
+    api.get<PredictionList>("/api/predictions").then(setList).catch((e) => setError(e.message));
+  }, []);
+
+  useEffect(() => {
+    loadList();
+    api.get<PredictionConfig>("/api/predictions/config").then(setConfig).catch(() => {});
+    // Last automated weekly self-check (backtest + train), from the operations trace.
+    api
+      .get<DataOperation[]>("/api/data/operations?action=ml&limit=1")
+      .then((ops) => setLastCheck(ops[0] ?? null))
+      .catch(() => {});
+  }, [loadList]);
+
+  const recompute = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const r = await api.post<RecomputeResult>("/api/predictions/recompute", {});
+      loadList();
+      setNotice(`Scored ${r.machines_scored} machines · ${r.red} red, ${r.orange} orange, ${r.green} green.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Predictive maintenance"
+        subtitle="Failure risk scored nightly per machine · High = act now, Medium = watch, Low = healthy"
+        actions={
+          <Button variant="primary" icon="refresh" onClick={recompute} disabled={busy}>
+            {busy ? "Scoring…" : "Recompute now"}
+          </Button>
+        }
+      />
+
+      {error && <div className="error">{error}</div>}
+      {notice && <p className="note brand">{notice}</p>}
+
+      {/* Stat tiles: counts per risk band. The band lives in a Pill, never as a
+          raw colour on the number itself. */}
+      {list && list.total > 0 && (
+        <div className="stat-grid cols-4">
+          <StatCard label="Machines scored" value={list.total} caption="active machines" />
+          <StatCard
+            label="High risk"
+            value={list.red}
+            status={<Pill tone="danger">act this week</Pill>}
+          />
+          <StatCard
+            label="Medium risk"
+            value={list.orange}
+            status={<Pill tone="warning">keep watching</Pill>}
+          />
+          <StatCard label="Low risk" value={list.green} status={<Pill tone="success">healthy</Pill>} />
+        </div>
+      )}
+
+      {list && <RiskCard data={list} onSelect={(r) => setSelected(r.equipment_id)} />}
+
+      {/* One-line automation status — the pipeline maintains itself. */}
+      <p className="muted" style={{ textAlign: "center" }}>
+        Method: <strong className="strong">{config?.champion_name ? "machine-learning model" : "statistical (MTBF/Weibull)"}</strong>
+        {" · "}looks {config?.horizon_days ?? 7} days ahead · re-scored nightly, self-checked weekly
+        {lastCheck && (
+          <>
+            <br />
+            Last self-check {new Date(lastCheck.created_at).toLocaleDateString()}: {lastCheck.summary}
+          </>
+        )}
+      </p>
+
+      {selected != null && <MachineRiskDetail equipmentId={selected} onClose={() => setSelected(null)} />}
+    </>
+  );
+}

@@ -15,13 +15,23 @@ from ..kpi import compute_kpis, operating_hours
 from ..models import (
     Equipment,
     Intervention,
+    InterventionPart,
     InterventionStatus,
     KpiTarget,
     Line,
     Project,
     TargetScope,
 )
-from ..schemas import FailureTypeRow, KpiRow, KpiTargetIn, KpiTargetOut, ParetoRow, TrendRow
+from ..schemas import (
+    FailureTypeRow,
+    KpiRow,
+    KpiTargetIn,
+    KpiTargetOut,
+    ParetoRow,
+    PartsByEquipmentRow,
+    PartUsageRow,
+    TrendRow,
+)
 
 router = APIRouter(prefix="/api/kpi", tags=["kpi"])
 
@@ -297,6 +307,119 @@ def failure_type_breakdown(
     for r in result:
         r.downtime_hours = round(r.downtime_hours, 2)
     return result
+
+
+@router.get("/parts", response_model=list[PartUsageRow])
+def parts_usage(
+    _: AdminUser,
+    db: DbSession,
+    year: int | None = None,
+    cw: int | None = None,
+    date_from: date_type | None = None,
+    date_to: date_type | None = None,
+    project_id: int | None = None,
+    line_id: int | None = None,
+    equipment_id: int | None = None,
+    top: int = 15,
+) -> list[PartUsageRow]:
+    """Spare-parts usage in the period: total quantity consumed and how many
+    interventions used each part. This is a consumption log, not stock levels."""
+    start, end = _resolve_period(year, cw, date_from, date_to)
+    query = (
+        select(InterventionPart, Intervention.id)
+        .join(Intervention, InterventionPart.intervention_id == Intervention.id)
+        .join(Equipment, Intervention.equipment_id == Equipment.id)
+        .join(Line, Equipment.line_id == Line.id)
+        .where(
+            Intervention.status == InterventionStatus.finished,
+            Intervention.date >= start,
+            Intervention.date <= end,
+        )
+    )
+    if equipment_id is not None:
+        query = query.where(Intervention.equipment_id == equipment_id)
+    if line_id is not None:
+        query = query.where(Equipment.line_id == line_id)
+    if project_id is not None:
+        query = query.where(Line.project_id == project_id)
+
+    agg: dict[str, dict] = {}
+    for part, iv_id in db.execute(query):
+        # Case-insensitive grouping so "Fuse" and "fuse" count together, but
+        # keep the first-seen spelling as the display label.
+        key = part.part_name.strip().lower()
+        row = agg.setdefault(key, {"label": part.part_name.strip(), "qty": 0.0, "ivs": set()})
+        row["qty"] += float(part.quantity)
+        row["ivs"].add(iv_id)
+
+    rows = [
+        PartUsageRow(part_name=v["label"], total_quantity=round(v["qty"], 2), interventions=len(v["ivs"]))
+        for v in agg.values()
+    ]
+    rows.sort(key=lambda r: (r.total_quantity, r.interventions), reverse=True)
+    return rows[: max(1, min(top, 100))]
+
+
+@router.get("/parts-by-equipment", response_model=list[PartsByEquipmentRow])
+def parts_by_equipment(
+    _: AdminUser,
+    db: DbSession,
+    year: int | None = None,
+    cw: int | None = None,
+    date_from: date_type | None = None,
+    date_to: date_type | None = None,
+    project_id: int | None = None,
+    line_id: int | None = None,
+    top: int = 15,
+) -> list[PartsByEquipmentRow]:
+    """Spare-parts consumption aggregated to the MACHINE level (scale-safe).
+
+    Parts link to equipment through their intervention:
+        InterventionPart -> Intervention -> Equipment
+    We aggregate up to equipment (~100 rows max) instead of listing thousands of
+    individual parts, then return the top machines by quantity consumed. Drill
+    into one machine's parts with GET /parts?equipment_id=...
+    """
+    start, end = _resolve_period(year, cw, date_from, date_to)
+    query = (
+        select(InterventionPart, Intervention.id, Equipment.id, Equipment.name, Line.name)
+        .join(Intervention, InterventionPart.intervention_id == Intervention.id)
+        .join(Equipment, Intervention.equipment_id == Equipment.id)
+        .join(Line, Equipment.line_id == Line.id)
+        .where(
+            Intervention.status == InterventionStatus.finished,
+            Intervention.date >= start,
+            Intervention.date <= end,
+        )
+    )
+    if line_id is not None:
+        query = query.where(Equipment.line_id == line_id)
+    if project_id is not None:
+        query = query.where(Line.project_id == project_id)
+
+    agg: dict[int, dict] = {}
+    for part, iv_id, eq_id, eq_name, line_name in db.execute(query):
+        row = agg.setdefault(
+            eq_id,
+            {"name": eq_name, "line": line_name, "qty": 0.0, "parts": set(), "ivs": set()},
+        )
+        row["qty"] += float(part.quantity)
+        row["parts"].add(part.part_name.strip().lower())
+        row["ivs"].add(iv_id)
+
+    rows = [
+        PartsByEquipmentRow(
+            equipment_id=eq_id,
+            equipment_name=v["name"],
+            line_name=v["line"],
+            total_quantity=round(v["qty"], 2),
+            distinct_parts=len(v["parts"]),
+            interventions=len(v["ivs"]),
+        )
+        for eq_id, v in agg.items()
+    ]
+    rows.sort(key=lambda r: (r.total_quantity, r.distinct_parts), reverse=True)
+    return rows[: max(1, min(top, 100))]
 
 
 # ---------- Targets ----------

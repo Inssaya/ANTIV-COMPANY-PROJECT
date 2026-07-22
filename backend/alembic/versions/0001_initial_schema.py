@@ -73,6 +73,11 @@ def upgrade() -> None:
         sa.Column("n_shift", sa.Integer(), nullable=False, server_default="1"),
         sa.Column("h_shift", sa.Numeric(6, 2), nullable=False, server_default="8"),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
+        # Machine identity fields (serial number is globally unique when present).
+        sa.Column("serial_no", sa.String(120), nullable=True, unique=True),
+        sa.Column("manufacturer", sa.String(120), nullable=True),
+        sa.Column("model", sa.String(120), nullable=True),
+        sa.Column("notes", sa.Text(), nullable=True),
         sa.UniqueConstraint("line_id", "name", name="uq_equipment_line_name"),
     )
 
@@ -82,6 +87,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("equipment_id", sa.Integer(), sa.ForeignKey("equipment.id"), nullable=False),
         sa.Column("technician_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=False),
+        sa.Column("active_technician_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=True),
         sa.Column("cw", sa.Integer(), nullable=False),
         sa.Column("date", sa.Date(), nullable=False),
         sa.Column("stop_time", sa.DateTime(timezone=True), nullable=False),
@@ -96,14 +102,38 @@ def upgrade() -> None:
     op.create_index("ix_interventions_date", "interventions", ["date"])
     op.create_index("ix_interventions_cw", "interventions", ["cw"])
     op.create_index("ix_interventions_technician_id", "interventions", ["technician_id"])
+    op.create_index("ix_interventions_active_technician_id", "interventions", ["active_technician_id"])
     op.create_index("ix_interventions_status", "interventions", ["status"])
+
+    # Create intervention_segments table (per-technician hands-on work stretches)
+    op.create_table(
+        "intervention_segments",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column("intervention_id", sa.Integer(), sa.ForeignKey("interventions.id"), nullable=False),
+        sa.Column("technician_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=False),
+        sa.Column("started_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("ended_at", sa.DateTime(timezone=True), nullable=True),
+    )
+    op.create_index("ix_intervention_segments_intervention_id", "intervention_segments", ["intervention_id"])
+    # At most one OPEN segment per technician (concurrent-safe replacement of the
+    # old "one in-progress intervention per technician" rule).
     op.create_index(
-        "uq_interventions_one_in_progress_per_tech",
-        "interventions",
+        "uq_segments_one_open_per_tech",
+        "intervention_segments",
         ["technician_id"],
         unique=True,
-        postgresql_where=sa.text("status = 'in_progress'"),
+        postgresql_where=sa.text("ended_at IS NULL"),
     )
+
+    # Create intervention_parts table (spare-parts consumption log, not stock mgmt)
+    op.create_table(
+        "intervention_parts",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column("intervention_id", sa.Integer(), sa.ForeignKey("interventions.id"), nullable=False),
+        sa.Column("part_name", sa.String(160), nullable=False),
+        sa.Column("quantity", sa.Numeric(10, 2), nullable=False, server_default="1"),
+    )
+    op.create_index("ix_intervention_parts_intervention_id", "intervention_parts", ["intervention_id"])
 
     # Create intervention_audit table
     op.create_table(
@@ -155,7 +185,10 @@ def upgrade() -> None:
     values = ", ".join(f"('{name}', true)" for name in DEFAULT_FAILURE_TYPES)
     op.execute(f"INSERT INTO failure_types (name, is_active) VALUES {values}")
 
-    # Create kpi_weekly materialized view (from 0002)
+    # Create kpi_weekly materialized view (from 0002).
+    # Repair time = Σ of the intervention's work segments (real hands-on time,
+    # excluding hand-over pauses). Interventions with no segments (imported
+    # history) fall back to the old envelope end_time - start_time.
     op.execute(
         """
         CREATE MATERIALIZED VIEW kpi_weekly AS
@@ -164,7 +197,14 @@ def upgrade() -> None:
             EXTRACT(ISOYEAR FROM i.date)::int AS year,
             i.cw,
             COUNT(*)::int AS interventions,
-            COALESCE(SUM(EXTRACT(EPOCH FROM (i.end_time - i.start_time))), 0)::float AS repair_seconds,
+            COALESCE(SUM(
+                COALESCE(
+                    (SELECT SUM(EXTRACT(EPOCH FROM (s.ended_at - s.started_at)))
+                     FROM intervention_segments s
+                     WHERE s.intervention_id = i.id AND s.ended_at IS NOT NULL),
+                    EXTRACT(EPOCH FROM (i.end_time - i.start_time))
+                )
+            ), 0)::float AS repair_seconds,
             COALESCE(SUM(EXTRACT(EPOCH FROM (i.end_time - i.stop_time))), 0)::float AS downtime_seconds
         FROM interventions i
         WHERE i.status = 'finished'
@@ -180,6 +220,8 @@ def downgrade() -> None:
     op.drop_table("data_operations")
     op.drop_table("kpi_targets")
     op.drop_table("intervention_audit")
+    op.drop_table("intervention_parts")
+    op.drop_table("intervention_segments")
     op.drop_table("interventions")
     op.drop_table("equipment")
     op.drop_table("lines")

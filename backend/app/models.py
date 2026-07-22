@@ -9,7 +9,21 @@ Design notes:
   different lines is two distinct records (unique constraint on line_id+name).
 """
 import enum
-from datetime import date as date_type, datetime
+from datetime import date as date_type, datetime, timezone
+
+
+def _elapsed(later: datetime, earlier: datetime) -> float:
+    """Seconds between two timestamps, tolerant of naive/aware mixing.
+
+    PostgreSQL always returns timezone-aware values, but the SQLite test DB and
+    some drivers drop tzinfo. Coerce both sides to UTC so subtraction never
+    raises 'can't subtract offset-naive and offset-aware datetimes'.
+    """
+    if later.tzinfo is None:
+        later = later.replace(tzinfo=timezone.utc)
+    if earlier.tzinfo is None:
+        earlier = earlier.replace(tzinfo=timezone.utc)
+    return (later - earlier).total_seconds()
 
 from sqlalchemy import (
     Boolean,
@@ -40,6 +54,22 @@ class UserRole(str, enum.Enum):
 class InterventionStatus(str, enum.Enum):
     in_progress = "in_progress"
     finished = "finished"
+
+
+class InterventionKind(str, enum.Enum):
+    """Nature of the work, independent of the failure category.
+
+    - corrective: an unplanned breakdown repair — this is a FAILURE. It is what
+      the predictive module counts and what MTBF is built from.
+    - preventive: planned/scheduled maintenance — NOT a failure. Excluded from
+      failure statistics and the risk engine.
+
+    This is a first-class field so it never has to be inferred from the free-ish
+    failure_type string (e.g. the old convention failure_type == 'Preventive').
+    """
+
+    corrective = "corrective"
+    preventive = "preventive"
 
 
 class FailureType(Base):
@@ -77,7 +107,11 @@ class User(Base):
     photo_mime: Mapped[str | None] = mapped_column(String(80), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
-    interventions: Mapped[list["Intervention"]] = relationship(back_populates="technician")
+    # A user has two FK paths into interventions (opener + active); this
+    # back-reference is the "opened by me" set, matching Intervention.technician.
+    interventions: Mapped[list["Intervention"]] = relationship(
+        back_populates="technician", foreign_keys="Intervention.technician_id"
+    )
 
     @property
     def has_photo(self) -> bool:
@@ -115,6 +149,13 @@ class Equipment(Base):
     n_shift: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     h_shift: Mapped[float] = mapped_column(Numeric(6, 2), nullable=False, default=8)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Machine identity: a machine name may repeat across lines, but its serial
+    # number is globally unique (a physical asset tag). Nullable — legacy /
+    # imported machines may not have one yet.
+    serial_no: Mapped[str | None] = mapped_column(String(120), unique=True, nullable=True)
+    manufacturer: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     line: Mapped[Line] = relationship(back_populates="equipment")
     interventions: Mapped[list["Intervention"]] = relationship(back_populates="equipment")
@@ -127,24 +168,29 @@ class Intervention(Base):
         Index("ix_interventions_date", "date"),
         Index("ix_interventions_cw", "cw"),
         Index("ix_interventions_technician_id", "technician_id"),
+        Index("ix_interventions_active_technician_id", "active_technician_id"),
         Index("ix_interventions_status", "status"),
-        # At most ONE in-progress intervention per technician, enforced by the DB
-        # itself so concurrent requests cannot race past the application check.
-        Index(
-            "uq_interventions_one_in_progress_per_tech",
-            "technician_id",
-            unique=True,
-            postgresql_where=text("status = 'in_progress'"),
-            sqlite_where=text("status = 'in_progress'"),  # keeps the SQLite test DB faithful
-        ),
+        Index("ix_interventions_kind", "kind"),
+        # NB: the "one active repair per technician" rule now lives on
+        # intervention_segments (uq_segments_one_open_per_tech), not here — a
+        # technician who hands over is free to open another repair even though
+        # the handed-over intervention is still in_progress.
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     equipment_id: Mapped[int] = mapped_column(ForeignKey("equipment.id"), nullable=False)
+    # The technician who OPENED the intervention (first responder). Kept for
+    # history/ownership; the person currently working it is active_technician_id.
     technician_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    # Who is actively repairing right now. NULL means the intervention is
+    # in_progress but "waiting" — someone handed it over and nobody has taken it
+    # yet (this is what drives the takeover notification).
+    active_technician_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     cw: Mapped[int] = mapped_column(Integer, nullable=False)  # ISO calendar week of `date`
     date: Mapped[date_type] = mapped_column(Date, nullable=False)
     stop_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Overall repair envelope: first segment start → final finish. Downtime is
+    # end_time - stop_time (one continuous breakdown, one failure for MTBF).
     start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     end_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[InterventionStatus] = mapped_column(
@@ -153,23 +199,118 @@ class Intervention(Base):
     problem_description: Mapped[str] = mapped_column(Text, nullable=False, default="")
     action_taken: Mapped[str] = mapped_column(Text, nullable=False, default="")
     failure_type: Mapped[str] = mapped_column(String(60), nullable=False, default="Other")
+    # Corrective (breakdown = a failure) vs preventive (planned = not a failure).
+    kind: Mapped[InterventionKind] = mapped_column(
+        Enum(InterventionKind, name="intervention_kind"),
+        nullable=False,
+        default=InterventionKind.corrective,
+        server_default=InterventionKind.corrective.value,
+    )
 
     equipment: Mapped[Equipment] = relationship(back_populates="interventions")
-    technician: Mapped[User] = relationship(back_populates="interventions")
+    technician: Mapped[User] = relationship(back_populates="interventions", foreign_keys=[technician_id])
+    active_technician: Mapped["User | None"] = relationship(foreign_keys=[active_technician_id])
     audit_entries: Mapped[list["InterventionAudit"]] = relationship(back_populates="intervention")
+    segments: Mapped[list["InterventionSegment"]] = relationship(
+        back_populates="intervention", cascade="all, delete-orphan", order_by="InterventionSegment.started_at"
+    )
+    parts: Mapped[list["InterventionPart"]] = relationship(
+        back_populates="intervention", cascade="all, delete-orphan"
+    )
 
     # Computed, never stored.
     @property
     def downtime_seconds(self) -> float | None:
         if self.end_time is None:
             return None
-        return (self.end_time - self.stop_time).total_seconds()
+        return _elapsed(self.end_time, self.stop_time)
 
     @property
     def repair_time_seconds(self) -> float | None:
-        if self.end_time is None or self.start_time is None:
+        """Real hands-on time = sum of every work segment (excludes the pause
+        gaps between technicians during a hand-over)."""
+        total = 0.0
+        counted = False
+        for seg in self.segments:
+            if seg.ended_at is not None:
+                total += _elapsed(seg.ended_at, seg.started_at)
+                counted = True
+        # Legacy / imported interventions have no segments: fall back to the
+        # old envelope definition so historical KPIs stay valid.
+        if not counted:
+            if self.end_time is None or self.start_time is None:
+                return None
+            return _elapsed(self.end_time, self.start_time)
+        return total
+
+    @property
+    def pause_seconds(self) -> float:
+        """Total time the machine sat waiting between technicians (hand-over gaps)."""
+        ordered = [s for s in self.segments if s.ended_at is not None]
+        ordered.sort(key=lambda s: s.started_at)
+        pause = 0.0
+        for prev, nxt in zip(ordered, ordered[1:]):
+            gap = _elapsed(nxt.started_at, prev.ended_at)
+            if gap > 0:
+                pause += gap
+        return pause
+
+
+class InterventionSegment(Base):
+    """One continuous stretch of hands-on repair by a single technician.
+
+    A hand-over closes the current segment (ended_at set) and leaves the
+    intervention with no active technician; a take-over opens a new segment.
+    Repair time = Σ segment durations; pause time = gaps between segments.
+    """
+
+    __tablename__ = "intervention_segments"
+    __table_args__ = (
+        Index("ix_intervention_segments_intervention_id", "intervention_id"),
+        # At most ONE open segment per technician, enforced by the DB so a
+        # technician can never be working two repairs at once.
+        Index(
+            "uq_segments_one_open_per_tech",
+            "technician_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+            sqlite_where=text("ended_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    intervention_id: Mapped[int] = mapped_column(ForeignKey("interventions.id"), nullable=False)
+    technician_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    intervention: Mapped[Intervention] = relationship(back_populates="segments")
+    technician: Mapped[User] = relationship()
+
+    @property
+    def seconds(self) -> float | None:
+        if self.ended_at is None:
             return None
-        return (self.end_time - self.start_time).total_seconds()
+        return _elapsed(self.ended_at, self.started_at)
+
+
+class InterventionPart(Base):
+    """A spare part consumed during an intervention. Free-text name + quantity.
+
+    This is NOT stock management: it is a consumption log (mirrors the Excel's
+    'PIECES DE RECHANGE' / 'QTY' columns) used for parts-usage analytics. A link
+    to a real stock system can be added later.
+    """
+
+    __tablename__ = "intervention_parts"
+    __table_args__ = (Index("ix_intervention_parts_intervention_id", "intervention_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    intervention_id: Mapped[int] = mapped_column(ForeignKey("interventions.id"), nullable=False)
+    part_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    quantity: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=1)
+
+    intervention: Mapped[Intervention] = relationship(back_populates="parts")
 
 
 class InterventionAudit(Base):
@@ -209,6 +350,81 @@ class KpiTarget(Base):
     downtime_rate_target: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)  # percent
 
 
+class ModelVersion(Base):
+    """Metadata of each trained / registered risk model (FR-06 audit trail).
+
+    Level 1 is a virtual, always-present model (no artifact); Level 2 models point
+    at a joblib artifact on the mounted ./models volume. Exactly one row is the
+    champion (is_champion) — the model the nightly job actually uses.
+    """
+
+    __tablename__ = "model_versions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)  # e.g. "L2-20260714-020001"
+    level: Mapped[int] = mapped_column(Integer, nullable=False, default=1)  # 1 = statistical, 2 = ML
+    algorithm: Mapped[str] = mapped_column(String(60), nullable=False, default="weibull")
+    is_champion: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # JSON blobs kept as Text (matches this codebase's no-exotic-types convention
+    # and stays SQLite-test-safe).
+    metrics: Mapped[str | None] = mapped_column(Text, nullable=True)  # backtest / CV metrics as JSON
+    artifact_path: Mapped[str | None] = mapped_column(String(255), nullable=True)  # joblib path (L2 only)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class Prediction(Base):
+    """One risk score for one machine from one scoring run (FR-06).
+
+    Every score is stored with the model version that produced it and its top
+    contributing factors (JSON), so later accuracy audits and the machine detail
+    view can reconstruct exactly what was shown and why.
+    """
+
+    __tablename__ = "predictions"
+    __table_args__ = (
+        Index("ix_predictions_run_date", "run_date"),
+        Index("ix_predictions_equipment_run", "equipment_id", "run_date"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    equipment_id: Mapped[int] = mapped_column(ForeignKey("equipment.id"), nullable=False)
+    run_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    score: Mapped[float] = mapped_column(Numeric(6, 4), nullable=False)  # P(fail in horizon), [0,1]
+    risk_level: Mapped[str] = mapped_column(String(10), nullable=False)  # red | orange | green
+    horizon_days: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
+    model_version: Mapped[str] = mapped_column(String(80), nullable=False)
+    # Reliability figures snapshotted at scoring time so the ranked-list read is a
+    # pure DB query (no per-request feature rebuild → keeps it under the 500 ms
+    # latency budget, NFR-03).
+    mtbf_days: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
+    days_since_last_failure: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
+    n_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_failure_type: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    # Ordered list of {factor, value, contribution} as JSON — explainability (FR-07).
+    top_factors: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    equipment: Mapped[Equipment] = relationship()
+
+
+class PredictionConfig(Base):
+    """Single-row configuration for the risk engine: band thresholds and horizon
+    (FR-02 — configurable Red/Orange/Green), plus which model is champion."""
+
+    __tablename__ = "prediction_config"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    red_threshold: Mapped[float] = mapped_column(Numeric(4, 3), nullable=False, default=0.66)
+    orange_threshold: Mapped[float] = mapped_column(Numeric(4, 3), nullable=False, default=0.33)
+    horizon_days: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
+    champion_model_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("model_versions.id"), nullable=True
+    )
+
+    champion: Mapped["ModelVersion | None"] = relationship()
+
+
 class DataOperation(Base):
     """Trace of every data import and export (the "file management" log).
 
@@ -230,3 +446,29 @@ class DataOperation(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     user: Mapped["User | None"] = relationship()
+
+
+class AiReport(Base):
+    """One AI-generated weekly report (Monday scheduler job or manual trigger).
+
+    `data` holds everything numeric — KPI rollups, chart payloads, tables —
+    produced DETERMINISTICALLY by the platform's own query code (never by the
+    LLM). `narrative` holds only the LLM-written prose around those figures;
+    when the LLM is unreachable the report still exists with status "no_ai".
+    One report per ISO week; regenerating replaces it.
+    """
+
+    __tablename__ = "ai_reports"
+    __table_args__ = (UniqueConstraint("year", "cw", name="uq_ai_reports_week"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    year: Mapped[int] = mapped_column(Integer, nullable=False)
+    cw: Mapped[int] = mapped_column(Integer, nullable=False)
+    period_start: Mapped[date_type] = mapped_column(Date, nullable=False)
+    period_end: Mapped[date_type] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="complete")  # complete | no_ai
+    model: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    data: Mapped[str] = mapped_column(Text, nullable=False, default="{}")       # tool-computed JSON
+    narrative: Mapped[str] = mapped_column(Text, nullable=False, default="{}")  # LLM prose JSON
+    generated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)  # null = scheduler
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())

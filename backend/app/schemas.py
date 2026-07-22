@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .models import InterventionStatus, TargetScope, UserRole
+from .models import InterventionKind, InterventionStatus, TargetScope, UserRole
 
 
 # ---------- Auth / users ----------
@@ -86,6 +86,10 @@ class EquipmentCreate(BaseModel):
     line_id: int
     n_shift: int = Field(ge=1, le=10)
     h_shift: float = Field(gt=0, le=24)
+    serial_no: str | None = Field(default=None, max_length=120)
+    manufacturer: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=120)
+    notes: str | None = None
 
 
 class EquipmentUpdate(BaseModel):
@@ -94,6 +98,10 @@ class EquipmentUpdate(BaseModel):
     n_shift: int | None = Field(default=None, ge=1, le=10)
     h_shift: float | None = Field(default=None, gt=0, le=24)
     is_active: bool | None = None
+    serial_no: str | None = Field(default=None, max_length=120)
+    manufacturer: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=120)
+    notes: str | None = None
 
 
 class EquipmentOut(BaseModel):
@@ -105,6 +113,10 @@ class EquipmentOut(BaseModel):
     n_shift: int
     h_shift: float
     is_active: bool
+    serial_no: str | None = None
+    manufacturer: str | None = None
+    model: str | None = None
+    notes: str | None = None
 
 
 # ---------- Failure types ----------
@@ -126,6 +138,34 @@ class FailureTypeOut(BaseModel):
 
 
 # ---------- Interventions ----------
+class PartInput(BaseModel):
+    """One spare part consumed (free text + quantity — not stock management)."""
+
+    part_name: str = Field(min_length=1, max_length=160)
+    quantity: float = Field(default=1, gt=0, le=100000)
+
+
+class PartOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    part_name: str
+    quantity: float
+
+
+class SegmentOut(BaseModel):
+    """One technician's hands-on stretch within an intervention."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    technician_id: int
+    technician_name: str = ""
+    started_at: datetime
+    ended_at: datetime | None
+    seconds: float | None
+
+
 class InterventionStart(BaseModel):
     """Payload for 'Start Repair': creates the intervention; the server sets
     start_time = now and status = in_progress. Date/cw derive from stop_time."""
@@ -134,12 +174,50 @@ class InterventionStart(BaseModel):
     stop_time: datetime
     problem_description: str = ""
     failure_type: str = "Other"
+    kind: InterventionKind = InterventionKind.corrective
+
+
+class ManualSegmentInput(BaseModel):
+    """One technician's work window in a manually-entered (past) intervention."""
+
+    technician_id: int
+    started_at: datetime
+    ended_at: datetime
+
+
+class ManualInterventionCreate(BaseModel):
+    """Bulk / manual entry of a completed intervention (no live chronometer):
+    the operator types everything, including who worked and when. Each technician
+    becomes a work segment, so per-technician time, repair time (Σ segments) and
+    pause time are all derived exactly as for a live hand-over."""
+
+    equipment_id: int
+    stop_time: datetime
+    technicians: list[ManualSegmentInput] = Field(min_length=1)
+    problem_description: str = ""
+    action_taken: str = ""
+    failure_type: str = "Other"
+    kind: InterventionKind = InterventionKind.corrective
+    parts: list[PartInput] = []
+
+
+class TechnicianOption(BaseModel):
+    """Lightweight technician identity for the 'who worked' picker (no email/role
+    leaked to non-admins)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    full_name: str
+    matricule: str | None = None
 
 
 class InterventionFinish(BaseModel):
     problem_description: str | None = None
     action_taken: str | None = None
     failure_type: str | None = None
+    kind: InterventionKind | None = None
+    parts: list[PartInput] | None = None  # if provided, replaces the parts list
 
 
 class InterventionUpdate(BaseModel):
@@ -152,6 +230,8 @@ class InterventionUpdate(BaseModel):
     problem_description: str | None = None
     action_taken: str | None = None
     failure_type: str | None = None
+    kind: InterventionKind | None = None
+    parts: list[PartInput] | None = None  # if provided, replaces the parts list
 
 
 class InterventionOut(BaseModel):
@@ -160,6 +240,7 @@ class InterventionOut(BaseModel):
     id: int
     equipment_id: int
     technician_id: int
+    active_technician_id: int | None = None
     cw: int
     date: date
     stop_time: datetime
@@ -169,14 +250,21 @@ class InterventionOut(BaseModel):
     problem_description: str
     action_taken: str
     failure_type: str
+    kind: InterventionKind
     # Computed on the model, never stored in the DB.
     downtime_seconds: float | None
     repair_time_seconds: float | None
+    pause_seconds: float = 0.0
     # Denormalized labels for convenient display.
     equipment_name: str = ""
     line_name: str = ""
     project_name: str = ""
     technician_name: str = ""
+    active_technician_name: str | None = None
+    # True when in_progress but nobody is actively working it (waiting for takeover).
+    waiting_takeover: bool = False
+    segments: list[SegmentOut] = []
+    parts: list[PartOut] = []
 
 
 class AuditOut(BaseModel):
@@ -283,3 +371,201 @@ class FailureTypeRow(BaseModel):
     failure_type: str
     count: int
     downtime_hours: float
+
+
+class PartUsageRow(BaseModel):
+    """Spare-parts usage analytics: how often a part was used and total quantity."""
+
+    part_name: str
+    total_quantity: float
+    interventions: int  # number of distinct interventions that used this part
+
+
+class PartsByEquipmentRow(BaseModel):
+    """Spare-parts consumption aggregated to the equipment level (scale-safe:
+    ~100 machines instead of ~10,000 individual parts). Drill into one machine
+    with the /parts endpoint filtered by equipment_id."""
+
+    equipment_id: int
+    equipment_name: str
+    line_name: str
+    total_quantity: float
+    distinct_parts: int
+    interventions: int
+
+
+# ---------- Predictive Maintenance Module ----------
+class RiskFactor(BaseModel):
+    """One explainability contributor shown next to a risk score (FR-07)."""
+
+    factor: str
+    value: str
+    contribution: float
+
+
+class PredictionOut(BaseModel):
+    """One machine's latest risk score in the ranked list (GET /api/predictions)."""
+
+    equipment_id: int
+    equipment_name: str
+    line_name: str
+    project_name: str
+    score: float  # P(fail within horizon), [0,1]
+    risk_level: str  # red | orange | green
+    horizon_days: int
+    model_version: str
+    run_date: datetime
+    mtbf_days: float | None = None
+    days_since_last_failure: float | None = None
+    n_failures: int = 0
+    last_failure_type: str | None = None
+    top_factors: list[RiskFactor] = []
+
+
+class PredictionListOut(BaseModel):
+    """The ranked list plus headline counts for the risk card stat tiles."""
+
+    run_date: datetime | None
+    model_version: str | None
+    horizon_days: int
+    red: int
+    orange: int
+    green: int
+    total: int
+    predictions: list[PredictionOut]
+
+
+class FailureHistoryRow(BaseModel):
+    date: date
+    stop_time: datetime
+    failure_type: str
+    downtime_hours: float | None
+    repair_hours: float | None
+
+
+class ScoreHistoryRow(BaseModel):
+    run_date: datetime
+    score: float
+    risk_level: str
+    model_version: str
+
+
+class MachineRiskDetailOut(BaseModel):
+    """Machine detail view (FR-04): current score + factors, failure history,
+    reliability figures and the score trend over recent runs."""
+
+    equipment_id: int
+    equipment_name: str
+    line_name: str
+    project_name: str
+    score: float
+    risk_level: str
+    horizon_days: int
+    model_version: str
+    run_date: datetime | None
+    mtbf_days: float | None
+    days_since_last_failure: float | None
+    n_failures: int
+    last_failure_type: str | None
+    top_factors: list[RiskFactor]
+    failure_history: list[FailureHistoryRow]
+    score_history: list[ScoreHistoryRow]
+
+
+class RecomputeResult(BaseModel):
+    run_date: datetime
+    model_version: str
+    horizon_days: int
+    machines_scored: int
+    red: int
+    orange: int
+    green: int
+
+
+class PredictionConfigOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    red_threshold: float
+    orange_threshold: float
+    horizon_days: int
+    champion_model_version_id: int | None = None
+    champion_name: str | None = None
+
+
+class PredictionConfigIn(BaseModel):
+    red_threshold: float = Field(gt=0, lt=1)
+    orange_threshold: float = Field(gt=0, lt=1)
+    horizon_days: int = Field(ge=1, le=90)
+
+
+class ModelVersionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    level: int
+    algorithm: str
+    is_champion: bool
+    metrics: str | None = None
+    notes: str = ""
+    created_at: datetime
+
+
+class GenerateSyntheticIn(BaseModel):
+    months: int = Field(default=24, ge=1, le=48)
+    seed: int = 42
+    force: bool = False  # allow generating even if the DB already holds data
+
+
+class GenerateSyntheticOut(BaseModel):
+    machines: int
+    interventions: int
+    corrective: int
+    preventive: int
+    problem_machines: int
+    degrading_machines: int
+    pareto_top20_share: float
+    months: int
+    seed: int
+    span_start: str
+    span_end: str
+    warnings: list[str] = []
+
+
+class BacktestFoldOut(BaseModel):
+    as_of: str
+    n_machines: int
+    n_failed: int
+    base_rate: float
+    top_k: int
+    precision_at_k: float
+    recall: float
+    lift: float
+
+
+class BacktestReportOut(BaseModel):
+    model_version: str
+    horizon_days: int
+    top_k: int
+    base_rate: float
+    precision_at_k: float
+    recall: float
+    lift: float
+    meets_target: bool
+    n_cases: int
+    n_failures: int
+    folds: list[BacktestFoldOut]
+
+
+class TrainResultOut(BaseModel):
+    trained: bool
+    message: str
+    promoted: bool = False
+    algorithm: str | None = None
+    version: str | None = None
+    cv_roc_auc: float | None = None
+    n_rows: int | None = None
+    n_positive: int | None = None
+    l1_lift: float | None = None
+    l2_lift: float | None = None
+    feature_importances: dict[str, float] | None = None

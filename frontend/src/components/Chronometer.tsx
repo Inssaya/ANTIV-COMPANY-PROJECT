@@ -17,16 +17,7 @@ export default function Chronometer({ startTime }: { startTime: string }) {
   const elapsed = (Date.now() - new Date(startTime).getTime()) / 1000;
 
   return (
-    <div
-      style={{
-        fontSize: "clamp(36px, 12vw, 56px)",  /* scales down on phone screens */
-        fontVariantNumeric: "tabular-nums",
-        fontWeight: 700,
-        textAlign: "center",
-        padding: "16px 0",
-        color: "#1d4ed8",
-      }}
-    >
+    <div className="chrono" role="timer" aria-live="off">
       {formatDuration(elapsed)}
     </div>
   );

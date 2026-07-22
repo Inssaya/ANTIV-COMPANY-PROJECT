@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
 import type { Equipment, Line, Project } from "../../types";
+import { Button, Card, Pill, TextInput, Textarea } from "../../ui";
 
-/** Admin catalogue: projects → lines → equipment (with shifts, soft-delete). */
+/** Admin catalogue: projects → lines → equipment (rename, shifts, identity, soft-delete). */
 export default function Catalogue() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
@@ -15,7 +16,7 @@ export default function Catalogue() {
 
   const [newProject, setNewProject] = useState("");
   const [newLine, setNewLine] = useState("");
-  const [newEq, setNewEq] = useState({ name: "", n_shift: "3", h_shift: "7.67" });
+  const [newEq, setNewEq] = useState({ name: "", n_shift: "3", h_shift: "7.67", serial_no: "" });
 
   const load = () => {
     api.get<Project[]>("/api/catalogue/projects").then(setProjects).catch((e) => setError(e.message));
@@ -43,89 +44,91 @@ export default function Catalogue() {
   const selectedProjectName = projects.find((p) => p.id === selectedProject)?.name;
 
   return (
-    <div>
+    <>
       {error && <div className="error">{error}</div>}
-      <p className="muted" style={{ marginTop: 0 }}>
-        Select a project, then a line, to see and edit its equipment.
+      <p className="note">
+        Select a project, then a line, to see and edit its equipment. Renames propagate to all history.
       </p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+      <div className="grid grid-auto">
         {/* Projects */}
-        <div className="card">
-          <h3>Projects <span className="muted">({projects.length})</span></h3>
+        <Card title={<>Projects <span className="muted">({projects.length})</span></>}>
           <div className="list-scroll">
             {projects.map((p) => (
-              <div
+              <RenamableRow
                 key={p.id}
-                className={"row-item" + (selectedProject === p.id ? " selected" : "")}
-                onClick={() => { setSelectedProject(p.id); setSelectedLine(null); setLineQuery(""); }}
-              >
-                <span>{p.name}</span>
-                <button
-                  className="icon-btn"
-                  title={`Delete project ${p.name}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (window.confirm(`Delete project "${p.name}" and everything under it?`))
-                      run(() => api.delete(`/api/catalogue/projects/${p.id}`));
-                  }}
-                >
-                  ✕
-                </button>
-              </div>
+                name={p.name}
+                selected={selectedProject === p.id}
+                onSelect={() => { setSelectedProject(p.id); setSelectedLine(null); setLineQuery(""); }}
+                onRename={(name) => run(() => api.patch(`/api/catalogue/projects/${p.id}`, { name }))}
+                onDelete={() => {
+                  if (window.confirm(`Delete project "${p.name}" and everything under it?`))
+                    run(() => api.delete(`/api/catalogue/projects/${p.id}`));
+                }}
+              />
             ))}
           </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <input placeholder="New project name" value={newProject} onChange={(e) => setNewProject(e.target.value)} />
-            <button
+          <div className="add-row">
+            <input
+              placeholder="New project name"
+              aria-label="New project name"
+              value={newProject}
+              onChange={(e) => setNewProject(e.target.value)}
+            />
+            <Button
+              icon="plus"
               disabled={!newProject.trim()}
               onClick={() => run(async () => { await api.post("/api/catalogue/projects", { name: newProject.trim() }); setNewProject(""); })}
             >
               Add
-            </button>
+            </Button>
           </div>
-        </div>
+        </Card>
 
         {/* Lines */}
-        <div className="card">
-          <h3>
-            Lines {selectedProjectName ? `— ${selectedProjectName}` : ""}{" "}
-            {selectedProject && <span className="muted">({projectLines.length})</span>}
-          </h3>
+        <Card
+          title={
+            <>
+              Lines {selectedProjectName ? `— ${selectedProjectName}` : ""}{" "}
+              {selectedProject && <span className="muted">({projectLines.length})</span>}
+            </>
+          }
+        >
           {!selectedProject && <p className="muted">Select a project.</p>}
           {selectedProject && (
-            <input
-              placeholder="Filter lines…"
-              value={lineQuery}
-              onChange={(e) => setLineQuery(e.target.value)}
-              style={{ marginBottom: 8 }}
-            />
+            <div style={{ marginBottom: "var(--space-2)" }}>
+              <input
+                placeholder="Filter lines…"
+                aria-label="Filter lines"
+                value={lineQuery}
+                onChange={(e) => setLineQuery(e.target.value)}
+              />
+            </div>
           )}
           <div className="list-scroll">
             {projectLines.map((l) => (
-              <div
+              <RenamableRow
                 key={l.id}
-                className={"row-item" + (selectedLine === l.id ? " selected" : "")}
-                onClick={() => setSelectedLine(l.id)}
-              >
-                <span>{l.name}</span>
-                <button
-                  className="icon-btn"
-                  title={`Delete line ${l.name}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (window.confirm(`Delete line "${l.name}" and its equipment?`))
-                      run(() => api.delete(`/api/catalogue/lines/${l.id}`));
-                  }}
-                >
-                  ✕
-                </button>
-              </div>
+                name={l.name}
+                selected={selectedLine === l.id}
+                onSelect={() => setSelectedLine(l.id)}
+                onRename={(name) => run(() => api.patch(`/api/catalogue/lines/${l.id}`, { name }))}
+                onDelete={() => {
+                  if (window.confirm(`Delete line "${l.name}" and its equipment?`))
+                    run(() => api.delete(`/api/catalogue/lines/${l.id}`));
+                }}
+              />
             ))}
           </div>
           {selectedProject && (
-            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-              <input placeholder="New line name" value={newLine} onChange={(e) => setNewLine(e.target.value)} />
-              <button
+            <div className="add-row">
+              <input
+                placeholder="New line name"
+                aria-label="New line name"
+                value={newLine}
+                onChange={(e) => setNewLine(e.target.value)}
+              />
+              <Button
+                icon="plus"
                 disabled={!newLine.trim()}
                 onClick={() =>
                   run(async () => {
@@ -135,14 +138,13 @@ export default function Catalogue() {
                 }
               >
                 Add
-              </button>
+              </Button>
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Equipment */}
-        <div className="card">
-          <h3>Equipment {selectedLine ? `— ${lines.find((l) => l.id === selectedLine)?.name}` : ""}</h3>
+        <Card title={<>Equipment {selectedLine ? `— ${lines.find((l) => l.id === selectedLine)?.name}` : ""}</>}>
           {!selectedLine && <p className="muted">Select a line.</p>}
           <div className="list-scroll">
             {lineEquipment.map((eq) => (
@@ -150,29 +152,35 @@ export default function Catalogue() {
             ))}
           </div>
           {selectedLine && (
-            <div style={{ marginTop: 8 }}>
-              <input
-                placeholder="New equipment name"
+            <div className="stack-sm" style={{ marginTop: "var(--space-2)" }}>
+              <TextInput
+                label="New equipment name"
                 value={newEq.name}
                 onChange={(e) => setNewEq({ ...newEq, name: e.target.value })}
               />
-              <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                <input
+              <TextInput
+                label="Serial number (optional, unique)"
+                value={newEq.serial_no}
+                onChange={(e) => setNewEq({ ...newEq, serial_no: e.target.value })}
+              />
+              <div className="form-grid form-row-2">
+                <TextInput
                   type="number"
-                  title="Shifts per day"
-                  placeholder="n_shift"
+                  label="Shifts/day"
                   value={newEq.n_shift}
                   onChange={(e) => setNewEq({ ...newEq, n_shift: e.target.value })}
                 />
-                <input
+                <TextInput
                   type="number"
                   step="0.01"
-                  title="Hours per shift"
-                  placeholder="h_shift"
+                  label="Hours/shift"
                   value={newEq.h_shift}
                   onChange={(e) => setNewEq({ ...newEq, h_shift: e.target.value })}
                 />
-                <button
+              </div>
+              <div className="row">
+                <Button
+                  icon="plus"
                   disabled={!newEq.name.trim()}
                   onClick={() =>
                     run(async () => {
@@ -181,31 +189,125 @@ export default function Catalogue() {
                         line_id: selectedLine,
                         n_shift: Number(newEq.n_shift),
                         h_shift: Number(newEq.h_shift),
+                        serial_no: newEq.serial_no.trim() || null,
                       });
-                      setNewEq({ ...newEq, name: "" });
+                      setNewEq({ ...newEq, name: "", serial_no: "" });
                     })
                   }
                 >
                   Add
-                </button>
+                </Button>
               </div>
               <p className="muted">n_shift = shifts/day · h_shift = hours/shift (e.g. 7.67)</p>
             </div>
           )}
-        </div>
+        </Card>
       </div>
+    </>
+  );
+}
+
+/** A list row whose name can be clicked to select and pencil-edited to rename. */
+function RenamableRow({
+  name,
+  selected,
+  onSelect,
+  onRename,
+  onDelete,
+}: {
+  name: string;
+  selected: boolean;
+  onSelect: () => void;
+  onRename: (name: string) => void;
+  onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(name);
+
+  if (editing) {
+    return (
+      <div className="row-item">
+        <input
+          autoFocus
+          aria-label={`Rename ${name}`}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && value.trim()) { onRename(value.trim()); setEditing(false); }
+            if (e.key === "Escape") { setValue(name); setEditing(false); }
+          }}
+        />
+        <span className="row-item-actions">
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={!value.trim()}
+            onClick={() => { onRename(value.trim()); setEditing(false); }}
+          >
+            Save
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="close"
+            iconOnly
+            aria-label="Cancel rename"
+            onClick={() => { setValue(name); setEditing(false); }}
+          />
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className={"row-item" + (selected ? " selected" : "")} onClick={onSelect}>
+      <span>{name}</span>
+      <span className="row-item-actions">
+        <Button
+          size="sm"
+          variant="ghost"
+          title={`Rename ${name}`}
+          onClick={(e) => { e.stopPropagation(); setValue(name); setEditing(true); }}
+        >
+          Rename
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon="close"
+          iconOnly
+          title={`Delete ${name}`}
+          aria-label={`Delete ${name}`}
+          onClick={(e) => { e.stopPropagation(); onDelete(); }}
+        />
+      </span>
     </div>
   );
 }
 
 function EquipmentRow({ eq, onChanged, onError }: { eq: Equipment; onChanged: () => void; onError: (m: string) => void }) {
   const [editing, setEditing] = useState(false);
-  const [nShift, setNShift] = useState(String(eq.n_shift));
-  const [hShift, setHShift] = useState(String(eq.h_shift));
+  const [form, setForm] = useState({
+    name: eq.name,
+    n_shift: String(eq.n_shift),
+    h_shift: String(eq.h_shift),
+    serial_no: eq.serial_no ?? "",
+    manufacturer: eq.manufacturer ?? "",
+    model: eq.model ?? "",
+    notes: eq.notes ?? "",
+  });
 
   const save = async () => {
     try {
-      await api.patch(`/api/catalogue/equipment/${eq.id}`, { n_shift: Number(nShift), h_shift: Number(hShift) });
+      await api.patch(`/api/catalogue/equipment/${eq.id}`, {
+        name: form.name.trim(),
+        n_shift: Number(form.n_shift),
+        h_shift: Number(form.h_shift),
+        serial_no: form.serial_no.trim() || null,
+        manufacturer: form.manufacturer.trim() || null,
+        model: form.model.trim() || null,
+        notes: form.notes.trim() || null,
+      });
       setEditing(false);
       onChanged();
     } catch (e) {
@@ -223,27 +325,63 @@ function EquipmentRow({ eq, onChanged, onError }: { eq: Equipment; onChanged: ()
     }
   };
 
+  const identity = [eq.manufacturer, eq.model].filter(Boolean).join(" ");
+
   return (
-    <div style={{ padding: "6px 10px", borderBottom: "1px solid var(--border)", opacity: eq.is_active ? 1 : 0.5, fontSize: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <span>
-          {eq.name} {!eq.is_active && <span className="badge bad">inactive</span>}
-          <span className="muted"> · {eq.n_shift}×{eq.h_shift}h</span>
+    <div className="equipment-row" style={{ opacity: eq.is_active ? 1 : 0.55 }}>
+      <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
+        <span className="badge-cluster" style={{ flexWrap: "wrap" }}>
+          <span className="strong">{eq.name}</span>
+          {!eq.is_active && <Pill tone="danger">inactive</Pill>}
+          <span className="muted">· {eq.n_shift}×{eq.h_shift}h</span>
+          {eq.serial_no && <span className="muted">· S/N {eq.serial_no}</span>}
+          {identity && <span className="muted">· {identity}</span>}
         </span>
-        <span style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-          <button className="icon-btn" style={{ color: "var(--primary)" }} onClick={() => setEditing(!editing)}>
-            Edit
-          </button>
-          <button className="icon-btn" onClick={toggleActive}>
+        <span className="row-item-actions">
+          <Button size="sm" variant="ghost" onClick={() => setEditing(!editing)}>
+            {editing ? "Close" : "Edit"}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={toggleActive}>
             {eq.is_active ? "Deactivate" : "Reactivate"}
-          </button>
+          </Button>
         </span>
       </div>
       {editing && (
-        <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-          <input type="number" value={nShift} onChange={(e) => setNShift(e.target.value)} title="Shifts per day" />
-          <input type="number" step="0.01" value={hShift} onChange={(e) => setHShift(e.target.value)} title="Hours per shift" />
-          <button onClick={save}>Save</button>
+        <div className="stack-sm" style={{ marginTop: "var(--space-3)" }}>
+          <TextInput label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <div className="form-grid form-row-2">
+            <TextInput
+              type="number"
+              label="Shifts/day"
+              value={form.n_shift}
+              onChange={(e) => setForm({ ...form, n_shift: e.target.value })}
+            />
+            <TextInput
+              type="number"
+              step="0.01"
+              label="Hours/shift"
+              value={form.h_shift}
+              onChange={(e) => setForm({ ...form, h_shift: e.target.value })}
+            />
+          </div>
+          <TextInput
+            label="Serial number (unique)"
+            value={form.serial_no}
+            onChange={(e) => setForm({ ...form, serial_no: e.target.value })}
+          />
+          <div className="form-grid form-row-2">
+            <TextInput
+              label="Manufacturer"
+              value={form.manufacturer}
+              onChange={(e) => setForm({ ...form, manufacturer: e.target.value })}
+            />
+            <TextInput label="Model" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
+          </div>
+          <Textarea label="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          <div className="row">
+            <Button variant="primary" disabled={!form.name.trim()} onClick={save}>Save</Button>
+            <Button onClick={() => setEditing(false)}>Cancel</Button>
+          </div>
         </div>
       )}
     </div>
