@@ -5,6 +5,7 @@ export { default as Card } from "./Card";
 export { default as ChatBubble } from "./ChatBubble";
 export { default as Composer } from "./Composer";
 export { default as DataTable } from "./DataTable";
+export { default as Drawer } from "./Drawer";
 export { default as EmptyState } from "./EmptyState";
 export { default as FilterBar } from "./FilterBar";
 export { default as FormStep } from "./FormStep";

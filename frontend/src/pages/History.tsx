@@ -3,11 +3,13 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import CascadeFilter, { EMPTY_SCOPE, type Scope } from "../components/CascadeFilter";
 import PartsEditor, { type PartDraft, toDrafts } from "../components/PartsEditor";
+import ManualEntry from "./ManualEntry";
 import type { AuditEntry, Intervention, InterventionKind, User } from "../types";
 import {
   Button,
   Card,
   DataTable,
+  Drawer,
   EmptyState,
   FilterBar,
   Modal,
@@ -50,6 +52,7 @@ export default function History() {
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortAsc, setSortAsc] = useState(false);
 
+  const [manualOpen, setManualOpen] = useState(false);
   const [editing, setEditing] = useState<Intervention | null>(null);
   const [viewing, setViewing] = useState<Intervention | null>(null);
   const [deleting, setDeleting] = useState<Intervention | null>(null);
@@ -268,6 +271,13 @@ export default function History() {
             {sorted.length} loaded{hasMore ? " · more available" : ""}
           </Pill>
         }
+        actions={
+          isAdmin && (
+            <Button variant="primary" icon="plus" onClick={() => setManualOpen(true)}>
+              Manual entry
+            </Button>
+          )
+        }
       />
 
       <FilterBar
@@ -374,6 +384,18 @@ export default function History() {
           }}
         />
       )}
+
+      {/* Manual entry lives here as a drawer, not a separate nav page: recording a
+          past intervention and reviewing the list are one task. Saving refreshes
+          the list behind it, so the new row appears without leaving the screen. */}
+      <Drawer
+        open={manualOpen}
+        title="Manual entry"
+        subtitle="Record a completed intervention by hand"
+        onClose={() => setManualOpen(false)}
+      >
+        <ManualEntry embedded onSaved={load} />
+      </Drawer>
     </>
   );
 }

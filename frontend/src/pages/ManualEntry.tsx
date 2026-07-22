@@ -58,7 +58,15 @@ function combine(date: string, time: string): Date {
   return new Date(y, m - 1, d, hh, mm, 0, 0);
 }
 
-export default function ManualEntry() {
+export default function ManualEntry({
+  embedded = false,
+  onSaved,
+}: {
+  /** Rendered inside the Interventions drawer: no PageHeader, single column. */
+  embedded?: boolean;
+  /** Called after a successful save so the host (the history list) can refresh. */
+  onSaved?: () => void;
+} = {}) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
@@ -171,6 +179,7 @@ export default function ManualEntry() {
       });
       setOk(`Saved intervention #${iv.id}. Add another for the same machine, or change the machine.`);
       reset(true);
+      onSaved?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to save");
     } finally {
@@ -181,12 +190,14 @@ export default function ManualEntry() {
   const techLabel = (t: TechnicianOption) => `${t.full_name}${t.matricule ? ` (${t.matricule})` : ""}`;
 
   return (
-    <div className="entry-layout">
+    <div className={embedded ? "entry-layout is-embedded" : "entry-layout"}>
       <div className="entry-form">
-        <PageHeader
-          title="Manual entry"
-          subtitle="Record a completed intervention by hand — the machine, date, times, who worked and the parts used."
-        />
+        {!embedded && (
+          <PageHeader
+            title="Manual entry"
+            subtitle="Record a completed intervention by hand — the machine, date, times, who worked and the parts used."
+          />
+        )}
 
         <Card>
           <div className="form-steps">

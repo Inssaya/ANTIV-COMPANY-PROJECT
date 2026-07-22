@@ -10,21 +10,24 @@ import History from "./pages/History";
 import Assistant from "./pages/admin/Assistant";
 import Dashboard from "./pages/admin/Dashboard";
 import Management from "./pages/admin/Management";
-import Predictions from "./pages/admin/Predictions";
+import ManagementPlant from "./pages/admin/ManagementPlant";
+import ManagementUsers from "./pages/admin/ManagementUsers";
+import ManagementData from "./pages/admin/ManagementData";
 import Reports from "./pages/admin/Reports";
 import { AppShell, Sidebar, TopBar, useIsMobile, useIsTablet, type NavSection } from "./ui";
 
 const COLLAPSE_KEY = "sidebar-collapsed";
 
-/* Navigation is grouped by what the work actually is, not by permission level.
-   Profile and Log out live in the sidebar's footer user menu, which frees a
-   nav slot and keeps the primary links to the daily tasks. */
+/* Navigation is grouped by the four rhythms of an admin's day: look (Overview),
+   work the records (Operations), configure (Admin). Predictions now lives as a
+   tab inside the Dashboard, and Manual entry as a drawer inside Interventions —
+   so the primary nav holds five links, not seven. Profile / Log out live in the
+   sidebar footer menu. */
 const ADMIN_SECTIONS: NavSection[] = [
   {
-    label: "Workspace",
+    label: "Overview",
     items: [
       { to: "/", label: "Dashboard", icon: "dashboard" },
-      { to: "/predictions", label: "Predictions", icon: "pulse" },
       { to: "/assistant", label: "Assistant", icon: "chat" },
     ],
   },
@@ -32,7 +35,6 @@ const ADMIN_SECTIONS: NavSection[] = [
     label: "Operations",
     items: [
       { to: "/interventions", label: "Interventions", icon: "list" },
-      { to: "/manual", label: "Manual entry", icon: "edit" },
       { to: "/reports", label: "Reports", icon: "doc" },
     ],
   },
@@ -56,10 +58,25 @@ const TECH_SECTIONS: NavSection[] = [
   },
 ];
 
-/** Breadcrumb for the current route, read off the nav tree itself. */
+/** Routes that are data-dense (tables, dashboards, management) and should use
+ * the wider content cap. Reading/typing pages (chat, forms, profile) stay narrow. */
+function isWideRoute(pathname: string, isAdmin: boolean): boolean {
+  if (!isAdmin) return pathname === "/history" || pathname === "/interventions";
+  if (pathname === "/assistant" || pathname === "/profile") return false;
+  return true; // dashboard, risk, interventions, reports, management/*
+}
+
+/** Breadcrumb for the current route, read off the nav tree itself, with the
+ * nested Management sections and the Dashboard's Risk tab spelled out. */
 function useBreadcrumb(sections: NavSection[]): string[] {
   const { pathname } = useLocation();
   if (pathname === "/profile") return ["Account", "Profile"];
+  if (pathname === "/risk") return ["Overview", "Dashboard", "Risk"];
+  if (pathname.startsWith("/management/")) {
+    const leaf = pathname.split("/")[2] ?? "";
+    const label = leaf.charAt(0).toUpperCase() + leaf.slice(1);
+    return ["Admin", "Management", label];
+  }
   for (const s of sections) {
     const item = s.items.find((i) => i.to === pathname);
     if (item) return [s.label, item.label];
@@ -69,6 +86,7 @@ function useBreadcrumb(sections: NavSection[]): string[] {
 
 function Shell() {
   const { user, loading, logout } = useAuth();
+  const { pathname } = useLocation();
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -83,6 +101,7 @@ function Shell() {
   const isAdmin = user?.role === "admin";
   const sections = isAdmin ? ADMIN_SECTIONS : TECH_SECTIONS;
   const breadcrumb = useBreadcrumb(sections);
+  const wide = isWideRoute(pathname, isAdmin);
 
   if (loading) return <p className="page">Loading…</p>;
   if (!user) return <Login />;
@@ -109,6 +128,7 @@ function Shell() {
 
   return (
     <AppShell
+      wide={wide}
       sidebar={
         <>
           <Sidebar
@@ -137,21 +157,27 @@ function Shell() {
         <Route path="/profile" element={<Profile />} />
         {isAdmin ? (
           <>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/predictions" element={<Predictions />} />
+            {/* Dashboard carries two tabs: Performance (/) and Risk (/risk). */}
+            <Route path="/" element={<Dashboard tab="performance" />} />
+            <Route path="/risk" element={<Dashboard tab="risk" />} />
             <Route path="/assistant" element={<Assistant />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/interventions" element={<History />} />
-            <Route path="/manual" element={<ManualEntry />} />
+            {/* Management: a hub landing page + three nested sections. */}
             <Route path="/management" element={<Management />} />
+            <Route path="/management/plant" element={<ManagementPlant />} />
+            <Route path="/management/users" element={<ManagementUsers />} />
+            <Route path="/management/data" element={<ManagementData />} />
             {/* Old URLs keep working */}
+            <Route path="/predictions" element={<Navigate to="/risk" replace />} />
+            <Route path="/manual" element={<Navigate to="/interventions" replace />} />
             <Route path="/history" element={<Navigate to="/interventions" replace />} />
             <Route path="/admin/dashboard" element={<Navigate to="/" replace />} />
-            <Route path="/admin/targets" element={<Navigate to="/management?tab=targets" replace />} />
-            <Route path="/admin/catalogue" element={<Navigate to="/management?tab=catalogue" replace />} />
-            <Route path="/admin/failure-types" element={<Navigate to="/management?tab=failure-types" replace />} />
-            <Route path="/admin/users" element={<Navigate to="/management?tab=users" replace />} />
-            <Route path="/admin/import" element={<Navigate to="/management?tab=import" replace />} />
+            <Route path="/admin/targets" element={<Navigate to="/management/plant" replace />} />
+            <Route path="/admin/catalogue" element={<Navigate to="/management/plant" replace />} />
+            <Route path="/admin/failure-types" element={<Navigate to="/management/plant" replace />} />
+            <Route path="/admin/users" element={<Navigate to="/management/users" replace />} />
+            <Route path="/admin/import" element={<Navigate to="/management/data" replace />} />
           </>
         ) : (
           <>

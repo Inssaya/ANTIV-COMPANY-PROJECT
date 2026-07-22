@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Bar,
   BarChart,
@@ -24,12 +25,21 @@ import {
   FilterBar,
   PageHeader,
   Pill,
+  Segmented,
   Select,
   StatCard,
   TextInput,
   type Column,
 } from "../../ui";
 import { isoWeek, isoWeekMonday } from "../../util";
+import Predictions from "./Predictions";
+
+export type DashboardTab = "performance" | "risk";
+
+const TAB_OPTIONS = [
+  { value: "performance" as const, label: "📊 Performance" },
+  { value: "risk" as const, label: "⚠️ Risk" },
+];
 
 /** Keep long machine / part names from overflowing a vertical axis. */
 const shortLabel = (s: string) => (s.length > 16 ? s.slice(0, 15) + "…" : s);
@@ -64,7 +74,8 @@ function TargetValue({
 
 type PeriodMode = "week" | "month" | "custom";
 
-export default function Dashboard() {
+export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab }) {
+  const navigate = useNavigate();
   const now = isoWeek();
   const today = new Date();
   const [periodMode, setPeriodMode] = useState<PeriodMode>("week");
@@ -132,6 +143,7 @@ export default function Dashboard() {
   const periodPairs = JSON.stringify(period.pairs); // stable dep for useCallback
 
   const load = useCallback(() => {
+    if (tab === "risk") return; // the Risk tab has its own data source
     if (!period.valid) {
       setSummary([]);
       setPareto([]);
@@ -178,7 +190,7 @@ export default function Dashboard() {
       })
       .catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periodPairs, period.valid, groupBy, projectId, lineId, equipmentId, trendWeeks]);
+  }, [tab, periodPairs, period.valid, groupBy, projectId, lineId, equipmentId, trendWeeks]);
 
   useEffect(load, [load]);
 
@@ -277,16 +289,31 @@ export default function Dashboard() {
     <>
       <PageHeader
         title="Dashboard"
-        subtitle={period.label}
+        subtitle={tab === "risk" ? "Failure risk, scored nightly per machine" : period.label}
         actions={
-          <>
-            <Button icon="download" onClick={exportKpi}>KPI report</Button>
-            <Button icon="download" onClick={exportInterventions}>Interventions</Button>
-          </>
+          tab === "performance" && (
+            <>
+              <Button icon="download" onClick={exportKpi}>KPI report</Button>
+              <Button icon="download" onClick={exportInterventions}>Interventions</Button>
+            </>
+          )
         }
       />
 
-      <FilterBar
+      {/* Two faces of "where is the problem": Performance looks back, Risk looks
+          ahead. A real route per tab keeps each shareable and back-button sane. */}
+      <Segmented
+        value={tab}
+        options={TAB_OPTIONS}
+        onChange={(v) => navigate(v === "risk" ? "/risk" : "/")}
+        ariaLabel="Dashboard view"
+      />
+
+      {tab === "risk" && <Predictions embedded />}
+
+      {tab === "performance" && (
+        <>
+          <FilterBar
         groups={[
           {
             label: "Time",
@@ -537,6 +564,8 @@ export default function Dashboard() {
         <TrendChart title="MTTR trend" unit="minutes" data={trendData} dataKey="mttr_minutes" />
         <TrendChart title="Downtime trend" unit="hours" data={trendData} dataKey="downtime_hours" />
       </div>
+        </>
+      )}
     </>
   );
 }

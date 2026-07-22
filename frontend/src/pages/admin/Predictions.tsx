@@ -12,7 +12,7 @@ import { Button, PageHeader, Pill, StatCard } from "../../ui";
  * the last self-check result is surfaced as a one-line status. The only
  * manual action left is "Recompute now" (instant refresh after an import).
  */
-export default function Predictions() {
+export default function Predictions({ embedded = false }: { embedded?: boolean }) {
   const [list, setList] = useState<PredictionList | null>(null);
   const [config, setConfig] = useState<PredictionConfig | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -52,15 +52,25 @@ export default function Predictions() {
 
   return (
     <>
-      <PageHeader
-        title="Predictive maintenance"
-        subtitle="Failure risk scored nightly per machine · High = act now, Medium = watch, Low = healthy"
-        actions={
+      {embedded ? (
+        // Inside the Dashboard's Risk tab: the Dashboard owns the H1, so we only
+        // surface the one manual action, right-aligned above the tiles.
+        <div className="row" style={{ justifyContent: "flex-end" }}>
           <Button variant="primary" icon="refresh" onClick={recompute} disabled={busy}>
             {busy ? "Scoring…" : "Recompute now"}
           </Button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title="Predictive maintenance"
+          subtitle="Failure risk scored nightly per machine · High = act now, Medium = watch, Low = healthy"
+          actions={
+            <Button variant="primary" icon="refresh" onClick={recompute} disabled={busy}>
+              {busy ? "Scoring…" : "Recompute now"}
+            </Button>
+          }
+        />
+      )}
 
       {error && <div className="error">{error}</div>}
       {notice && <p className="note brand">{notice}</p>}
