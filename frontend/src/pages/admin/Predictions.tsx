@@ -60,16 +60,7 @@ export default function Predictions({
 
   return (
     <>
-      {embedded ? (
-        // ONE row: the tab switch (leading) on the left, Recompute on the
-        // right — never two stacked rows, that was the dead-space bug.
-        <div className="toolbar" style={{ justifyContent: leading ? "space-between" : "flex-end" }}>
-          {leading}
-          <Button variant="primary" icon="refresh" onClick={recompute} disabled={busy}>
-            {busy ? "Scoring…" : "Recompute now"}
-          </Button>
-        </div>
-      ) : (
+      {!embedded && (
         <PageHeader
           subtitle="Failure risk scored nightly per machine · High = act now, Medium = watch, Low = healthy"
           actions={
@@ -83,24 +74,35 @@ export default function Predictions({
       {error && <div className="error">{error}</div>}
       {notice && <p className="note brand">{notice}</p>}
 
-      {/* Stat tiles: counts per risk band. The band lives in a Pill, never as a
-          raw colour on the number itself. */}
-      {list && list.total > 0 && (
-        <div className="stat-grid cols-4">
-          <StatCard label="Machines scored" value={list.total} caption="active machines" />
-          <StatCard
-            label="High risk"
-            value={list.red}
-            status={<Pill tone="danger">act this week</Pill>}
-          />
-          <StatCard
-            label="Medium risk"
-            value={list.orange}
-            status={<Pill tone="warning">keep watching</Pill>}
-          />
-          <StatCard label="Low risk" value={list.green} status={<Pill tone="success">healthy</Pill>} />
-        </div>
-      )}
+      {/* NO toolbar row — the tile row IS the first row of the page. The
+          view switch and Recompute live inside it as a compact fifth cell,
+          right beside the Low-risk tile. */}
+      <div className="stat-grid cols-5">
+        {list && list.total > 0 && (
+          <>
+            <StatCard label="Machines scored" value={list.total} caption="active machines" />
+            <StatCard
+              label="High risk"
+              value={list.red}
+              status={<Pill tone="danger">act this week</Pill>}
+            />
+            <StatCard
+              label="Medium risk"
+              value={list.orange}
+              status={<Pill tone="warning">keep watching</Pill>}
+            />
+            <StatCard label="Low risk" value={list.green} status={<Pill tone="success">healthy</Pill>} />
+          </>
+        )}
+        {embedded && (
+          <div className="risk-controls">
+            {leading}
+            <Button variant="primary" icon="refresh" onClick={recompute} disabled={busy}>
+              {busy ? "Scoring…" : "Recompute now"}
+            </Button>
+          </div>
+        )}
+      </div>
 
       {list && <RiskCard data={list} onSelect={(r) => setSelected(r.equipment_id)} />}
 

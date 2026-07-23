@@ -1316,6 +1316,18 @@ td.has-rail { padding-left: var(--space-4); }
   .outline-actions { opacity: 1; margin-left: 0; order: 10; width: 100%; padding-top: 4px; }
 }
 
+/* Risk tab: the view switch + Recompute live INSIDE the stat-tile row as a
+   compact cell beside "Low risk" — the page has no toolbar row at all. */
+.risk-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-2);
+  padding-left: var(--space-2);
+}
+.risk-controls .segmented { flex: none; }
+
 .equipment-row {
   padding: var(--space-3);
   border: 1px solid var(--line);
