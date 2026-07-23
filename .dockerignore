@@ -1,0 +1,16 @@
+# Keep the build context small and clean on cloud builders (Render/Fly).
+.git
+.gitignore
+**/node_modules
+**/__pycache__
+**/*.pyc
+frontend/dist
+backups
+models
+*.env
+.env
+.env.*
+!.env.example
+**/.pytest_cache
+**/.mypy_cache
+*.md
