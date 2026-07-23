@@ -1179,14 +1179,40 @@ td.has-rail { padding-left: var(--space-4); }
   white-space: nowrap;
 }
 
-.plant-outline { display: flex; flex-direction: column; gap: var(--space-3); }
-
-.outline-project {
+/* The miller columns: Projects | Lines | Machines side by side. Each column
+   scrolls on its own, so the page height never depends on plant size. */
+.cat-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+.reg-col {
   background: var(--bg1);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
+.reg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+.reg-title {
+  font: 600 10.5px/1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+.reg-title::before { content: "// "; color: var(--ink3); }
+.reg-count { font: 500 10.5px/1 var(--font-mono); color: var(--ink3); }
+.reg-list { max-height: calc(100vh - 300px); min-height: 260px; overflow-y: auto; display: flex; flex-direction: column; }
+.reg-empty { padding: var(--space-5) var(--space-4); font-size: 12px; color: var(--ink3); text-align: center; }
 
 .outline-row {
   display: flex;
@@ -1194,12 +1220,17 @@ td.has-rail { padding-left: var(--space-4); }
   gap: var(--space-2);
   padding: 9px var(--space-3);
   border-bottom: 1px solid var(--line);
+  font-size: 13px;
 }
-.outline-row:last-child { border-bottom: 0; }
-.outline-row.level-project { font: 600 13.5px/1.3 var(--font-display); background: var(--bg1); }
-.outline-row.level-line { font-weight: 500; font-size: 13px; background: var(--bg2); padding-left: calc(var(--space-3) + 18px); }
-.outline-row.level-machine { font-size: 12.5px; color: var(--ink2); padding-left: calc(var(--space-3) + 36px); }
-.outline-row.level-machine.inactive { opacity: 0.55; }
+.outline-row.col-row { cursor: pointer; transition: background 0.1s; }
+.outline-row.col-row:hover { background: var(--bg2); }
+.outline-row.col-row.selected {
+  background: var(--accent-dim);
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--accent);
+  font-weight: 500;
+}
+.outline-row.inactive { opacity: 0.55; }
 .outline-row .led { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); flex: none; }
 .outline-row.inactive .led { background: var(--ink3); }
 .outline-row .gap-dot {
@@ -1311,22 +1342,14 @@ td.has-rail { padding-left: var(--space-4); }
   border-top: 1px solid color-mix(in srgb, var(--danger) 25%, transparent);
   padding-top: var(--space-3);
 }
+@media (max-width: 900px) {
+  .cat-cols { grid-template-columns: 1fr; }
+  .reg-list { max-height: 320px; min-height: 0; }
+}
 @media (max-width: 700px) {
   .outline-row { flex-wrap: wrap; }
   .outline-actions { opacity: 1; margin-left: 0; order: 10; width: 100%; padding-top: 4px; }
 }
-
-/* Risk tab: the view switch + Recompute live INSIDE the stat-tile row as a
-   compact cell beside "Low risk" — the page has no toolbar row at all. */
-.risk-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--space-2);
-  padding-left: var(--space-2);
-}
-.risk-controls .segmented { flex: none; }
 
 .equipment-row {
   padding: var(--space-3);

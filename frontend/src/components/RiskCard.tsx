@@ -28,13 +28,17 @@ export function RiskBadge({ level }: { level: RiskLevel }) {
 export default function RiskCard({
   data,
   onSelect,
+  actions,
 }: {
   data: PredictionList;
   onSelect: (row: PredictionRow) => void;
+  /** Controls that act on this table (view switch, Recompute) — they live in
+   *  the card head, attached to the object they operate on, never floating. */
+  actions?: React.ReactNode;
 }) {
   if (data.total === 0) {
     return (
-      <Card>
+      <Card actions={actions}>
         <EmptyState
           icon={<Icon name="pulse" size={30} />}
           title="No predictions yet"
@@ -69,6 +73,7 @@ export default function RiskCard({
     <Card
       title={`Failure risk — next ${data.horizon_days} days`}
       subtitle={`Last run ${formatLocal(data.run_date)} · model ${data.model_version ?? "—"} · click a machine to see why it is flagged`}
+      actions={actions}
     >
       <DataTable
         columns={columns}

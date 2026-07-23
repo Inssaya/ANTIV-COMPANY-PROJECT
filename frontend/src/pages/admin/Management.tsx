@@ -54,11 +54,12 @@ export default function Management({ section = "plant" }: { section?: MgmtSectio
 }
 
 /* ================================================================
-   PLANT — one flat, fully-expanded outline. Every project shows all
-   its lines; every line shows all its machines — nothing hides behind
-   a click. Edit / add-child / delete / targets are inline actions on
-   each row; clicking one expands a small panel directly under that
-   row (never a separate page or a single-node side panel).
+   PLANT — the miller columns: Projects | Lines | Machines, side by
+   side, each its own scrollable panel. Scales to hundreds of
+   projects and thousands of lines because each column scrolls
+   independently — the page itself never grows. Per-row actions
+   (targets / rename / delete) stay inline; a click expands a small
+   panel directly under that row inside its column.
    ================================================================ */
 
 function Plant() {
@@ -69,6 +70,8 @@ function Plant() {
   const [error, setError] = useState("");
 
   const [q, setQ] = useState("");
+  const [projId, setProjId] = useState<number | null>(null);
+  const [lineId, setLineId] = useState<number | null>(null);
   const [vocabOpen, setVocabOpen] = useState(false);
   const [globalOpen, setGlobalOpen] = useState(false);
 
@@ -91,17 +94,14 @@ function Plant() {
   };
 
   const ql = q.trim().toLowerCase();
-  const hit = (s: string) => s.toLowerCase().includes(ql);
-  const searching = ql.length > 0;
+  const hit = (s: string) => !ql || s.toLowerCase().includes(ql);
 
-  const projLines = (p: Project) => lines.filter((l) => l.project_id === p.id);
-  const lineMachines = (l: Line) => equipment.filter((e) => e.line_id === l.id);
+  const visProjects = projects.filter((p) => hit(p.name));
+  const visLines = lines.filter((l) => (projId ? l.project_id === projId : false) && hit(l.name));
+  const visMachines = equipment.filter((m) => (lineId ? m.line_id === lineId : false) && hit(m.name));
 
-  const projectVisible = (p: Project) =>
-    !searching || hit(p.name) || projLines(p).some((l) => hit(l.name) || lineMachines(l).some((m) => hit(m.name)));
-  const lineVisible = (p: Project, l: Line) =>
-    !searching || hit(p.name) || hit(l.name) || lineMachines(l).some((m) => hit(m.name));
-  const machineVisible = (p: Project, l: Line, m: Equipment) => !searching || hit(p.name) || hit(l.name) || hit(m.name);
+  const lineCount = (p: Project) => lines.filter((l) => l.project_id === p.id).length;
+  const machineCount = (l: Line) => equipment.filter((m) => m.line_id === l.id).length;
 
   const linesWithTarget = new Set(
     targets.filter((t) => t.scope_type === "line" && t.scope_id != null).map((t) => t.scope_id as number),
@@ -116,7 +116,7 @@ function Plant() {
         <div className="room-search" style={{ maxWidth: 420, flex: 1 }}>
           <Icon name="search" size={18} />
           <input
-            placeholder="Find a project, line or machine…"
+            placeholder="Filter the columns…"
             aria-label="Search the plant"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -142,22 +142,221 @@ function Plant() {
         </Card>
       )}
 
-      <div className="plant-outline">
-        {projects.filter(projectVisible).map((p) => (
-          <ProjectBlock
-            key={p.id}
-            project={p}
-            lines={projLines(p).filter((l) => lineVisible(p, l))}
-            lineMachines={(l) => lineMachines(l).filter((m) => machineVisible(p, l, m))}
-            linesWithTarget={linesWithTarget}
-            targets={targets}
-            onRun={run}
-          />
-        ))}
-        <InlineAdd placeholder="+ project" onAdd={(name) => run(() => api.post("/api/catalogue/projects", { name }))} />
+      <div className="cat-cols">
+        {/* ---- Projects ---- */}
+        <section className="reg-col">
+          <div className="reg-head">
+            <span className="reg-title">Projects</span>
+            <span className="reg-count">{visProjects.length}</span>
+          </div>
+          <div className="reg-list">
+            {visProjects.map((p) => (
+              <ColItem
+                key={p.id}
+                name={p.name}
+                count={`${lineCount(p)} lines`}
+                selected={projId === p.id}
+                onSelect={() => { setProjId(p.id); setLineId(null); }}
+                targets={targets}
+                scopeType="project"
+                scopeId={p.id}
+                onRename={(name) => run(() => api.patch(`/api/catalogue/projects/${p.id}`, { name }))}
+                onDelete={() => {
+                  if (window.confirm(`Delete project "${p.name}" and everything under it?`)) {
+                    run(() => api.delete(`/api/catalogue/projects/${p.id}`));
+                    if (projId === p.id) { setProjId(null); setLineId(null); }
+                  }
+                }}
+                onRun={run}
+              />
+            ))}
+            {visProjects.length === 0 && <div className="reg-empty">No project matches.</div>}
+            <InlineAdd placeholder="+ project" onAdd={(name) => run(() => api.post("/api/catalogue/projects", { name }))} />
+          </div>
+        </section>
+
+        {/* ---- Lines ---- */}
+        <section className="reg-col">
+          <div className="reg-head">
+            <span className="reg-title">Lines</span>
+            <span className="reg-count">{projId ? visLines.length : "—"}</span>
+          </div>
+          <div className="reg-list">
+            {!projId && <div className="reg-empty">Select a project.</div>}
+            {projId && visLines.map((l) => (
+              <ColItem
+                key={l.id}
+                name={l.name}
+                count={`${machineCount(l)} mach.`}
+                selected={lineId === l.id}
+                gapDot={!linesWithTarget.has(l.id)}
+                onSelect={() => setLineId(l.id)}
+                targets={targets}
+                scopeType="line"
+                scopeId={l.id}
+                onRename={(name) => run(() => api.patch(`/api/catalogue/lines/${l.id}`, { name }))}
+                onDelete={() => {
+                  if (window.confirm(`Delete line "${l.name}" and its machines?`)) {
+                    run(() => api.delete(`/api/catalogue/lines/${l.id}`));
+                    if (lineId === l.id) setLineId(null);
+                  }
+                }}
+                onRun={run}
+              />
+            ))}
+            {projId && visLines.length === 0 && <div className="reg-empty">No lines here yet.</div>}
+            {projId && (
+              <InlineAdd
+                placeholder="+ line"
+                onAdd={(name) => run(() => api.post("/api/catalogue/lines", { name, project_id: projId }))}
+              />
+            )}
+          </div>
+        </section>
+
+        {/* ---- Machines ---- */}
+        <section className="reg-col">
+          <div className="reg-head">
+            <span className="reg-title">Machines</span>
+            <span className="reg-count">{lineId ? visMachines.length : "—"}</span>
+          </div>
+          <div className="reg-list">
+            {!lineId && <div className="reg-empty">Select a line.</div>}
+            {lineId && visMachines.map((m) => (
+              <MachineColItem key={m.id} eq={m} targets={targets} onRun={run} />
+            ))}
+            {lineId && visMachines.length === 0 && <div className="reg-empty">No machines here yet.</div>}
+            {lineId && (
+              <InlineAdd
+                placeholder="+ machine"
+                onAdd={(name) =>
+                  run(() => api.post("/api/catalogue/equipment", { name, line_id: lineId, n_shift: 3, h_shift: 7.67 }))
+                }
+              />
+            )}
+          </div>
+        </section>
       </div>
 
       {vocabOpen && <FailureTypesModal onClose={() => setVocabOpen(false)} />}
+    </div>
+  );
+}
+
+/** One row in the Projects/Lines columns: select on click, with inline
+ *  targets / rename / delete that expand right under the row. */
+function ColItem({
+  name,
+  count,
+  selected,
+  gapDot = false,
+  onSelect,
+  targets,
+  scopeType,
+  scopeId,
+  onRename,
+  onDelete,
+  onRun,
+}: {
+  name: string;
+  count: string;
+  selected: boolean;
+  gapDot?: boolean;
+  onSelect: () => void;
+  targets: KpiTarget[];
+  scopeType: KpiTarget["scope_type"];
+  scopeId: number;
+  onRename: (name: string) => void;
+  onDelete: () => void;
+  onRun: (fn: () => Promise<unknown>) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [targetsOpen, setTargetsOpen] = useState(false);
+
+  return (
+    <div>
+      <div className={"outline-row col-row" + (selected ? " selected" : "")} onClick={onSelect} role="button" tabIndex={0}
+        onKeyDown={(e) => { if (e.key === "Enter") onSelect(); }}>
+        {editing ? (
+          <RowRename name={name} onSave={(v) => { onRename(v); setEditing(false); }} onCancel={() => setEditing(false)} />
+        ) : (
+          <>
+            <span className="outline-name">{name}</span>
+            {gapDot && <span className="gap-dot" title="No KPI target set for this line" />}
+            <span className="outline-count">{count}</span>
+            <span className="outline-actions" onClick={(e) => e.stopPropagation()}>
+              <Button size="sm" variant="ghost" icon="target" iconOnly aria-label="KPI targets" title="KPI targets"
+                onClick={() => setTargetsOpen((o) => !o)} />
+              <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Rename" title="Rename"
+                onClick={() => setEditing(true)} />
+              <Button size="sm" variant="ghost" icon="trash" iconOnly aria-label="Delete" title="Delete"
+                onClick={onDelete} />
+            </span>
+          </>
+        )}
+      </div>
+      {targetsOpen && (
+        <div className="outline-panel">
+          <TargetEditor scopeType={scopeType} scopeId={scopeId} targets={targets} onRun={onRun} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One row in the Machines column: LED + shifts, edit expands the full
+ *  machine form under the row; retire/reactivate inline. */
+function MachineColItem({
+  eq,
+  targets,
+  onRun,
+}: {
+  eq: Equipment;
+  targets: KpiTarget[];
+  onRun: (fn: () => Promise<unknown>) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [targetsOpen, setTargetsOpen] = useState(false);
+
+  return (
+    <div>
+      <div className={"outline-row col-row" + (eq.is_active ? "" : " inactive")}>
+        <span className="led" />
+        <span className="outline-name">{eq.name}</span>
+        <span className="outline-count">{eq.n_shift}×{eq.h_shift}h</span>
+        {!eq.is_active && <Pill tone="danger">retired</Pill>}
+        <span className="outline-actions">
+          <Button size="sm" variant="ghost" icon="target" iconOnly aria-label="KPI targets" title="KPI targets"
+            onClick={() => setTargetsOpen((o) => !o)} />
+          <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Edit machine" title="Edit machine"
+            onClick={() => setEditing((o) => !o)} />
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={eq.is_active ? "trash" : "refresh"}
+            iconOnly
+            aria-label={eq.is_active ? "Retire machine" : "Reactivate machine"}
+            title={eq.is_active ? "Retire" : "Reactivate"}
+            onClick={() =>
+              onRun(() =>
+                eq.is_active
+                  ? api.delete(`/api/catalogue/equipment/${eq.id}`)
+                  : api.patch(`/api/catalogue/equipment/${eq.id}`, { is_active: true }),
+              )
+            }
+          />
+        </span>
+      </div>
+      {editing && (
+        <div className="outline-panel">
+          <MachineDetails eq={eq} onRun={onRun} onSaved={() => setEditing(false)} />
+        </div>
+      )}
+      {targetsOpen && (
+        <div className="outline-panel">
+          <TargetEditor scopeType="equipment" scopeId={eq.id} targets={targets} onRun={onRun} />
+        </div>
+      )}
     </div>
   );
 }
@@ -224,193 +423,6 @@ function RowRename({
       </Button>
       <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
     </>
-  );
-}
-
-function ProjectBlock({
-  project,
-  lines,
-  lineMachines,
-  linesWithTarget,
-  targets,
-  onRun,
-}: {
-  project: Project;
-  lines: Line[];
-  lineMachines: (l: Line) => Equipment[];
-  linesWithTarget: Set<number>;
-  targets: KpiTarget[];
-  onRun: (fn: () => Promise<unknown>) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [targetsOpen, setTargetsOpen] = useState(false);
-
-  return (
-    <div className="outline-project">
-      <div className="outline-row level-project">
-        {editing ? (
-          <RowRename
-            name={project.name}
-            onSave={(name) => { onRun(() => api.patch(`/api/catalogue/projects/${project.id}`, { name })); setEditing(false); }}
-            onCancel={() => setEditing(false)}
-          />
-        ) : (
-          <>
-            <span className="outline-name">{project.name}</span>
-            <span className="outline-count">{lines.length} line{lines.length === 1 ? "" : "s"}</span>
-            <span className="outline-actions">
-              <Button size="sm" variant="ghost" icon="target" iconOnly aria-label="KPI targets"
-                title="KPI targets for this project" onClick={() => setTargetsOpen((o) => !o)} />
-              <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Rename project"
-                title="Rename" onClick={() => setEditing(true)} />
-              <Button size="sm" variant="ghost" icon="trash" iconOnly aria-label="Delete project" title="Delete project"
-                onClick={() => {
-                  if (window.confirm(`Delete project "${project.name}" and everything under it?`))
-                    onRun(() => api.delete(`/api/catalogue/projects/${project.id}`));
-                }}
-              />
-            </span>
-          </>
-        )}
-      </div>
-
-      {targetsOpen && (
-        <div className="outline-panel">
-          <TargetEditor scopeType="project" scopeId={project.id} targets={targets} onRun={onRun} />
-        </div>
-      )}
-
-      {lines.map((l) => (
-        <LineBlock
-          key={l.id}
-          line={l}
-          machines={lineMachines(l)}
-          hasTarget={linesWithTarget.has(l.id)}
-          targets={targets}
-          onRun={onRun}
-        />
-      ))}
-      <InlineAdd placeholder="+ line" onAdd={(name) => onRun(() => api.post("/api/catalogue/lines", { name, project_id: project.id }))} />
-    </div>
-  );
-}
-
-function LineBlock({
-  line,
-  machines,
-  hasTarget,
-  targets,
-  onRun,
-}: {
-  line: Line;
-  machines: Equipment[];
-  hasTarget: boolean;
-  targets: KpiTarget[];
-  onRun: (fn: () => Promise<unknown>) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [targetsOpen, setTargetsOpen] = useState(false);
-
-  return (
-    <div>
-      <div className="outline-row level-line">
-        {editing ? (
-          <RowRename
-            name={line.name}
-            onSave={(name) => { onRun(() => api.patch(`/api/catalogue/lines/${line.id}`, { name })); setEditing(false); }}
-            onCancel={() => setEditing(false)}
-          />
-        ) : (
-          <>
-            <span className="outline-name">{line.name}</span>
-            {!hasTarget && <span className="gap-dot" title="No KPI target set for this line" />}
-            <span className="outline-count">{machines.length} machine{machines.length === 1 ? "" : "s"}</span>
-            <span className="outline-actions">
-              <Button size="sm" variant="ghost" icon="target" iconOnly aria-label="KPI targets"
-                title="KPI targets for this line" onClick={() => setTargetsOpen((o) => !o)} />
-              <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Rename line"
-                title="Rename" onClick={() => setEditing(true)} />
-              <Button size="sm" variant="ghost" icon="trash" iconOnly aria-label="Delete line" title="Delete line"
-                onClick={() => {
-                  if (window.confirm(`Delete line "${line.name}" and its machines?`))
-                    onRun(() => api.delete(`/api/catalogue/lines/${line.id}`));
-                }}
-              />
-            </span>
-          </>
-        )}
-      </div>
-
-      {targetsOpen && (
-        <div className="outline-panel">
-          <TargetEditor scopeType="line" scopeId={line.id} targets={targets} onRun={onRun} />
-        </div>
-      )}
-
-      {machines.map((m) => (
-        <MachineRow key={m.id} eq={m} targets={targets} onRun={onRun} />
-      ))}
-      <InlineAdd
-        placeholder="+ machine"
-        onAdd={(name) => onRun(() => api.post("/api/catalogue/equipment", { name, line_id: line.id, n_shift: 3, h_shift: 7.67 }))}
-      />
-    </div>
-  );
-}
-
-function MachineRow({
-  eq,
-  targets,
-  onRun,
-}: {
-  eq: Equipment;
-  targets: KpiTarget[];
-  onRun: (fn: () => Promise<unknown>) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [targetsOpen, setTargetsOpen] = useState(false);
-
-  return (
-    <div>
-      <div className={"outline-row level-machine" + (eq.is_active ? "" : " inactive")}>
-        <span className="led" />
-        <span className="outline-name">{eq.name}</span>
-        <span className="outline-count">{eq.n_shift}×{eq.h_shift}h</span>
-        {!eq.is_active && <Pill tone="danger">retired</Pill>}
-        <span className="outline-actions">
-          <Button size="sm" variant="ghost" icon="target" iconOnly aria-label="KPI targets"
-            title="KPI targets for this machine" onClick={() => setTargetsOpen((o) => !o)} />
-          <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Edit machine"
-            title="Edit machine details" onClick={() => setEditing((o) => !o)} />
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={eq.is_active ? "trash" : "refresh"}
-            iconOnly
-            aria-label={eq.is_active ? "Retire machine" : "Reactivate machine"}
-            title={eq.is_active ? "Retire" : "Reactivate"}
-            onClick={() =>
-              onRun(() =>
-                eq.is_active
-                  ? api.delete(`/api/catalogue/equipment/${eq.id}`)
-                  : api.patch(`/api/catalogue/equipment/${eq.id}`, { is_active: true }),
-              )
-            }
-          />
-        </span>
-      </div>
-
-      {editing && (
-        <div className="outline-panel">
-          <MachineDetails eq={eq} onRun={onRun} onSaved={() => setEditing(false)} />
-        </div>
-      )}
-      {targetsOpen && (
-        <div className="outline-panel">
-          <TargetEditor scopeType="equipment" scopeId={eq.id} targets={targets} onRun={onRun} />
-        </div>
-      )}
-    </div>
   );
 }
 
