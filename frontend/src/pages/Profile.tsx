@@ -31,7 +31,6 @@ export default function Profile() {
   return (
     <>
       <PageHeader
-        title="Profile"
         subtitle="Your account details"
         actions={!editing && <Button onClick={() => setEditing(true)}>Edit profile</Button>}
       />
@@ -213,7 +212,7 @@ function EditProfile({
   };
 
   return (
-    <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: "var(--space-5)" }}>
+    <div className="stack" style={{ borderTop: "1px solid var(--line)", paddingTop: "var(--space-5)" }}>
       <h2>Edit profile</h2>
       <div className="grid grid-tiles">
         <TextInput label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
@@ -286,7 +285,7 @@ function TechnicianStats() {
     {
       key: "status",
       header: "Status",
-      render: (iv) => <Pill tone={iv.status === "finished" ? "success" : "warning"}>{iv.status}</Pill>,
+      render: (iv) => <Pill tone={iv.status === "finished" ? "success" : "warning"}>{iv.status === "finished" ? "finished" : "in progress"}</Pill>,
     },
   ];
 
@@ -311,7 +310,7 @@ function TechnicianStats() {
           columns={columns}
           rows={stats.recent}
           rowKey={(iv) => iv.id}
-          empty={<EmptyState icon="🗂" title="No interventions yet" hint="Your recorded repairs will appear here." />}
+          empty={<EmptyState title="No interventions yet" hint="Your recorded repairs will appear here." />}
         />
       </Card>
     </>

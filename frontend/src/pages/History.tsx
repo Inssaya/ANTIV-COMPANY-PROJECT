@@ -12,8 +12,8 @@ import {
   Drawer,
   EmptyState,
   FilterBar,
+  Icon,
   Modal,
-  PageHeader,
   Pill,
   Segmented,
   Select,
@@ -26,8 +26,8 @@ import { formatDuration, formatLocal } from "../util";
 type SortKey = "date" | "repair" | "downtime";
 
 const KIND_OPTIONS = [
-  { value: "corrective" as const, label: "🔧 Corrective" },
-  { value: "preventive" as const, label: "🗓️ Preventive" },
+  { value: "corrective" as const, label: "Corrective" },
+  { value: "preventive" as const, label: "Preventive" },
 ];
 
 /**
@@ -179,7 +179,7 @@ export default function History() {
           {iv.equipment_name}
           {iv.parts.length > 0 && (
             <Pill tone="neutral" title={iv.parts.map((p) => `${p.part_name} ×${p.quantity}`).join(", ")}>
-              🔩 {iv.parts.length}
+              {iv.parts.length} part{iv.parts.length > 1 ? "s" : ""}
             </Pill>
           )}
         </span>
@@ -212,7 +212,7 @@ export default function History() {
                 tone="neutral"
                 title={iv.segments.map((s) => `${s.technician_name}: ${formatDuration(s.seconds)}`).join("\n")}
               >
-                👥 {iv.segments.length}
+                ×{iv.segments.length} tech
               </Pill>
             )}
           </span>
@@ -231,7 +231,7 @@ export default function History() {
       key: "status",
       header: "Status",
       render: (iv) => (
-        <Pill tone={iv.status === "finished" ? "success" : "warning"}>{iv.status}</Pill>
+        <Pill tone={iv.status === "finished" ? "success" : "warning"}>{iv.status === "finished" ? "finished" : "in progress"}</Pill>
       ),
     },
     {
@@ -259,28 +259,21 @@ export default function History() {
 
   return (
     <>
-      <PageHeader
-        title={isAdmin ? "Interventions" : "My history"}
-        subtitle={
-          isAdmin
-            ? "All technicians' interventions — Open to inspect, Correct to fix (audited)"
-            : "Your recorded interventions"
-        }
-        badge={
-          <Pill tone="neutral">
-            {sorted.length} loaded{hasMore ? " · more available" : ""}
-          </Pill>
-        }
-        actions={
-          isAdmin && (
-            <Button variant="primary" icon="plus" onClick={() => setManualOpen(true)}>
-              Manual entry
-            </Button>
-          )
-        }
-      />
-
+      {/* No toolbar — the count chip and the page action live inside the
+          console strip, so the table starts as high as possible. */}
       <FilterBar
+        trailing={
+          <>
+            <Pill tone="neutral">
+              {sorted.length} loaded{hasMore ? " · more" : ""}
+            </Pill>
+            {isAdmin && (
+              <Button variant="primary" icon="plus" onClick={() => setManualOpen(true)}>
+                Manual entry
+              </Button>
+            )}
+          </>
+        }
         groups={[
           {
             label: "Scope",
@@ -320,7 +313,7 @@ export default function History() {
           stickyHeader
           empty={
             <EmptyState
-              icon="🗂"
+              icon={<Icon name="list" size={30} />}
               title="No interventions match the filters"
               hint="Try widening the date range or clearing a filter."
             />
@@ -441,9 +434,9 @@ function DetailModal({
     >
       <div className="row">
         <Pill tone={iv.kind === "corrective" ? "brand" : "info"}>
-          {iv.kind === "corrective" ? "🔧 Corrective" : "🗓️ Preventive"}
+          {iv.kind === "corrective" ? "Corrective" : "Preventive"}
         </Pill>
-        <Pill tone={iv.status === "finished" ? "success" : "warning"}>{iv.status}</Pill>
+        <Pill tone={iv.status === "finished" ? "success" : "warning"}>{iv.status === "finished" ? "finished" : "in progress"}</Pill>
         <Pill tone="neutral">{iv.failure_type}</Pill>
         <Pill tone="neutral">CW {iv.cw}</Pill>
       </div>

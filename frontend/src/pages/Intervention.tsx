@@ -30,8 +30,8 @@ import { formatDuration, formatLocalTime } from "../util";
  */
 
 const KIND_OPTIONS = [
-  { value: "corrective" as const, label: "🔧 Corrective (breakdown)" },
-  { value: "preventive" as const, label: "🗓️ Preventive (planned)" },
+  { value: "corrective" as const, label: "Corrective (breakdown)" },
+  { value: "preventive" as const, label: "Preventive (planned)" },
 ];
 
 /** Today as yyyy-mm-dd in LOCAL time (toISOString would shift the day in +TZ). */
@@ -343,17 +343,14 @@ export default function InterventionPage() {
     if (isToday) return `Today at ${formatLocalTime(m.toISOString())} — change the date if the breakdown was on another day.`;
     const wasRolledBack = stopDate === localDateStr();
     return wasRolledBack
-      ? `⏱ Yesterday at ${formatLocalTime(m.toISOString())} (${m.toLocaleDateString()}) — that time hasn't happened yet today, so it's taken as last night.`
+      ? `Yesterday at ${formatLocalTime(m.toISOString())} (${m.toLocaleDateString()}) — that time hasn't happened yet today, so it's taken as last night.`
       : `${m.toLocaleDateString()} at ${formatLocalTime(m.toISOString())}`;
   })();
 
   return (
     <div className="entry-layout">
       <div className="entry-form">
-        <PageHeader
-          title="New intervention"
-          subtitle="Pick the machine and when it stopped, then start the chronometer."
-        />
+        <PageHeader subtitle="Pick the machine and when it stopped, then start the chronometer." />
 
         <Card>
           <div className="form-steps">

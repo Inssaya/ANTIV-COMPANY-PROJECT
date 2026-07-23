@@ -1,13 +1,13 @@
 import type { ReactElement } from "react";
 
-/* Inline 20px stroke icons — no external asset or icon font to load.
-   `currentColor` everywhere, so an icon always inherits its context. */
+/* Inline stroke icons — no asset or icon font to load. `currentColor`
+   everywhere, so an icon always inherits its context. */
 
 const base = {
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 2,
+  strokeWidth: 1.8,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
 };
@@ -52,6 +52,12 @@ export const ICONS = {
   user: (
     <svg {...base}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-3.5 3.6-6 8-6s8 2.5 8 6" /></svg>
   ),
+  users: (
+    <svg {...base}>
+      <circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3 2.9-5 6.5-5s6.5 2 6.5 5" />
+      <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M17.5 15.4c2.4.6 4 2.3 4 4.6" />
+    </svg>
+  ),
   wrench: (
     <svg {...base}>
       <path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z" />
@@ -80,6 +86,9 @@ export const ICONS = {
   ),
   download: (
     <svg {...base}><path d="M12 3v12" /><path d="M7 11l5 5 5-5" /><path d="M4 20h16" /></svg>
+  ),
+  upload: (
+    <svg {...base}><path d="M12 15V3" /><path d="M7 8l5-5 5 5" /><path d="M4 20h16" /></svg>
   ),
   refresh: (
     <svg {...base}><path d="M20 11a8 8 0 1 0-2.3 6.3L20 15" /><path d="M20 20v-5h-5" /></svg>
@@ -123,11 +132,41 @@ export const ICONS = {
   info: (
     <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" /></svg>
   ),
+  alert: (
+    <svg {...base}><path d="M12 3L1.8 20.2h20.4z" /><path d="M12 10v4.5" /><path d="M12 17.6h.01" /></svg>
+  ),
+  database: (
+    <svg {...base}>
+      <ellipse cx="12" cy="5" rx="8" ry="3" />
+      <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+      <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+    </svg>
+  ),
+  target: (
+    <svg {...base}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" /></svg>
+  ),
+  shield: (
+    <svg {...base}><path d="M12 2l8 3.5v5.7c0 5-3.4 8.7-8 10.8-4.6-2.1-8-5.8-8-10.8V5.5z" /><path d="M8.8 12l2.2 2.2 4.2-4.4" /></svg>
+  ),
+  box: (
+    <svg {...base}>
+      <path d="M21 8l-9-5-9 5v8l9 5 9-5z" /><path d="M3 8l9 5 9-5" /><path d="M12 13v8" />
+    </svg>
+  ),
+  sun: (
+    <svg {...base}>
+      <circle cx="12" cy="12" r="4.5" />
+      <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+    </svg>
+  ),
+  moon: (
+    <svg {...base}><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z" /></svg>
+  ),
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof ICONS;
 
-/** Render a named icon at a given pixel size (20px is the nav/button default). */
+/** Render a named icon at a given pixel size (20px is the default). */
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   const svg = ICONS[name];
   return <svg {...svg.props} width={size} height={size} aria-hidden />;

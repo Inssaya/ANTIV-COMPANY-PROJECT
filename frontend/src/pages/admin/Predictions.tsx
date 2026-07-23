@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import MachineRiskDetail from "../../components/MachineRiskDetail";
 import RiskCard from "../../components/RiskCard";
@@ -12,7 +12,15 @@ import { Button, PageHeader, Pill, StatCard } from "../../ui";
  * the last self-check result is surfaced as a one-line status. The only
  * manual action left is "Recompute now" (instant refresh after an import).
  */
-export default function Predictions({ embedded = false }: { embedded?: boolean }) {
+export default function Predictions({
+  embedded = false,
+  leading,
+}: {
+  embedded?: boolean;
+  /** The Dashboard's Performance/Risk switch — shares ONE row with Recompute
+   *  instead of stacking as a second row (that stacking was the dead space). */
+  leading?: ReactNode;
+}) {
   const [list, setList] = useState<PredictionList | null>(null);
   const [config, setConfig] = useState<PredictionConfig | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -53,16 +61,16 @@ export default function Predictions({ embedded = false }: { embedded?: boolean }
   return (
     <>
       {embedded ? (
-        // Inside the Dashboard's Risk tab: the Dashboard owns the H1, so we only
-        // surface the one manual action, right-aligned above the tiles.
-        <div className="row" style={{ justifyContent: "flex-end" }}>
+        // ONE row: the tab switch (leading) on the left, Recompute on the
+        // right — never two stacked rows, that was the dead-space bug.
+        <div className="toolbar" style={{ justifyContent: leading ? "space-between" : "flex-end" }}>
+          {leading}
           <Button variant="primary" icon="refresh" onClick={recompute} disabled={busy}>
             {busy ? "Scoring…" : "Recompute now"}
           </Button>
         </div>
       ) : (
         <PageHeader
-          title="Predictive maintenance"
           subtitle="Failure risk scored nightly per machine · High = act now, Medium = watch, Low = healthy"
           actions={
             <Button variant="primary" icon="refresh" onClick={recompute} disabled={busy}>

@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
 import TakeoverBanner from "./components/TakeoverBanner";
@@ -10,103 +9,49 @@ import History from "./pages/History";
 import Assistant from "./pages/admin/Assistant";
 import Dashboard from "./pages/admin/Dashboard";
 import Management from "./pages/admin/Management";
-import ManagementPlant from "./pages/admin/ManagementPlant";
-import ManagementUsers from "./pages/admin/ManagementUsers";
-import ManagementData from "./pages/admin/ManagementData";
-import Reports from "./pages/admin/Reports";
-import { AppShell, Sidebar, TopBar, useIsMobile, useIsTablet, type NavSection } from "./ui";
+import { Dock, ThemeProvider, type DockItemDef } from "./ui";
 
-const COLLAPSE_KEY = "sidebar-collapsed";
-
-/* Navigation is grouped by the four rhythms of an admin's day: look (Overview),
-   work the records (Operations), configure (Admin). Predictions now lives as a
-   tab inside the Dashboard, and Manual entry as a drawer inside Interventions —
-   so the primary nav holds five links, not seven. Profile / Log out live in the
-   sidebar footer menu. */
-const ADMIN_SECTIONS: NavSection[] = [
-  {
-    label: "Overview",
-    items: [
-      { to: "/", label: "Dashboard", icon: "dashboard" },
-      { to: "/assistant", label: "Assistant", icon: "chat" },
-    ],
-  },
-  {
-    label: "Operations",
-    items: [
-      { to: "/interventions", label: "Interventions", icon: "list" },
-      { to: "/reports", label: "Reports", icon: "doc" },
-    ],
-  },
-  {
-    label: "Admin",
-    items: [{ to: "/management", label: "Management", icon: "settings" }],
-  },
+/* One console, one dock. Navigation is a floating instrument panel at the
+   bottom of the screen — there are no chrome bars, so the page owns the whole
+   canvas and announces itself with its own header. */
+const ADMIN_ITEMS: DockItemDef[] = [
+  { to: "/", label: "Board", icon: "dashboard", match: ["/risk"] },
+  { to: "/assistant", label: "Assist", icon: "chat" },
+  { to: "/interventions", label: "Log", icon: "list" },
+  { to: "/management", label: "Manage", icon: "settings", match: ["/management/*"] },
 ];
 
-const TECH_SECTIONS: NavSection[] = [
-  {
-    label: "Work",
-    items: [
-      { to: "/", label: "Intervention", icon: "wrench" },
-      { to: "/manual", label: "Manual entry", icon: "edit" },
-    ],
-  },
-  {
-    label: "Record",
-    items: [{ to: "/history", label: "History", icon: "clock" }],
-  },
+const TECH_ITEMS: DockItemDef[] = [
+  { to: "/", label: "Repair", icon: "wrench" },
+  { to: "/manual", label: "Manual", icon: "edit" },
+  { to: "/history", label: "History", icon: "clock" },
 ];
 
-/** Routes that are data-dense (tables, dashboards, management) and should use
- * the wider content cap. Reading/typing pages (chat, forms, profile) stay narrow. */
+/** Data-dense routes get the wide column; reading/typing pages stay narrow. */
 function isWideRoute(pathname: string, isAdmin: boolean): boolean {
-  if (!isAdmin) return pathname === "/history" || pathname === "/interventions";
+  if (!isAdmin) return pathname === "/history";
   if (pathname === "/assistant" || pathname === "/profile") return false;
-  return true; // dashboard, risk, interventions, reports, management/*
-}
-
-/** Breadcrumb for the current route, read off the nav tree itself, with the
- * nested Management sections and the Dashboard's Risk tab spelled out. */
-function useBreadcrumb(sections: NavSection[]): string[] {
-  const { pathname } = useLocation();
-  if (pathname === "/profile") return ["Account", "Profile"];
-  if (pathname === "/risk") return ["Overview", "Dashboard", "Risk"];
-  if (pathname.startsWith("/management/")) {
-    const leaf = pathname.split("/")[2] ?? "";
-    const label = leaf.charAt(0).toUpperCase() + leaf.slice(1);
-    return ["Admin", "Management", label];
-  }
-  for (const s of sections) {
-    const item = s.items.find((i) => i.to === pathname);
-    if (item) return [s.label, item.label];
-  }
-  return [];
+  return true; // board, risk, log, reports, management/*
 }
 
 function Shell() {
   const { user, loading, logout } = useAuth();
   const { pathname } = useLocation();
-  const isMobile = useIsMobile();
-  const isTablet = useIsTablet();
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [userCollapsed, setUserCollapsed] = useState(
-    () => localStorage.getItem(COLLAPSE_KEY) === "1",
-  );
 
-  useEffect(() => {
-    localStorage.setItem(COLLAPSE_KEY, userCollapsed ? "1" : "0");
-  }, [userCollapsed]);
-
-  const isAdmin = user?.role === "admin";
-  const sections = isAdmin ? ADMIN_SECTIONS : TECH_SECTIONS;
-  const breadcrumb = useBreadcrumb(sections);
-  const wide = isWideRoute(pathname, isAdmin);
-
-  if (loading) return <p className="page">Loading…</p>;
+  if (loading) {
+    return (
+      <main className="page" style={{ justifyContent: "center", alignItems: "center" }}>
+        <span className="kicker">Connecting…</span>
+      </main>
+    );
+  }
   if (!user) return <Login />;
 
-  const userSub = [user.role, user.matricule ? `matricule ${user.matricule}` : ""]
+  const isAdmin = user.role === "admin";
+  const items = isAdmin ? ADMIN_ITEMS : TECH_ITEMS;
+  const wide = isWideRoute(pathname, isAdmin);
+
+  const userSub = [user.role, user.matricule ? `mat ${user.matricule}` : ""]
     .filter(Boolean)
     .join(" · ");
   const initials = user.full_name
@@ -115,89 +60,64 @@ function Shell() {
     .map((s) => s[0]?.toUpperCase())
     .join("");
 
-  // Below `lg` the rail is forced (no room to expand); below `md` it's a drawer.
-  const collapsed = isTablet && !isMobile ? true : userCollapsed;
-
-  const sidebarProps = {
-    sections,
-    userName: user.full_name,
-    userSub,
-    initials,
-    onLogout: logout,
-  };
-
   return (
-    <AppShell
-      wide={wide}
-      sidebar={
-        <>
-          <Sidebar
-            {...sidebarProps}
-            collapsed={isMobile ? false : collapsed}
-            onToggleCollapse={isTablet ? undefined : () => setUserCollapsed((c) => !c)}
-          />
-          {isMobile && drawerOpen && (
+    <>
+      <main className={wide ? "page wide" : "page"}>
+        {/* Technicians see paused interventions waiting to be taken over. */}
+        {!isAdmin && <TakeoverBanner />}
+        <Routes>
+          <Route path="/profile" element={<Profile />} />
+          {isAdmin ? (
             <>
-              <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} />
-              <Sidebar {...sidebarProps} collapsed={false} drawer onNavigate={() => setDrawerOpen(false)} />
+              {/* Board carries two faces: Performance (/) and Risk (/risk). */}
+              <Route path="/" element={<Dashboard tab="performance" />} />
+              <Route path="/risk" element={<Dashboard tab="risk" />} />
+              <Route path="/assistant" element={<Assistant />} />
+              <Route path="/interventions" element={<History />} />
+              {/* Management hosts everything administrative — including Reports. */}
+              <Route path="/management" element={<Management section="plant" />} />
+              <Route path="/management/users" element={<Management section="users" />} />
+              <Route path="/management/data" element={<Management section="data" />} />
+              <Route path="/management/reports" element={<Management section="reports" />} />
+              <Route path="/management/*" element={<Navigate to="/management" replace />} />
+              <Route path="/reports" element={<Navigate to="/management/reports" replace />} />
+              {/* Old URLs keep working */}
+              <Route path="/predictions" element={<Navigate to="/risk" replace />} />
+              <Route path="/manual" element={<Navigate to="/interventions" replace />} />
+              <Route path="/history" element={<Navigate to="/interventions" replace />} />
+              <Route path="/admin/dashboard" element={<Navigate to="/" replace />} />
+              <Route path="/admin/*" element={<Navigate to="/management" replace />} />
+            </>
+          ) : (
+            <>
+              <Route path="/" element={<InterventionPage />} />
+              <Route path="/manual" element={<ManualEntry />} />
+              <Route path="/history" element={<History />} />
             </>
           )}
-        </>
-      }
-      topbar={
-        <TopBar
-          breadcrumb={breadcrumb}
-          onOpenMenu={isMobile ? () => setDrawerOpen(true) : undefined}
-        />
-      }
-    >
-      {/* Technicians see paused interventions waiting to be taken over. */}
-      {!isAdmin && <TakeoverBanner />}
-      <Routes>
-        <Route path="/profile" element={<Profile />} />
-        {isAdmin ? (
-          <>
-            {/* Dashboard carries two tabs: Performance (/) and Risk (/risk). */}
-            <Route path="/" element={<Dashboard tab="performance" />} />
-            <Route path="/risk" element={<Dashboard tab="risk" />} />
-            <Route path="/assistant" element={<Assistant />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/interventions" element={<History />} />
-            {/* Management: a hub landing page + three nested sections. */}
-            <Route path="/management" element={<Management />} />
-            <Route path="/management/plant" element={<ManagementPlant />} />
-            <Route path="/management/users" element={<ManagementUsers />} />
-            <Route path="/management/data" element={<ManagementData />} />
-            {/* Old URLs keep working */}
-            <Route path="/predictions" element={<Navigate to="/risk" replace />} />
-            <Route path="/manual" element={<Navigate to="/interventions" replace />} />
-            <Route path="/history" element={<Navigate to="/interventions" replace />} />
-            <Route path="/admin/dashboard" element={<Navigate to="/" replace />} />
-            <Route path="/admin/targets" element={<Navigate to="/management/plant" replace />} />
-            <Route path="/admin/catalogue" element={<Navigate to="/management/plant" replace />} />
-            <Route path="/admin/failure-types" element={<Navigate to="/management/plant" replace />} />
-            <Route path="/admin/users" element={<Navigate to="/management/users" replace />} />
-            <Route path="/admin/import" element={<Navigate to="/management/data" replace />} />
-          </>
-        ) : (
-          <>
-            <Route path="/" element={<InterventionPage />} />
-            <Route path="/manual" element={<ManualEntry />} />
-            <Route path="/history" element={<History />} />
-          </>
-        )}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AppShell>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+
+      <Dock
+        items={items}
+        userName={user.full_name}
+        userSub={userSub}
+        initials={initials}
+        onLogout={logout}
+      />
+    </>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Shell />
-      </BrowserRouter>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Shell />
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

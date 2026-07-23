@@ -7,22 +7,21 @@ export interface FilterGroup {
 }
 
 /**
- * Filter card. Controls sit in an auto-fit grid so widths are even at every
- * breakpoint, and related controls are grouped under a labelled heading
- * instead of running together in one flat row.
+ * Filter console. Related controls are grouped under mono micro-labels.
+ * `trailing` floats extra controls (a view switch, say) at the row's end —
+ * so the console is the page's single top strip, with no separate toolbar.
  */
-export default function FilterBar({ groups }: { groups: FilterGroup[] }) {
+export default function FilterBar({ groups, trailing }: { groups: FilterGroup[]; trailing?: ReactNode }) {
   return (
     <div className="card pad-sm">
-      <div className="filter-bar">
-        <div className="filter-groups">
-          {groups.map((g) => (
-            <div className="filter-group" key={g.label}>
-              <span className="filter-group-label">{g.label}</span>
-              <div className="filter-controls">{g.controls}</div>
-            </div>
-          ))}
-        </div>
+      <div className="filter-groups">
+        {groups.map((g) => (
+          <div className="filter-group" key={g.label}>
+            <span className="filter-group-label">{g.label}</span>
+            <div className="filter-controls">{g.controls}</div>
+          </div>
+        ))}
+        {trailing && <div className="filter-trailing">{trailing}</div>}
       </div>
     </div>
   );

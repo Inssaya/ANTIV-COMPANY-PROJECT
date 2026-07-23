@@ -1,153 +1,726 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
-import type { BackupFile, DataOperation, Equipment, KpiTarget, Line, Project, User } from "../../types";
-import { Icon, PageHeader } from "../../ui";
-import { MGMT_SECTIONS } from "./ManagementSection";
+import type { BackupFile, DataOperation, Equipment, FailureTypeItem, KpiTarget, Line, Project } from "../../types";
+import { Button, Card, Icon, Modal, Pill, TextInput, Textarea, type IconName } from "../../ui";
 import { formatLocal } from "../../util";
+import Files from "./Files";
+import Import, { DangerZone } from "./Import";
+import Reports from "./Reports";
+import Users from "./Users";
 
 /**
- * Management hub. Three cards — Plant, Users, Data — each a live summary of the
- * section it opens, so the questions people usually come here to answer ("did
- * the backup run?", "how many active users?", "any line without a target?") are
- * answered before a single click. A thin alert strip appears only when something
- * actually needs attention.
+ * MANAGEMENT — everything administrative lives inside it, one section at a
+ * time below a slim nav: PLANT | USERS | DATA | REPORTS.
+ *
+ * PLANT is a tree (projects ▸ lines ▸ machines) kept narrow on the LEFT, so
+ * the INSPECTOR on the RIGHT gets the room: identity, machine details and the
+ * KPI targets of exactly the selected scope (the tree IS the scope picker).
+ * Failure types are a popup, not a place.
  */
 
-interface Counts {
-  projects: number;
-  lines: number;
-  activeEquip: number;
-  inactiveEquip: number;
-  targets: number;
-  linesWithoutTarget: number;
-  users: number;
-  admins: number;
-  inactiveUsers: number;
-  lastBackup: BackupFile | null;
-  backupStale: boolean;
-  lastOp: DataOperation | null;
-  opsThisMonth: number;
-}
+export type MgmtSection = "plant" | "users" | "data" | "reports";
 
-export default function Management() {
-  const [c, setC] = useState<Counts | null>(null);
+const SECTIONS: { key: MgmtSection; to: string; label: string; icon: IconName }[] = [
+  { key: "plant", to: "/management", label: "Plant", icon: "wrench" },
+  { key: "users", to: "/management/users", label: "Users", icon: "users" },
+  { key: "data", to: "/management/data", label: "Data", icon: "database" },
+  { key: "reports", to: "/management/reports", label: "Reports", icon: "doc" },
+];
 
-  useEffect(() => {
-    Promise.all([
-      api.get<Project[]>("/api/catalogue/projects").catch(() => [] as Project[]),
-      api.get<Line[]>("/api/catalogue/lines").catch(() => [] as Line[]),
-      api.get<Equipment[]>("/api/catalogue/equipment?include_inactive=true").catch(() => [] as Equipment[]),
-      api.get<KpiTarget[]>("/api/kpi/targets").catch(() => [] as KpiTarget[]),
-      api.get<User[]>("/api/users").catch(() => [] as User[]),
-      api.get<BackupFile[]>("/api/data/backups").catch(() => [] as BackupFile[]),
-      api.get<DataOperation[]>("/api/data/operations?limit=200").catch(() => [] as DataOperation[]),
-    ]).then(([projects, lines, equipment, targets, users, backups, ops]) => {
-      const activeEquip = equipment.filter((e) => e.is_active).length;
-      const linesWithTarget = new Set(
-        targets.filter((t) => t.scope_type === "line").map((t) => t.scope_id),
-      );
-      const lastBackup = backups[0] ?? null;
-      const backupStale =
-        !lastBackup || Date.now() - new Date(lastBackup.created_at).getTime() > 26 * 3600 * 1000;
-      const now = new Date();
-      const opsThisMonth = ops.filter((o) => {
-        const d = new Date(o.created_at);
-        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-      }).length;
-      setC({
-        projects: projects.length,
-        lines: lines.length,
-        activeEquip,
-        inactiveEquip: equipment.length - activeEquip,
-        targets: targets.length,
-        linesWithoutTarget: lines.filter((l) => !linesWithTarget.has(l.id)).length,
-        users: users.filter((u) => u.is_active).length,
-        admins: users.filter((u) => u.is_active && u.role === "admin").length,
-        inactiveUsers: users.filter((u) => !u.is_active).length,
-        lastBackup,
-        backupStale,
-        lastOp: ops[0] ?? null,
-        opsThisMonth,
-      });
-    });
-  }, []);
-
-  const alerts: string[] = [];
-  if (c?.backupStale) alerts.push("No database backup in the last 26 hours — check the backup service.");
-  if (c && c.linesWithoutTarget > 0)
-    alerts.push(
-      `${c.linesWithoutTarget} production line${c.linesWithoutTarget > 1 ? "s have" : " has"} no KPI target set.`,
-    );
-
+export default function Management({ section = "plant" }: { section?: MgmtSection }) {
   return (
     <>
-      <PageHeader title="Management" subtitle="Plant catalogue, users and data — pick a section" />
-
-      {alerts.length > 0 && (
-        <div className="mgmt-alert">
-          <Icon name="bell" size={16} />
-          <div>
-            {alerts.map((a) => (
-              <div key={a}>{a}</div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="mgmt-hub">
-        {MGMT_SECTIONS.map((s) => (
-          <Link key={s.key} to={s.to} className="mgmt-hub-card card">
-            <div className="mgmt-hub-head">
-              <span className="mgmt-hub-icon" aria-hidden><Icon name={s.icon} /></span>
-              <h2>{s.label}</h2>
-              <Icon name="chevronRight" size={18} />
-            </div>
-            <p className="muted">{s.blurb}</p>
-            <div className="mgmt-hub-stats">
-              {!c && <span className="muted">Loading…</span>}
-              {s.key === "plant" && c && (
-                <>
-                  <Stat n={c.projects} label="projects" />
-                  <Stat n={c.lines} label="lines" />
-                  <Stat n={c.activeEquip} label="machines" />
-                  <Stat n={c.targets} label="targets" />
-                  {c.inactiveEquip > 0 && <Stat n={c.inactiveEquip} label="retired" muted />}
-                </>
-              )}
-              {s.key === "users" && c && (
-                <>
-                  <Stat n={c.users} label="active" />
-                  <Stat n={c.admins} label="admins" />
-                  {c.inactiveUsers > 0 && <Stat n={c.inactiveUsers} label="inactive" muted />}
-                </>
-              )}
-              {s.key === "data" && c && (
-                <>
-                  <div className={"mgmt-line" + (c.backupStale ? " bad" : " ok")}>
-                    {c.backupStale ? "⚠ backup overdue" : "✓ backup"}{" "}
-                    {c.lastBackup && <span className="muted">{formatLocal(c.lastBackup.created_at)}</span>}
-                  </div>
-                  {c.lastOp && (
-                    <div className="mgmt-line muted">
-                      last: {c.lastOp.action} · {c.lastOp.category}
-                    </div>
-                  )}
-                  <Stat n={c.opsThisMonth} label="operations this month" />
-                </>
-              )}
-            </div>
+      <nav className="mgmt-nav" aria-label="Management sections">
+        {SECTIONS.map((s) => (
+          <Link
+            key={s.key}
+            to={s.to}
+            className={"mgmt-nav-item" + (section === s.key ? " active" : "")}
+            aria-current={section === s.key ? "page" : undefined}
+          >
+            <Icon name={s.icon} size={15} />
+            {s.label}
           </Link>
         ))}
-      </div>
+      </nav>
+
+      {section === "plant" && <Plant />}
+      {section === "users" && <Users />}
+      {section === "data" && <DataSection />}
+      {section === "reports" && <Reports />}
     </>
   );
 }
 
-function Stat({ n, label, muted }: { n: number; label: string; muted?: boolean }) {
+/* ================================================================
+   PLANT — one flat, fully-expanded outline. Every project shows all
+   its lines; every line shows all its machines — nothing hides behind
+   a click. Edit / add-child / delete / targets are inline actions on
+   each row; clicking one expands a small panel directly under that
+   row (never a separate page or a single-node side panel).
+   ================================================================ */
+
+function Plant() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [targets, setTargets] = useState<KpiTarget[]>([]);
+  const [error, setError] = useState("");
+
+  const [q, setQ] = useState("");
+  const [vocabOpen, setVocabOpen] = useState(false);
+  const [globalOpen, setGlobalOpen] = useState(false);
+
+  const load = useCallback(() => {
+    api.get<Project[]>("/api/catalogue/projects").then(setProjects).catch((e) => setError(e.message));
+    api.get<Line[]>("/api/catalogue/lines").then(setLines).catch(() => {});
+    api.get<Equipment[]>("/api/catalogue/equipment?include_inactive=true").then(setEquipment).catch(() => {});
+    api.get<KpiTarget[]>("/api/kpi/targets").then(setTargets).catch(() => {});
+  }, []);
+  useEffect(load, [load]);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setError("");
+    try {
+      await fn();
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Operation failed");
+    }
+  };
+
+  const ql = q.trim().toLowerCase();
+  const hit = (s: string) => s.toLowerCase().includes(ql);
+  const searching = ql.length > 0;
+
+  const projLines = (p: Project) => lines.filter((l) => l.project_id === p.id);
+  const lineMachines = (l: Line) => equipment.filter((e) => e.line_id === l.id);
+
+  const projectVisible = (p: Project) =>
+    !searching || hit(p.name) || projLines(p).some((l) => hit(l.name) || lineMachines(l).some((m) => hit(m.name)));
+  const lineVisible = (p: Project, l: Line) =>
+    !searching || hit(p.name) || hit(l.name) || lineMachines(l).some((m) => hit(m.name));
+  const machineVisible = (p: Project, l: Line, m: Equipment) => !searching || hit(p.name) || hit(l.name) || hit(m.name);
+
+  const linesWithTarget = new Set(
+    targets.filter((t) => t.scope_type === "line" && t.scope_id != null).map((t) => t.scope_id as number),
+  );
+  const linesNoTarget = lines.filter((l) => !linesWithTarget.has(l.id)).length;
+  const activeMachines = equipment.filter((e) => e.is_active).length;
+  const retiredMachines = equipment.length - activeMachines;
+
   return (
-    <span className={"mgmt-stat" + (muted ? " muted" : "")}>
-      <span className="mgmt-stat-n num">{n}</span> {label}
-    </span>
+    <div className="stack" style={{ gap: "var(--space-3)" }}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <div className="room-search" style={{ maxWidth: 420, flex: 1 }}>
+          <Icon name="search" size={18} />
+          <input
+            placeholder="Find a project, line or machine…"
+            aria-label="Search the plant"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        <div className="row">
+          <span className="tree-summary" style={{ padding: 0 }}>
+            {projects.length} project{projects.length === 1 ? "" : "s"} · {lines.length} line{lines.length === 1 ? "" : "s"} ·{" "}
+            {activeMachines} machine{activeMachines === 1 ? "" : "s"}
+            {retiredMachines > 0 ? ` · ${retiredMachines} retired` : ""}
+            {linesNoTarget > 0 ? ` · ${linesNoTarget} line${linesNoTarget > 1 ? "s" : ""} w/o target` : ""}
+          </span>
+          <Button size="sm" icon="target" onClick={() => setGlobalOpen((o) => !o)}>Global targets</Button>
+          <Button size="sm" icon="settings" onClick={() => setVocabOpen(true)}>Failure types</Button>
+        </div>
+      </div>
+
+      {error && <div className="error">{error}</div>}
+
+      {globalOpen && (
+        <Card padding="sm">
+          <TargetEditor scopeType="global" scopeId={null} targets={targets} onRun={run} />
+        </Card>
+      )}
+
+      <div className="plant-outline">
+        {projects.filter(projectVisible).map((p) => (
+          <ProjectBlock
+            key={p.id}
+            project={p}
+            lines={projLines(p).filter((l) => lineVisible(p, l))}
+            lineMachines={(l) => lineMachines(l).filter((m) => machineVisible(p, l, m))}
+            linesWithTarget={linesWithTarget}
+            targets={targets}
+            onRun={run}
+          />
+        ))}
+        <InlineAdd placeholder="+ project" onAdd={(name) => run(() => api.post("/api/catalogue/projects", { name }))} />
+      </div>
+
+      {vocabOpen && <FailureTypesModal onClose={() => setVocabOpen(false)} />}
+    </div>
+  );
+}
+
+/** Ghost row that turns into an input on click — adding stays inline. */
+function InlineAdd({ placeholder, onAdd }: { placeholder: string; onAdd: (name: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
+  if (!editing)
+    return (
+      <button className="tree-add" onClick={() => setEditing(true)}>
+        <Icon name="plus" size={13} /> {placeholder.replace("+ ", "Add ")}
+      </button>
+    );
+  return (
+    <div className="tree-add" style={{ cursor: "default" }}>
+      <input
+        autoFocus
+        placeholder={placeholder.replace("+ ", "New ") + " name"}
+        aria-label={placeholder}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && name.trim()) {
+            onAdd(name.trim());
+            setName("");
+            setEditing(false);
+          }
+          if (e.key === "Escape") setEditing(false);
+        }}
+        onBlur={() => { if (!name.trim()) setEditing(false); }}
+      />
+    </div>
+  );
+}
+
+/** Inline rename box shared by project/line rows — replaces the name with an
+ *  input + Save/Cancel right in place, no navigation, no side panel. */
+function RowRename({
+  name: initial,
+  onSave,
+  onCancel,
+}: {
+  name: string;
+  onSave: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(initial);
+  return (
+    <>
+      <input
+        className="outline-edit-input"
+        autoFocus
+        value={name}
+        aria-label="Rename"
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && name.trim()) onSave(name.trim());
+          if (e.key === "Escape") onCancel();
+        }}
+      />
+      <Button size="sm" disabled={!name.trim() || name.trim() === initial} onClick={() => onSave(name.trim())}>
+        Save
+      </Button>
+      <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
+    </>
+  );
+}
+
+function ProjectBlock({
+  project,
+  lines,
+  lineMachines,
+  linesWithTarget,
+  targets,
+  onRun,
+}: {
+  project: Project;
+  lines: Line[];
+  lineMachines: (l: Line) => Equipment[];
+  linesWithTarget: Set<number>;
+  targets: KpiTarget[];
+  onRun: (fn: () => Promise<unknown>) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [targetsOpen, setTargetsOpen] = useState(false);
+
+  return (
+    <div className="outline-project">
+      <div className="outline-row level-project">
+        {editing ? (
+          <RowRename
+            name={project.name}
+            onSave={(name) => { onRun(() => api.patch(`/api/catalogue/projects/${project.id}`, { name })); setEditing(false); }}
+            onCancel={() => setEditing(false)}
+          />
+        ) : (
+          <>
+            <span className="outline-name">{project.name}</span>
+            <span className="outline-count">{lines.length} line{lines.length === 1 ? "" : "s"}</span>
+            <span className="outline-actions">
+              <Button size="sm" variant="ghost" icon="target" iconOnly aria-label="KPI targets"
+                title="KPI targets for this project" onClick={() => setTargetsOpen((o) => !o)} />
+              <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Rename project"
+                title="Rename" onClick={() => setEditing(true)} />
+              <Button size="sm" variant="ghost" icon="trash" iconOnly aria-label="Delete project" title="Delete project"
+                onClick={() => {
+                  if (window.confirm(`Delete project "${project.name}" and everything under it?`))
+                    onRun(() => api.delete(`/api/catalogue/projects/${project.id}`));
+                }}
+              />
+            </span>
+          </>
+        )}
+      </div>
+
+      {targetsOpen && (
+        <div className="outline-panel">
+          <TargetEditor scopeType="project" scopeId={project.id} targets={targets} onRun={onRun} />
+        </div>
+      )}
+
+      {lines.map((l) => (
+        <LineBlock
+          key={l.id}
+          line={l}
+          machines={lineMachines(l)}
+          hasTarget={linesWithTarget.has(l.id)}
+          targets={targets}
+          onRun={onRun}
+        />
+      ))}
+      <InlineAdd placeholder="+ line" onAdd={(name) => onRun(() => api.post("/api/catalogue/lines", { name, project_id: project.id }))} />
+    </div>
+  );
+}
+
+function LineBlock({
+  line,
+  machines,
+  hasTarget,
+  targets,
+  onRun,
+}: {
+  line: Line;
+  machines: Equipment[];
+  hasTarget: boolean;
+  targets: KpiTarget[];
+  onRun: (fn: () => Promise<unknown>) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [targetsOpen, setTargetsOpen] = useState(false);
+
+  return (
+    <div>
+      <div className="outline-row level-line">
+        {editing ? (
+          <RowRename
+            name={line.name}
+            onSave={(name) => { onRun(() => api.patch(`/api/catalogue/lines/${line.id}`, { name })); setEditing(false); }}
+            onCancel={() => setEditing(false)}
+          />
+        ) : (
+          <>
+            <span className="outline-name">{line.name}</span>
+            {!hasTarget && <span className="gap-dot" title="No KPI target set for this line" />}
+            <span className="outline-count">{machines.length} machine{machines.length === 1 ? "" : "s"}</span>
+            <span className="outline-actions">
+              <Button size="sm" variant="ghost" icon="target" iconOnly aria-label="KPI targets"
+                title="KPI targets for this line" onClick={() => setTargetsOpen((o) => !o)} />
+              <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Rename line"
+                title="Rename" onClick={() => setEditing(true)} />
+              <Button size="sm" variant="ghost" icon="trash" iconOnly aria-label="Delete line" title="Delete line"
+                onClick={() => {
+                  if (window.confirm(`Delete line "${line.name}" and its machines?`))
+                    onRun(() => api.delete(`/api/catalogue/lines/${line.id}`));
+                }}
+              />
+            </span>
+          </>
+        )}
+      </div>
+
+      {targetsOpen && (
+        <div className="outline-panel">
+          <TargetEditor scopeType="line" scopeId={line.id} targets={targets} onRun={onRun} />
+        </div>
+      )}
+
+      {machines.map((m) => (
+        <MachineRow key={m.id} eq={m} targets={targets} onRun={onRun} />
+      ))}
+      <InlineAdd
+        placeholder="+ machine"
+        onAdd={(name) => onRun(() => api.post("/api/catalogue/equipment", { name, line_id: line.id, n_shift: 3, h_shift: 7.67 }))}
+      />
+    </div>
+  );
+}
+
+function MachineRow({
+  eq,
+  targets,
+  onRun,
+}: {
+  eq: Equipment;
+  targets: KpiTarget[];
+  onRun: (fn: () => Promise<unknown>) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [targetsOpen, setTargetsOpen] = useState(false);
+
+  return (
+    <div>
+      <div className={"outline-row level-machine" + (eq.is_active ? "" : " inactive")}>
+        <span className="led" />
+        <span className="outline-name">{eq.name}</span>
+        <span className="outline-count">{eq.n_shift}×{eq.h_shift}h</span>
+        {!eq.is_active && <Pill tone="danger">retired</Pill>}
+        <span className="outline-actions">
+          <Button size="sm" variant="ghost" icon="target" iconOnly aria-label="KPI targets"
+            title="KPI targets for this machine" onClick={() => setTargetsOpen((o) => !o)} />
+          <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Edit machine"
+            title="Edit machine details" onClick={() => setEditing((o) => !o)} />
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={eq.is_active ? "trash" : "refresh"}
+            iconOnly
+            aria-label={eq.is_active ? "Retire machine" : "Reactivate machine"}
+            title={eq.is_active ? "Retire" : "Reactivate"}
+            onClick={() =>
+              onRun(() =>
+                eq.is_active
+                  ? api.delete(`/api/catalogue/equipment/${eq.id}`)
+                  : api.patch(`/api/catalogue/equipment/${eq.id}`, { is_active: true }),
+              )
+            }
+          />
+        </span>
+      </div>
+
+      {editing && (
+        <div className="outline-panel">
+          <MachineDetails eq={eq} onRun={onRun} onSaved={() => setEditing(false)} />
+        </div>
+      )}
+      {targetsOpen && (
+        <div className="outline-panel">
+          <TargetEditor scopeType="equipment" scopeId={eq.id} targets={targets} onRun={onRun} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MachineDetails({
+  eq,
+  onRun,
+  onSaved,
+}: {
+  eq: Equipment;
+  onRun: (fn: () => Promise<unknown>) => void;
+  onSaved?: () => void;
+}) {
+  const [f, setF] = useState({
+    n_shift: String(eq.n_shift),
+    h_shift: String(eq.h_shift),
+    serial_no: eq.serial_no ?? "",
+    manufacturer: eq.manufacturer ?? "",
+    model: eq.model ?? "",
+    notes: eq.notes ?? "",
+  });
+  useEffect(() => {
+    setF({
+      n_shift: String(eq.n_shift),
+      h_shift: String(eq.h_shift),
+      serial_no: eq.serial_no ?? "",
+      manufacturer: eq.manufacturer ?? "",
+      model: eq.model ?? "",
+      notes: eq.notes ?? "",
+    });
+  }, [eq]);
+
+  return (
+    <div>
+      <div className="insp-section">Machine</div>
+      <div className="stack-sm">
+        <div className="insp-grid-2">
+          <TextInput type="number" label="Shifts/day" value={f.n_shift} onChange={(e) => setF({ ...f, n_shift: e.target.value })} />
+          <TextInput type="number" step="0.01" label="Hours/shift" value={f.h_shift} onChange={(e) => setF({ ...f, h_shift: e.target.value })} />
+        </div>
+        <TextInput label="Serial №" value={f.serial_no} onChange={(e) => setF({ ...f, serial_no: e.target.value })} />
+        <div className="insp-grid-2">
+          <TextInput label="Manufacturer" value={f.manufacturer} onChange={(e) => setF({ ...f, manufacturer: e.target.value })} />
+          <TextInput label="Model" value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} />
+        </div>
+        <Textarea label="Notes" rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+        <div className="row">
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => {
+              onRun(() =>
+                api.patch(`/api/catalogue/equipment/${eq.id}`, {
+                  n_shift: Number(f.n_shift),
+                  h_shift: Number(f.h_shift),
+                  serial_no: f.serial_no.trim() || null,
+                  manufacturer: f.manufacturer.trim() || null,
+                  model: f.model.trim() || null,
+                  notes: f.notes.trim() || null,
+                }),
+              );
+              onSaved?.();
+            }}
+          >
+            Save machine
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** KPI targets for a scope — targets are edited in place, right under the
+ *  row they belong to (the outline is the scope picker). */
+function TargetEditor({
+  scopeType,
+  scopeId,
+  targets,
+  onRun,
+}: {
+  scopeType: KpiTarget["scope_type"];
+  scopeId: number | null;
+  targets: KpiTarget[];
+  onRun: (fn: () => Promise<unknown>) => void;
+}) {
+  const existing = targets.find(
+    (t) => t.scope_type === scopeType && (scopeType === "global" ? true : t.scope_id === scopeId),
+  );
+  const [f, setF] = useState({ availability: "", mttr: "", mtbf: "", dtr: "" });
+  useEffect(() => {
+    setF({
+      availability: existing?.availability_target?.toString() ?? "",
+      mttr: existing?.mttr_target_minutes?.toString() ?? "",
+      mtbf: existing?.mtbf_target_hours?.toString() ?? "",
+      dtr: existing?.downtime_rate_target?.toString() ?? "",
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existing?.id, scopeType, scopeId]);
+
+  const save = () =>
+    onRun(() =>
+      api.put("/api/kpi/targets", {
+        scope_type: scopeType,
+        scope_id: scopeId,
+        availability_target: f.availability === "" ? null : Number(f.availability),
+        mttr_target_minutes: f.mttr === "" ? null : Number(f.mttr),
+        mtbf_target_hours: f.mtbf === "" ? null : Number(f.mtbf),
+        downtime_rate_target: f.dtr === "" ? null : Number(f.dtr),
+      }),
+    );
+
+  return (
+    <div>
+      <div className="insp-section">KPI targets — this scope</div>
+      <div className="stack-sm">
+        <div className="insp-grid-4">
+          <TextInput type="number" step="0.1" label="Availability ≥ %" value={f.availability}
+            onChange={(e) => setF({ ...f, availability: e.target.value })} />
+          <TextInput type="number" step="0.1" label="MTTR ≤ min" value={f.mttr}
+            onChange={(e) => setF({ ...f, mttr: e.target.value })} />
+          <TextInput type="number" step="0.1" label="MTBF ≥ h" value={f.mtbf}
+            onChange={(e) => setF({ ...f, mtbf: e.target.value })} />
+          <TextInput type="number" step="0.1" label="DT rate ≤ %" value={f.dtr}
+            onChange={(e) => setF({ ...f, dtr: e.target.value })} />
+        </div>
+        <div className="row">
+          <Button size="sm" variant="primary" onClick={save}>
+            {existing ? "Update targets" : "Set targets"}
+          </Button>
+          {existing && (
+            <Button size="sm" variant="danger-outline"
+              onClick={() => onRun(() => api.delete(`/api/kpi/targets/${existing.id}`))}>
+              Clear
+            </Button>
+          )}
+        </div>
+        <p className="muted" style={{ fontSize: 11 }}>
+          Most specific scope wins: machine &gt; line &gt; project &gt; global.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ================================================================
+   Failure types — a function, not a place: a popup editor
+   ================================================================ */
+
+function FailureTypesModal({ onClose }: { onClose: () => void }) {
+  const [types, setTypes] = useState<FailureTypeItem[]>([]);
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+
+  const load = () =>
+    api.get<FailureTypeItem[]>("/api/failure-types?include_inactive=true").then(setTypes).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, []);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setError("");
+    try {
+      await fn();
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Operation failed");
+    }
+  };
+
+  const add = () => {
+    if (!name.trim()) return;
+    run(async () => { await api.post("/api/failure-types", { name: name.trim() }); setName(""); });
+  };
+
+  return (
+    <Modal
+      maxWidth={480}
+      title="Failure types"
+      subtitle="The technician's Type dropdown — renames cascade to history; a type in use is deactivated, never lost"
+      onClose={onClose}
+    >
+      <div className="reg-add">
+        <input
+          placeholder="New failure type (e.g. Hydraulic)"
+          aria-label="New failure type"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+        />
+        <Button size="sm" icon="plus" disabled={!name.trim()} onClick={add}>Add</Button>
+      </div>
+
+      {error && <div className="error">{error}</div>}
+
+      <div className="detail-list">
+        {types.map((t) => (
+          <div className="detail-row" key={t.id}>
+            <span className="badge-cluster">
+              <span className={t.is_active ? "strong" : "muted"}>{t.name}</span>
+              {!t.is_active && <Pill tone="danger">inactive</Pill>}
+            </span>
+            <span className="row-actions">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  const v = window.prompt(`Rename "${t.name}" (updates all history):`, t.name);
+                  if (v?.trim() && v.trim() !== t.name) run(() => api.patch(`/api/failure-types/${t.id}`, { name: v.trim() }));
+                }}
+              >
+                Rename
+              </Button>
+              {!t.is_active && (
+                <Button size="sm" variant="ghost"
+                  onClick={() => run(() => api.patch(`/api/failure-types/${t.id}`, { is_active: true }))}>
+                  Reactivate
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="danger-outline"
+                onClick={() => {
+                  if (window.confirm(`Delete "${t.name}"? If it's used it will be deactivated instead.`))
+                    run(() => api.delete(`/api/failure-types/${t.id}`));
+                }}
+              >
+                Delete
+              </Button>
+            </span>
+          </div>
+        ))}
+        {types.length === 0 && <p className="muted">No failure types yet — add one above.</p>}
+      </div>
+    </Modal>
+  );
+}
+
+/* ================================================================
+   DATA — import + exports + danger, trace below
+   ================================================================ */
+
+function DataSection() {
+  const today = new Date();
+  const [month, setMonth] = useState(
+    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`,
+  );
+
+  const range = () => {
+    const [y, m] = month.split("-").map(Number);
+    const last = new Date(y, m, 0).getDate();
+    return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
+  };
+  const exportKpi = () => {
+    const { from, to } = range();
+    const p = new URLSearchParams({ group_by: "project", date_from: from, date_to: to });
+    api.download(`/api/export/kpi.xlsx?${p}`, `kpi-${month}.xlsx`);
+  };
+  const exportInterventions = () => {
+    const { from, to } = range();
+    const p = new URLSearchParams({ date_from: from, date_to: to });
+    api.download(`/api/export/interventions.xlsx?${p}`, `interventions-${month}.xlsx`);
+  };
+
+  return (
+    <>
+      <DataStatus />
+
+      <div className="data-layout">
+        <Import />
+        <div className="stack" style={{ gap: "var(--space-3)" }}>
+          <Card padding="sm" title="Export" subtitle="Excel extracts for the month you pick">
+            <div className="stack-sm">
+              <TextInput type="month" label="Month" value={month} onChange={(e) => setMonth(e.target.value)} />
+              <div className="row">
+                <Button icon="download" onClick={exportKpi}>KPI report</Button>
+                <Button icon="download" onClick={exportInterventions}>Interventions</Button>
+              </div>
+            </div>
+          </Card>
+          <DangerZone />
+        </div>
+      </div>
+
+      <Files />
+    </>
+  );
+}
+
+/** One-glance answer to "is anything broken" — backup LED + last operation.
+ *  No actions here; Import/Export/Trace are right below it. */
+function DataStatus() {
+  const [backup, setBackup] = useState<BackupFile | null>(null);
+  const [lastOp, setLastOp] = useState<DataOperation | null>(null);
+
+  useEffect(() => {
+    api.get<BackupFile[]>("/api/data/backups").then((b) => setBackup(b[0] ?? null)).catch(() => {});
+    api.get<DataOperation[]>("/api/data/operations?limit=1").then((o) => setLastOp(o[0] ?? null)).catch(() => {});
+  }, []);
+
+  const stale = !backup || Date.now() - new Date(backup.created_at).getTime() > 26 * 3600 * 1000;
+
+  return (
+    <div className="data-status">
+      <span className={"led " + (stale ? "bad" : "ok")} />
+      <span className="strong" style={{ fontSize: 12.5 }}>
+        {stale ? "Backup overdue" : "Backup ok"}
+      </span>
+      {backup && <span className="muted">last {formatLocal(backup.created_at)}</span>}
+      {lastOp && (
+        <span className="muted">
+          · last operation: {lastOp.action} · {lastOp.category} · {formatLocal(lastOp.created_at)}
+        </span>
+      )}
+    </div>
   );
 }

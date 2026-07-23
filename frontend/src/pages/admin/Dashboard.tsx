@@ -14,7 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "../../api";
-import CascadeFilter, { EMPTY_SCOPE, WeekPicker, type Scope } from "../../components/CascadeFilter";
+import CascadeFilter, { EMPTY_SCOPE, type Scope } from "../../components/CascadeFilter";
 import type { FailureTypeRow, KpiRow, ParetoRow, PartsByEquipmentRow, PartUsageRow, TrendRow } from "../../types";
 import {
   Button,
@@ -23,7 +23,7 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
-  PageHeader,
+  Icon,
   Pill,
   Segmented,
   Select,
@@ -31,14 +31,13 @@ import {
   TextInput,
   type Column,
 } from "../../ui";
-import { isoWeek, isoWeekMonday } from "../../util";
 import Predictions from "./Predictions";
 
 export type DashboardTab = "performance" | "risk";
 
 const TAB_OPTIONS = [
-  { value: "performance" as const, label: "📊 Performance" },
-  { value: "risk" as const, label: "⚠️ Risk" },
+  { value: "performance" as const, label: "Performance" },
+  { value: "risk" as const, label: "Failure risk" },
 ];
 
 /** Keep long machine / part names from overflowing a vertical axis. */
@@ -72,19 +71,16 @@ function TargetValue({
   );
 }
 
-type PeriodMode = "week" | "month" | "custom";
+type PeriodMode = "month" | "custom";
 
 export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab }) {
   const navigate = useNavigate();
-  const now = isoWeek();
   const today = new Date();
-  const [periodMode, setPeriodMode] = useState<PeriodMode>("week");
-  const [year, setYear] = useState(now.year);
-  const [cw, setCw] = useState(now.cw);
+  const [periodMode, setPeriodMode] = useState<PeriodMode>("month");
   const [month, setMonth] = useState(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [groupBy, setGroupBy] = useState<"equipment" | "line" | "project">("project");
+  const groupBy = "project" as const; // the KPI table always reads per project
   const [scopeFilter, setScopeFilter] = useState<Scope>(EMPTY_SCOPE);
   const [showAll, setShowAll] = useState(false);
   const { projectId, lineId, equipmentId } = scopeFilter;
@@ -101,15 +97,6 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
 
   // Resolve the selected period into query params + a human label + filename hint.
   const period = useMemo(() => {
-    if (periodMode === "week") {
-      const monday = isoWeekMonday(year, cw).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-      return {
-        pairs: [["year", String(year)], ["cw", String(cw)]] as [string, string][],
-        label: `Calendar week ${cw} · ${year} — week of ${monday}`,
-        file: `cw${cw}-${year}`,
-        valid: true,
-      };
-    }
     if (periodMode === "month") {
       const [y, m] = month.split("-").map(Number);
       const last = new Date(y, m, 0).getDate();
@@ -125,13 +112,12 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
       file: `${dateFrom}_${dateTo}`,
       valid,
     };
-  }, [periodMode, year, cw, month, dateFrom, dateTo]);
+  }, [periodMode, month, dateFrom, dateTo]);
 
   // The trend range FOLLOWS the period picker instead of owning a second filter:
   // a single week shows the surrounding quarter for context; a month/custom range
   // shows enough weeks to cover the whole span (min 8, max 52).
   const trendWeeks = useMemo(() => {
-    if (periodMode === "week") return 12;
     if (periodMode === "month") return 12;
     if (dateFrom && dateTo) {
       const days = (new Date(dateTo).getTime() - new Date(dateFrom).getTime()) / 86400000;
@@ -228,23 +214,10 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
     .sort((a, b) => (b.downtime_hours ?? 0) - (a.downtime_hours ?? 0) || b.interventions - a.interventions);
   const hiddenCount = summary.length - activeRows.length;
 
-  const exportKpi = () => {
-    const p = new URLSearchParams({ group_by: groupBy });
-    for (const [k, v] of period.pairs) p.set(k, v);
-    if (projectId) p.set("project_id", projectId);
-    if (lineId) p.set("line_id", lineId);
-    api.download(`/api/export/kpi.xlsx?${p}`, `kpi-${period.file}.xlsx`);
-  };
-  const exportInterventions = () => {
-    const p = new URLSearchParams();
-    for (const [k, v] of period.pairs) p.set(k, v);
-    if (projectId) p.set("project_id", projectId);
-    if (lineId) p.set("line_id", lineId);
-    api.download(`/api/export/interventions.xlsx?${p}`, `interventions-${period.file}.xlsx`);
-  };
+  // Exports moved to Manage → Data, where the rest of data-out lives.
 
   const kpiColumns: Column<KpiRow>[] = [
-    { key: "scope", header: groupBy, render: (r) => r.scope_name },
+    { key: "scope", header: "Project", render: (r) => r.scope_name },
     { key: "interventions", header: "Interventions", align: "right", render: (r) => r.interventions },
     { key: "planned", header: "Planned h", align: "right", render: (r) => r.operating_hours },
     {
@@ -287,33 +260,29 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
 
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        subtitle={tab === "risk" ? "Failure risk, scored nightly per machine" : period.label}
-        actions={
-          tab === "performance" && (
-            <>
-              <Button icon="download" onClick={exportKpi}>KPI report</Button>
-              <Button icon="download" onClick={exportInterventions}>Interventions</Button>
-            </>
-          )
-        }
-      />
-
-      {/* Two faces of "where is the problem": Performance looks back, Risk looks
-          ahead. A real route per tab keeps each shareable and back-button sane. */}
-      <Segmented
-        value={tab}
-        options={TAB_OPTIONS}
-        onChange={(v) => navigate(v === "risk" ? "/risk" : "/")}
-        ariaLabel="Dashboard view"
-      />
-
-      {tab === "risk" && <Predictions embedded />}
+      {/* The view switch lives INSIDE the console strip — the page has no
+          toolbar of its own. Risk tab keeps a bare switch row. */}
+      {tab === "risk" && (
+        <Predictions
+          embedded
+          leading={
+            <Segmented value={tab} options={TAB_OPTIONS}
+              onChange={(v) => navigate(v === "risk" ? "/risk" : "/")} ariaLabel="Board view" />
+          }
+        />
+      )}
 
       {tab === "performance" && (
         <>
           <FilterBar
+        trailing={
+          <Segmented
+            value={tab}
+            options={TAB_OPTIONS}
+            onChange={(v) => navigate(v === "risk" ? "/risk" : "/")}
+            ariaLabel="Board view"
+          />
+        }
         groups={[
           {
             label: "Time",
@@ -324,13 +293,9 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
                   value={periodMode}
                   onChange={(e) => setPeriodMode(e.target.value as PeriodMode)}
                 >
-                  <option value="week">By week</option>
                   <option value="month">By month</option>
                   <option value="custom">Custom range</option>
                 </Select>
-                {periodMode === "week" && (
-                  <WeekPicker year={year} cw={cw} onChange={(v) => { setYear(v.year); setCw(v.cw); }} />
-                )}
                 {periodMode === "month" && (
                   <TextInput type="month" label="Month" value={month} onChange={(e) => setMonth(e.target.value)} />
                 )}
@@ -345,20 +310,7 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
           },
           {
             label: "Scope",
-            controls: (
-              <>
-                <Select
-                  label="Group by"
-                  value={groupBy}
-                  onChange={(e) => setGroupBy(e.target.value as typeof groupBy)}
-                >
-                  <option value="project">Project</option>
-                  <option value="line">Line</option>
-                  <option value="equipment">Equipment</option>
-                </Select>
-                <CascadeFilter value={scopeFilter} onChange={setScopeFilter} />
-              </>
-            ),
+            controls: <CascadeFilter value={scopeFilter} onChange={setScopeFilter} />,
           },
         ]}
       />
@@ -388,29 +340,9 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
       {totalInterventions === 0 ? (
         <Card>
           <EmptyState
-            icon="📭"
+            icon={<Icon name="list" size={30} />}
             title="No interventions in this period"
-            hint={
-              periodMode === "week"
-                ? "Try a previous week, or switch to By month / Custom range for a wider view."
-                : "Try a different month or date range."
-            }
-            action={
-              periodMode === "week" && (
-                <Button
-                  icon="chevronLeft"
-                  onClick={() => {
-                    const monday = isoWeekMonday(year, cw);
-                    monday.setUTCDate(monday.getUTCDate() - 7);
-                    const prev = isoWeek(monday);
-                    setYear(prev.year);
-                    setCw(prev.cw);
-                  }}
-                >
-                  View previous week
-                </Button>
-              )
-            }
+            hint="Try a different month or date range."
           />
         </Card>
       ) : (
@@ -424,7 +356,7 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
             {hiddenCount > 0 && (
               <label className="checkbox-row" style={{ marginTop: "var(--space-3)" }}>
                 <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
-                Show the {hiddenCount} {groupBy}(s) with no interventions this week
+                Show the {hiddenCount} project(s) with no interventions in this period
               </label>
             )}
           </Card>
@@ -475,7 +407,7 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
           >
             {partsByEquip.length === 0 ? (
               <EmptyState
-                icon="🔩"
+                icon={<Icon name="box" size={30} />}
                 title="No spare parts logged"
                 hint="No spare parts were recorded on interventions in this period."
               />

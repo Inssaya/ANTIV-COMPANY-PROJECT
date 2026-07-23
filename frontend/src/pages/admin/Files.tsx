@@ -7,6 +7,7 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
+  Icon,
   Pill,
   Segmented,
   TextInput,
@@ -151,7 +152,7 @@ export default function Files() {
             rowKey={(b) => b.filename}
             empty={
               <EmptyState
-                icon="💾"
+                icon={<Icon name="database" size={30} />}
                 title="No backups yet"
                 hint="The first nightly backup will appear here within 24h of starting the app."
               />
@@ -196,7 +197,7 @@ export default function Files() {
               rowKey={(o) => o.id}
               empty={
                 <EmptyState
-                  icon="🗂"
+                  icon={<Icon name="doc" size={30} />}
                   title="Nothing here yet"
                   hint={`${tab === "import" ? "Imports" : "Exports"} you run will be traced here with date and details.`}
                 />

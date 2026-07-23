@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, getToken } from "../../api";
-import { Button, Card, Modal, Pill } from "../../ui";
+import { Button, Card, Icon, Modal, Pill } from "../../ui";
 
 interface Report {
   created: number;
@@ -23,19 +23,14 @@ interface WipeReport {
   failure_types: number;
 }
 
-/** Bulk-import (Excel workbook or CSV) + test-data reset, with a clear reference
- *  of exactly which sheets/columns the importer reads. */
+/** The hero flow of Data: pick the workbook, press Import, read the report —
+ *  all in one panel, nothing bounces to a second card below. */
 export default function Import() {
   const [file, setFile] = useState<File | null>(null);
   const [report, setReport] = useState<WorkbookReport | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
   const [showHelp, setShowHelp] = useState(false);
-  const [confirmWipe, setConfirmWipe] = useState(false);
-  const [wipeReport, setWipeReport] = useState<WipeReport | null>(null);
-  const [wipeError, setWipeError] = useState("");
-  const [wiping, setWiping] = useState(false);
 
   const upload = async () => {
     if (!file) return;
@@ -61,6 +56,63 @@ export default function Import() {
     }
   };
 
+  return (
+    <Card
+      title="Import your Excel file"
+      subtitle="Upload your maintenance workbook (.xlsx) — just as you keep it"
+      actions={
+        <Button size="sm" icon="help" iconOnly aria-label="How to use" title="How to use" onClick={() => setShowHelp(true)} />
+      }
+    >
+      <label className="drop-zone" htmlFor="workbook-file">
+        <Icon name="upload" size={26} />
+        <span className="strong">{file ? file.name : "Drop your workbook here, or click to browse"}</span>
+        <span className="muted" style={{ fontSize: 12 }}>
+          Reads EQUIPEMENTS + GLOBAL automatically · duplicates are skipped · technicians auto-created from matricule
+        </span>
+        <input
+          id="workbook-file"
+          type="file"
+          aria-label="Workbook file"
+          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+      </label>
+
+      {error && <div className="error">{error}</div>}
+
+      <div className="row">
+        <Button variant="primary" icon="download" onClick={upload} disabled={!file || busy}>
+          {busy ? "Importing…" : "Import"}
+        </Button>
+        {file && (
+          <Button variant="ghost" icon="close" onClick={() => { setFile(null); setReport(null); }}>
+            Clear
+          </Button>
+        )}
+      </div>
+
+      {report && (
+        <div className="stack" style={{ borderTop: "1px solid var(--line)", paddingTop: "var(--space-4)" }}>
+          <ReportSection title="Equipment (EQUIPEMENTS sheet)" r={report.equipment} />
+          <ReportSection title="Interventions (GLOBAL sheet)" r={report.interventions} />
+        </div>
+      )}
+
+      {showHelp && <HowToUse onClose={() => setShowHelp(false)} />}
+    </Card>
+  );
+}
+
+/** A slim red disclosure — reachable, never dominant. Collapsed by default;
+ *  the confirmation is a full modal so a mis-click never wipes anything. */
+export function DangerZone() {
+  const [open, setOpen] = useState(false);
+  const [confirmWipe, setConfirmWipe] = useState(false);
+  const [wipeReport, setWipeReport] = useState<WipeReport | null>(null);
+  const [wipeError, setWipeError] = useState("");
+  const [wiping, setWiping] = useState(false);
+
   const wipe = async () => {
     setWiping(true);
     setWipeError("");
@@ -68,7 +120,6 @@ export default function Import() {
       const r = await api.post<WipeReport>("/api/import/wipe-data", {});
       setWipeReport(r);
       setConfirmWipe(false);
-      setReport(null);
     } catch (e) {
       setWipeError(e instanceof Error ? e.message : "Delete failed");
     } finally {
@@ -77,65 +128,34 @@ export default function Import() {
   };
 
   return (
-    <div className="narrow-column">
-      <Card
-        title="Import your Excel file"
-        subtitle="Upload your maintenance workbook (.xlsx) — just as you keep it"
-        actions={<Button icon="help" onClick={() => setShowHelp(true)}>How to use</Button>}
-      >
-        <ul className="bullet-list" style={{ marginBottom: "var(--space-4)" }}>
-          <li>Reads two sheets automatically: <strong className="strong">EQUIPEMENTS</strong> (machines) and <strong className="strong">GLOBAL</strong> (history).</li>
-          <li>Duplicates are skipped — importing the same file twice is safe.</li>
-          <li>Technicians are created automatically from their matricule.</li>
-        </ul>
-        <input
-          type="file"
-          aria-label="Workbook file"
-          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-        />
-        {error && <div className="error" style={{ marginTop: "var(--space-4)" }}>{error}</div>}
-        <div className="row" style={{ marginTop: "var(--space-4)" }}>
-          <Button variant="primary" icon="download" onClick={upload} disabled={!file || busy}>
-            {busy ? "Importing…" : "Import"}
+    <div className="danger-collapse">
+      <button className="danger-collapse-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="badge-cluster">
+          <Icon name="alert" size={14} /> Danger zone
+        </span>
+        <Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
+      </button>
+      {open && (
+        <div className="danger-collapse-body stack-sm">
+          <p className="muted" style={{ fontSize: 12 }}>
+            Full reset — deletes <strong>everything</strong>: interventions, equipment, lines, projects, KPI
+            targets, all failure types, and every user account except your own. Cannot be undone.
+          </p>
+          {wipeError && <div className="error">{wipeError}</div>}
+          {wipeReport && (
+            <p>
+              <Pill tone="success">
+                Deleted: {wipeReport.interventions} interventions, {wipeReport.equipment} equipment,{" "}
+                {wipeReport.projects} projects, {wipeReport.targets} targets, {wipeReport.users} users,{" "}
+                {wipeReport.failure_types} failure types
+              </Pill>
+            </p>
+          )}
+          <Button variant="danger-outline" size="sm" icon="trash" onClick={() => setConfirmWipe(true)}>
+            Delete all data
           </Button>
         </div>
-      </Card>
-
-      {report && (
-        <Card title="Import report">
-          <div className="stack">
-            <ReportSection title="Equipment (EQUIPEMENTS sheet)" r={report.equipment} />
-            <ReportSection title="Interventions (GLOBAL sheet)" r={report.interventions} />
-          </div>
-        </Card>
       )}
-
-      {showHelp && <HowToUse onClose={() => setShowHelp(false)} />}
-
-      <Card
-        title={<span style={{ color: "var(--danger-600)" }}>Danger zone</span>}
-        subtitle="Full reset — cannot be undone"
-      >
-        <p className="note" style={{ marginBottom: "var(--space-4)" }}>
-          Deletes <strong>everything</strong>: interventions, equipment, lines, projects, KPI targets,{" "}
-          <strong>all failure types</strong>, and <strong>every user account except your own</strong> (you
-          can't delete the account you're signed in with).
-        </p>
-        {wipeError && <div className="error">{wipeError}</div>}
-        {wipeReport && (
-          <p style={{ marginBottom: "var(--space-4)" }}>
-            <Pill tone="success">
-              Deleted: {wipeReport.interventions} interventions, {wipeReport.equipment} equipment,{" "}
-              {wipeReport.projects} projects, {wipeReport.targets} targets, {wipeReport.users} users,{" "}
-              {wipeReport.failure_types} failure types
-            </Pill>
-          </p>
-        )}
-        <Button variant="danger" icon="trash" onClick={() => setConfirmWipe(true)}>
-          Delete all data
-        </Button>
-      </Card>
 
       {confirmWipe && (
         <Modal maxWidth={400} title="Delete ALL data?" onClose={() => setConfirmWipe(false)}>
@@ -169,18 +189,18 @@ function HowToUse({ onClose }: { onClose: () => void }) {
         <h3>What the app reads</h3>
         <p className="muted">Only two sheets, found by their column titles. Everything else in the file is left alone.</p>
         <ul className="bullet-list">
-          <li>📋 <strong className="strong">EQUIPEMENTS</strong> → your machines (and their shift hours).</li>
-          <li>🛠 <strong className="strong">GLOBAL</strong> → the full list of interventions (the history behind every KPI).</li>
+          <li><strong className="strong">EQUIPEMENTS</strong> → your machines (and their shift hours).</li>
+          <li><strong className="strong">GLOBAL</strong> → the full list of interventions (the history behind every KPI).</li>
         </ul>
       </div>
 
       <div className="stack-sm">
         <h3>What happens for you, automatically</h3>
         <ul className="bullet-list">
-          <li>✅ <strong className="strong">No double entries.</strong> The same intervention is never imported twice — re-uploading the same file is safe.</li>
-          <li>✅ <strong className="strong">Technicians recognized by matricule.</strong> New ones get an account created automatically (you can rename them and set a password later in Users).</li>
-          <li>✅ <strong className="strong">Messy rows are handled.</strong> A row missing a date or an end time is skipped and listed for you — it never blocks the rest.</li>
-          <li>✅ <strong className="strong">Extra columns are ignored.</strong> Columns the app doesn't use (spare parts, quantity, ID…) are simply skipped.</li>
+          <li><strong className="strong">No double entries.</strong> The same intervention is never imported twice — re-uploading the same file is safe.</li>
+          <li><strong className="strong">Technicians recognized by matricule.</strong> New ones get an account created automatically (you can rename them and set a password later in Users).</li>
+          <li><strong className="strong">Messy rows are handled.</strong> A row missing a date or an end time is skipped and listed for you — it never blocks the rest.</li>
+          <li><strong className="strong">Extra columns are ignored.</strong> Columns the app doesn't use (spare parts, quantity, ID…) are simply skipped.</li>
         </ul>
       </div>
 
@@ -211,7 +231,7 @@ function ReportSection({ title, r }: { title: string; r: Report }) {
       {r.errors.length > 0 && (
         <ul className="bullet-list" style={{ maxHeight: 180, overflowY: "auto" }}>
           {r.errors.map((e, i) => (
-            <li key={i} className={e.startsWith("ℹ") ? "muted" : undefined} style={e.startsWith("ℹ") ? undefined : { color: "var(--danger-600)" }}>
+            <li key={i} className={e.startsWith("ℹ") ? "muted" : undefined} style={e.startsWith("ℹ") ? undefined : { color: "var(--danger)" }}>
               {e}
             </li>
           ))}

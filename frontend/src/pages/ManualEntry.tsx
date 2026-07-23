@@ -35,8 +35,8 @@ interface SegmentDraft {
 }
 
 const KIND_OPTIONS = [
-  { value: "corrective" as const, label: "🔧 Corrective (breakdown)" },
-  { value: "preventive" as const, label: "🗓️ Preventive (planned)" },
+  { value: "corrective" as const, label: "Corrective (breakdown)" },
+  { value: "preventive" as const, label: "Preventive (planned)" },
 ];
 
 function todayStr(): string {
@@ -193,10 +193,7 @@ export default function ManualEntry({
     <div className={embedded ? "entry-layout is-embedded" : "entry-layout"}>
       <div className="entry-form">
         {!embedded && (
-          <PageHeader
-            title="Manual entry"
-            subtitle="Record a completed intervention by hand — the machine, date, times, who worked and the parts used."
-          />
+          <PageHeader subtitle="Record a completed intervention by hand — the machine, date, times, who worked and the parts used." />
         )}
 
         <Card>

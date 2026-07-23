@@ -20,6 +20,7 @@ import {
   CHART,
   DataTable,
   EmptyState,
+  Icon,
   PageHeader,
   Pill,
   StatCard,
@@ -75,11 +76,11 @@ function ChartBlock({ chart }: { chart: ReportChart }) {
   );
 }
 
-function NarrativeList({ title, icon, items }: { title: string; icon: string; items?: string[] }) {
+function NarrativeList({ title, items }: { title: string; items?: string[] }) {
   if (!items?.length) return null;
   return (
     <div className="stack-sm">
-      <h3>{icon} {title}</h3>
+      <h3>{title}</h3>
       <ul className="bullet-list">
         {items.map((s, i) => <li key={i}>{s}</li>)}
       </ul>
@@ -119,18 +120,16 @@ function ReportDetail({ id, onBack }: { id: number; onBack: () => void }) {
 
   return (
     <>
-      <PageHeader
-        title={`Weekly report — ${d.period.label}`}
-        subtitle={
-          <>
-            Generated {new Date(report.created_at).toLocaleString()} · all figures computed by platform tools
-            {report.status === "complete"
-              ? ` · narrative by ${report.model}`
-              : " · AI narrative unavailable for this run"}
-          </>
-        }
-        actions={<Button icon="chevronLeft" onClick={onBack}>All reports</Button>}
-      />
+      <div className="toolbar" style={{ justifyContent: "space-between" }}>
+        <span className="badge-cluster">
+          <Pill tone="brand">Week {report.cw} · {report.year}</Pill>
+          <span className="muted">
+            generated {new Date(report.created_at).toLocaleString()}
+            {report.status === "complete" ? ` · narrative by ${report.model}` : " · data only"}
+          </span>
+        </span>
+        <Button icon="chevronLeft" onClick={onBack}>All reports</Button>
+      </div>
 
       {/* Headline numbers — straight from the data blob. */}
       <div className="stat-grid cols-4">
@@ -173,9 +172,9 @@ function ReportDetail({ id, onBack }: { id: number; onBack: () => void }) {
         <Card title="Summary" subtitle="Written by the AI around the figures above">
           <div className="stack">
             {n.executive_summary && <p>{n.executive_summary}</p>}
-            <NarrativeList title="Went well" icon="✅" items={n.highlights} />
-            <NarrativeList title="Needs attention" icon="⚠️" items={n.concerns} />
-            <NarrativeList title="Recommended actions" icon="🛠️" items={n.recommendations} />
+            <NarrativeList title="Went well" items={n.highlights} />
+            <NarrativeList title="Needs attention" items={n.concerns} />
+            <NarrativeList title="Recommended actions" items={n.recommendations} />
           </div>
         </Card>
       )}
@@ -238,8 +237,7 @@ export default function Reports() {
   return (
     <>
       <PageHeader
-        title="Weekly reports"
-        subtitle="Generated automatically every Monday for the week that ended — data and charts computed by the platform's tools, narrative written by the AI around them"
+        subtitle="Generated every Monday for the week that ended — data computed by the platform's tools, narrative by the AI"
         actions={
           <Button variant="primary" icon="spark" onClick={generate} disabled={busy}>
             {busy ? "Generating… (up to ~30 s)" : "Generate for last week"}
@@ -252,7 +250,7 @@ export default function Reports() {
       {reports.length === 0 ? (
         <Card>
           <EmptyState
-            icon="📄"
+            icon={<Icon name="doc" size={30} />}
             title="No reports yet"
             hint="The first report appears automatically next Monday — or press “Generate for last week” now."
           />

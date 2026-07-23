@@ -120,10 +120,9 @@ export default function Assistant() {
   if (status && !status.configured) {
     return (
       <div className="chat-column">
-        <PageHeader title="Assistant" />
         <Card>
           <EmptyState
-            icon="🤖"
+            icon={<Icon name="chat" size={30} />}
             title="AI assistant is not configured"
             hint={
               <>
@@ -140,7 +139,6 @@ export default function Assistant() {
   return (
     <div className="chat-column">
       <PageHeader
-        title="Assistant"
         subtitle="Ask why — diagnoses are built from your own intervention history, never invented"
         actions={
           messages.length > 0 && (

@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useAuth } from "../auth";
-import { Button, TextInput } from "../ui";
+import { Button, Icon, TextInput } from "../ui";
 
+/**
+ * Access screen: split canvas. Left — the brand field: wordmark, headline and a
+ * mono status readout over the blueprint grid. Right — the access panel.
+ */
 export default function Login() {
   const { login } = useAuth();
   const [email, setEmail] = useState("");
@@ -23,35 +27,58 @@ export default function Login() {
   };
 
   return (
-    <div className="login-wrap">
-      <div className="card login-card">
-        <div className="login-logo" aria-hidden>🔧</div>
-        <div className="stack-sm" style={{ textAlign: "center" }}>
-          <h1>Maintenance Platform</h1>
-          <p className="muted">Sign in with your account</p>
+    <div className="login-split">
+      <section className="login-hero">
+        <div className="login-wordmark">
+          <span className="mark" aria-hidden>
+            <Icon name="wrench" size={18} />
+          </span>
+          ANTIV
         </div>
-        <form className="login-form" onSubmit={submit}>
-          <TextInput
-            type="email"
-            label="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoFocus
-          />
-          <TextInput
-            type="password"
-            label="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-          {error && <div className="error">{error}</div>}
-          <Button type="submit" variant="primary" block disabled={busy}>
-            {busy ? "Signing in…" : "Sign in"}
-          </Button>
-        </form>
-      </div>
+
+        <h1 className="login-headline">
+          The plant,
+          <br />
+          under <em>control</em>.
+        </h1>
+
+        <div className="login-meta" aria-hidden>
+          <span><span className="on">●</span> maintenance console</span>
+          <span>interventions · kpi · failure risk · ai reports</span>
+        </div>
+      </section>
+
+      <section className="login-panel">
+        <div className="login-form-box">
+          <div className="stack-sm">
+            <span className="kicker">Access</span>
+            <h2 style={{ fontSize: 22 }}>Sign in to the console</h2>
+            <p className="muted">Use the account your administrator gave you.</p>
+          </div>
+
+          <form className="login-form" onSubmit={submit}>
+            <TextInput
+              type="email"
+              label="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoFocus
+            />
+            <TextInput
+              type="password"
+              label="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            {error && <div className="error">{error}</div>}
+            <Button type="submit" variant="primary" block disabled={busy}>
+              {busy ? "Signing in…" : "Enter the console"}
+            </Button>
+          </form>
+        </div>
+      </section>
     </div>
   );
 }

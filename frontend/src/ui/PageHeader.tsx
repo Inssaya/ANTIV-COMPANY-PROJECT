@@ -1,26 +1,21 @@
 import type { ReactNode } from "react";
 
-interface PageHeaderProps {
-  /** The page's single H1. */
-  title: ReactNode;
+interface ToolbarProps {
+  /** All ignored — pages have no titles, no context strips. */
+  kicker?: ReactNode;
+  title?: ReactNode;
   subtitle?: ReactNode;
-  /** Discrete affordances that belong beside the title (a count Pill, say). */
   badge?: ReactNode;
+  /** The only thing that renders: top-level actions, floated right. */
   actions?: ReactNode;
 }
 
-/** Page title block: title + subtitle left, actions right, optically centred. */
-export default function PageHeader({ title, subtitle, badge, actions }: PageHeaderProps) {
-  return (
-    <header className="page-header">
-      <div className="page-header-text">
-        <div className="page-header-title">
-          <h1>{title}</h1>
-          {badge}
-        </div>
-        {subtitle && <p className="page-header-sub">{subtitle}</p>}
-      </div>
-      {actions && <div className="page-header-actions">{actions}</div>}
-    </header>
-  );
+/**
+ * Pages have NO titles and NO context strips — the dock names the destination
+ * and content starts immediately. When a page has top-level actions they float
+ * right here; otherwise this renders nothing at all.
+ */
+export default function PageHeader({ actions }: ToolbarProps) {
+  if (!actions) return null;
+  return <div className="toolbar">{actions}</div>;
 }

@@ -1,5 +1,5 @@
 import type { PredictionList, PredictionRow, RiskLevel } from "../types";
-import { Card, DataTable, EmptyState, Pill, ProgressBar, type Column, type Tone } from "../ui";
+import { Card, DataTable, EmptyState, Icon, Pill, ProgressBar, type Column, type Tone } from "../ui";
 import { formatLocal } from "../util";
 
 const LEVEL_LABEL: Record<RiskLevel, string> = { red: "High", orange: "Medium", green: "Low" };
@@ -36,7 +36,7 @@ export default function RiskCard({
     return (
       <Card>
         <EmptyState
-          icon="🔮"
+          icon={<Icon name="pulse" size={30} />}
           title="No predictions yet"
           hint="Generate synthetic data (or import real history), then press “Recompute now”."
         />
