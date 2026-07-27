@@ -26,3 +26,4 @@ backups/
 # Claude Code (local/session only)
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+models/
