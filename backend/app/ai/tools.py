@@ -357,16 +357,13 @@ def get_technician_stats(db: Session, **args) -> dict:
 
 # ------------------------------------------------------------ the registry
 # Descriptions are terse on purpose: the full tool schema is resent on EVERY
-# agent round and counts against the per-minute token budget.
-_SCOPE_PROPS = {
-    "project_id": {"type": "integer", "description": "Filter: project"},
-    "line_id": {"type": "integer", "description": "Filter: line"},
-    "equipment_id": {"type": "integer", "description": "Filter: machine"},
-}
-_PERIOD_PROPS = {
-    "date_from": {"type": "string", "description": "YYYY-MM-DD (default: 30d ago)"},
-    "date_to": {"type": "string", "description": "YYYY-MM-DD (default: today)"},
-}
+# agent round and counts against the per-minute token budget. The shared
+# filter/period props carry NO description — their meaning and defaults are
+# stated once in the system prompt instead of ~10 times here.
+_INT = {"type": "integer"}
+_STR = {"type": "string"}
+_SCOPE_PROPS = {"project_id": _INT, "line_id": _INT, "equipment_id": _INT}
+_PERIOD_PROPS = {"date_from": _STR, "date_to": _STR}
 
 
 def _spec(name: str, description: str, properties: dict, required: list[str] | None = None) -> dict:
@@ -382,41 +379,38 @@ def _spec(name: str, description: str, properties: dict, required: list[str] | N
 
 TOOLS: list[dict[str, Any]] = [
     _spec("get_kpi_summary",
-          "KPIs (MTTR, MTBF, availability, downtime rate) per project/line/machine. Same numbers as the dashboard.",
+          "KPIs (MTTR, MTBF, availability, downtime rate) per project/line/machine, as on the dashboard.",
           {**_PERIOD_PROPS, "group_by": {"type": "string", "enum": ["project", "line", "equipment"]}, **_SCOPE_PROPS}),
-    _spec("get_weekly_trend", "KPIs week by week over the last N ISO weeks.",
-          {"weeks": {"type": "integer", "description": "default 12"}, **_SCOPE_PROPS}),
-    _spec("compare_periods", "Compare KPIs of two date ranges. Use for 'why is this week worse than last'.",
-          {"period_a_from": {"type": "string"}, "period_a_to": {"type": "string"},
-           "period_b_from": {"type": "string"}, "period_b_to": {"type": "string"}, **_SCOPE_PROPS},
+    _spec("get_weekly_trend", "KPIs week by week over the last N ISO weeks (default 12).",
+          {"weeks": _INT, **_SCOPE_PROPS}),
+    _spec("compare_periods", "Compare KPIs of two date ranges: 'why is this week worse than last'.",
+          {"period_a_from": _STR, "period_a_to": _STR, "period_b_from": _STR, "period_b_to": _STR, **_SCOPE_PROPS},
           required=["period_a_from", "period_a_to", "period_b_from", "period_b_to"]),
     _spec("get_pareto", "Machines ranked by total downtime (worst offenders).",
-          {**_PERIOD_PROPS, "top": {"type": "integer"}, "project_id": _SCOPE_PROPS["project_id"], "line_id": _SCOPE_PROPS["line_id"]}),
+          {**_PERIOD_PROPS, "top": _INT, "project_id": _INT, "line_id": _INT}),
     _spec("get_failure_type_breakdown", "Interventions and downtime hours per failure category.",
-          {**_PERIOD_PROPS, "project_id": _SCOPE_PROPS["project_id"], "line_id": _SCOPE_PROPS["line_id"]}),
-    _spec("get_parts_usage", "Spare parts consumed (quantity, how many interventions).",
-          {**_PERIOD_PROPS, "top": {"type": "integer"}, **_SCOPE_PROPS}),
+          {**_PERIOD_PROPS, "project_id": _INT, "line_id": _INT}),
+    _spec("get_parts_usage", "Spare parts consumed (quantity, interventions).",
+          {**_PERIOD_PROPS, "top": _INT, **_SCOPE_PROPS}),
     _spec("get_parts_by_equipment", "Which machines consume the most spare parts.",
-          {**_PERIOD_PROPS, "top": {"type": "integer"}, "project_id": _SCOPE_PROPS["project_id"], "line_id": _SCOPE_PROPS["line_id"]}),
-    _spec("find_equipment", "Machine lookup by partial name/serial -> equipment_id for other tools.",
-          {"name": {"type": "string", "description": "e.g. 'crimpmatic'"}}),
-    _spec("get_machine_profile", "One machine: identity, shifts, lifetime stats, top failure types, top parts.",
-          {"equipment_id": {"type": "integer"}}, required=["equipment_id"]),
-    _spec("list_interventions", "Recent interventions (max 20) with problem/action text and parts.",
-          {**_PERIOD_PROPS, **_SCOPE_PROPS, "failure_type": {"type": "string"}, "limit": {"type": "integer"}}),
-    _spec("get_intervention_detail", "One intervention in full: timestamps, per-technician segments, pause, parts.",
-          {"intervention_id": {"type": "integer"}}, required=["intervention_id"]),
+          {**_PERIOD_PROPS, "top": _INT, "project_id": _INT, "line_id": _INT}),
+    _spec("find_equipment", "Machine lookup by partial name/serial -> equipment_id.", {"name": _STR}),
+    _spec("get_machine_profile", "One machine: identity, shifts, lifetime stats, top failure types and parts.",
+          {"equipment_id": _INT}, required=["equipment_id"]),
+    _spec("list_interventions", "Recent interventions with problem/action text and parts.",
+          {**_PERIOD_PROPS, **_SCOPE_PROPS, "failure_type": _STR, "limit": _INT}),
+    _spec("get_intervention_detail", "One intervention in full: timestamps, segments, pause, parts.",
+          {"intervention_id": _INT}, required=["intervention_id"]),
     _spec("find_similar_cases",
-          "RAG: past cases similar to a problem description, with the action that FIXED each and the parts used. Main tool for diagnosing a problem.",
-          {"query": {"type": "string", "description": "e.g. 'courroie cassee moteur bloque'"},
-           "top_k": {"type": "integer"}, **_SCOPE_PROPS}, required=["query"]),
+          "RAG: past cases like a problem description, with the action that FIXED each. Main diagnosis tool.",
+          {"query": _STR, "top_k": _INT, **_SCOPE_PROPS}, required=["query"]),
     _spec("cluster_failure_modes",
-          "Group a scope's history into recurring failure modes (terms, cases, downtime cost). Main tool for 'what usually goes wrong with X'.",
-          {**_SCOPE_PROPS, "n_clusters": {"type": "integer"}}),
-    _spec("get_current_risks", "Predictive risk ranking: machines likely to fail next, with the why-factors.",
-          {"top": {"type": "integer"}}),
+          "Recurring failure modes of a scope (terms, cases, downtime): 'what usually goes wrong with X'.",
+          {**_SCOPE_PROPS, "n_clusters": _INT}),
+    _spec("get_current_risks", "Predictive risk ranking: machines likely to fail next, with why-factors.",
+          {"top": _INT}),
     _spec("get_technician_stats", "A technician's interventions, average repair time, machines worked on.",
-          {"name": {"type": "string", "description": "name or matricule"}, **_PERIOD_PROPS}, required=["name"]),
+          {"name": _STR, **_PERIOD_PROPS}, required=["name"]),
 ]
 
 _IMPLEMENTATIONS: dict[str, Callable[..., dict]] = {

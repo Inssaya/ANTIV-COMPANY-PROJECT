@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Icon, type IconName } from "./icons";
+import Logo from "./Logo";
 import { useTheme } from "./theme";
 
 export interface DockItemDef {
@@ -58,8 +59,8 @@ export default function Dock({
   return (
     <div className="dock-wrap">
       <nav className="dock" aria-label="Main">
-        <span className="dock-brand" aria-hidden>
-          <Icon name="wrench" size={20} />
+        <span className="dock-brand">
+          <Logo size={14} />
         </span>
         <span className="dock-sep" aria-hidden />
 

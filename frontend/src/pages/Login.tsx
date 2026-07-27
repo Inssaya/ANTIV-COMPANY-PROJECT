@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../auth";
-import { Button, Icon, TextInput } from "../ui";
+import { Button, Logo, TextInput } from "../ui";
 
 export default function Login() {
   const { login } = useAuth();
@@ -26,10 +26,7 @@ export default function Login() {
     <div className="login-split">
       <section className="login-hero">
         <div className="login-wordmark">
-          <span className="mark" aria-hidden>
-            <Icon name="shield" size={18} />
-          </span>
-          APTIV
+          <Logo size={20} />
         </div>
 
         <h1 className="login-headline">

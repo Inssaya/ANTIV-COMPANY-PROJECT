@@ -30,7 +30,11 @@ from ..models import Equipment, Intervention, InterventionStatus, Line
 
 logger = logging.getLogger("uvicorn.error")
 
-INDEX_FILENAME = "rag_index.joblib"
+# Bump INDEX_VERSION whenever _doc_text or the vectorizer changes: the
+# fingerprint only tracks the DATA, so without it a stored index built by an
+# older text/weighting scheme would keep being loaded and silently served.
+INDEX_VERSION = 2
+INDEX_FILENAME = f"rag_index_v{INDEX_VERSION}.joblib"
 
 
 @dataclass
@@ -49,15 +53,20 @@ _lock = threading.Lock()
 
 
 def _doc_text(iv: Intervention) -> str:
-    eq = iv.equipment
+    """What the similarity is computed over.
+
+    Deliberately EXCLUDES the machine and line name. Including them made every
+    query rank by name overlap — asking about "fuite hydraulique" returned
+    whatever machine had a similar-looking name instead of similar failures.
+    Scope is a filter (equipment_id/line_id/project_id), not a similarity
+    signal. The symptom text is repeated so it outweighs the category label."""
+    problem = iv.problem_description or ""
     return " ".join(
         part
         for part in (
-            eq.name,
-            eq.line.name,
             iv.failure_type,
-            getattr(iv.kind, "value", str(iv.kind)),
-            iv.problem_description,
+            problem,
+            problem,  # the symptom is the query; weight it above the category
             iv.action_taken,
         )
         if part
@@ -166,9 +175,34 @@ def find_similar(
         if project_id is not None and index.project_ids[pos] != project_id:
             continue
         if sims[pos] > 0.02:  # drop pure noise
-            candidates.append((float(sims[pos]), iv_id))
+            candidates.append((float(sims[pos]), iv_id, pos))
     candidates.sort(reverse=True)
-    top = candidates[: max(1, min(top_k, 20))]
+
+    # Collapse near-duplicates (MMR-lite). Shop-floor history repeats itself: the
+    # same fault is logged in near-identical words dozens of times, so a plain
+    # top-k is often five copies of one story — tokens spent to tell the model
+    # nothing new. Rather than drop the repeats, COUNT them: "this same case
+    # recurred 47 times" is exactly the signal a supervisor acts on. Each slot
+    # therefore carries one representative case plus how often it recurred.
+    wanted = max(1, min(top_k, 20))
+    top: list[tuple[float, int, int]] = []
+    recurrences: dict[int, int] = {}
+    for cand in candidates:
+        twin = next(
+            (
+                chosen
+                for chosen in top
+                if float((index.matrix[cand[2]] @ index.matrix[chosen[2]].T).toarray().ravel()[0]) > 0.92
+            ),
+            None,
+        )
+        if twin is not None:
+            recurrences[twin[1]] = recurrences.get(twin[1], 1) + 1
+            continue
+        if len(top) >= wanted:
+            continue  # keep scanning: later candidates may still be twins of a kept one
+        top.append(cand)
+        recurrences[cand[1]] = 1
     if not top:
         return []
 
@@ -177,18 +211,22 @@ def find_similar(
         for iv in db.scalars(
             select(Intervention)
             .options(joinedload(Intervention.equipment).joinedload(Equipment.line).joinedload(Line.project))
-            .where(Intervention.id.in_([iv_id for _, iv_id in top]))
+            .where(Intervention.id.in_([iv_id for _, iv_id, _ in top]))
         )
     }
     results = []
-    for sim, iv_id in top:
+    for sim, iv_id, _pos in top:
         iv = by_id.get(iv_id)
         if iv is None:
             continue
+        recurred = recurrences.get(iv_id, 1)
         results.append(
             {
                 "intervention_id": iv.id,
                 "similarity": round(sim, 3),
+                # How many near-identical cases this one represents (1 = unique).
+                # A high count IS the finding: a chronic, repeating fault.
+                "similar_occurrences": recurred,
                 "date": iv.date.isoformat(),
                 "machine": iv.equipment.name,
                 "line": iv.equipment.line.name,

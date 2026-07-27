@@ -294,15 +294,36 @@ code {
   box-shadow: var(--shadow-pop), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.dock-brand {
-  width: 40px; height: 40px;
-  border-radius: 12px;
+/* The APTIV wordmark — the word in ink, the two dots in brand accent. */
+.aptiv-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.aptiv-word {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+  /* the wordmark reads as one solid block, so trim the trailing tracking */
+  margin-right: -0.14em;
+}
+.aptiv-dot {
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
   background: var(--accent);
-  color: var(--on-accent);
+  flex: none;
+}
+
+.dock-brand {
   display: grid;
   place-items: center;
-  margin-right: 4px;
-  box-shadow: var(--glow-accent);
+  height: 40px;
+  padding: 0 var(--space-3);
+  margin-right: 2px;
 }
 
 .dock-sep { width: 1px; height: 26px; background: var(--line2); margin: 0 6px; flex: none; }

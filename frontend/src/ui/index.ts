@@ -9,6 +9,7 @@ export { default as Drawer } from "./Drawer";
 export { default as EmptyState } from "./EmptyState";
 export { default as FilterBar } from "./FilterBar";
 export { default as FormStep } from "./FormStep";
+export { default as Logo } from "./Logo";
 export { default as Markdown } from "./Markdown";
 export { default as Modal } from "./Modal";
 export { default as PageHeader } from "./PageHeader";

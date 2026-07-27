@@ -127,6 +127,21 @@ def chat(
             raise LlmError(f"AI service error (HTTP {response.status_code})")
 
         data = response.json()
+        # Token accounting, logged so cost regressions are visible in the server
+        # log instead of only on the provider's billing page. `cached` is what
+        # the stable system+tools prefix saved us on this call.
+        usage = data.get("usage") or {}
+        if usage:
+            prompt_tokens = usage.get("prompt_tokens", 0)
+            details = usage.get("prompt_tokens_details") or {}
+            cached = details.get("cached_tokens", 0)
+            logger.info(
+                "LLM usage: prompt=%s (cached=%s) completion=%s total=%s",
+                prompt_tokens,
+                cached,
+                usage.get("completion_tokens", 0),
+                usage.get("total_tokens", 0),
+            )
         try:
             return data["choices"][0]["message"]
         except (KeyError, IndexError) as exc:
