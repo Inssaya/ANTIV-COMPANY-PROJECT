@@ -9,22 +9,23 @@ import History from "./pages/History";
 import Assistant from "./pages/admin/Assistant";
 import Dashboard from "./pages/admin/Dashboard";
 import Management from "./pages/admin/Management";
+import { LangProvider } from "./i18n";
 import { Dock, ThemeProvider, type DockItemDef } from "./ui";
 
 /* One console, one dock. Navigation is a floating instrument panel at the
    bottom of the screen — there are no chrome bars, so the page owns the whole
    canvas and announces itself with its own header. */
 const ADMIN_ITEMS: DockItemDef[] = [
-  { to: "/", label: "Board", icon: "dashboard", match: ["/risk"] },
-  { to: "/assistant", label: "Assist", icon: "chat" },
-  { to: "/interventions", label: "Log", icon: "list" },
-  { to: "/management", label: "Manage", icon: "settings", match: ["/management/*"] },
+  { to: "/", labelId: "nav.board", icon: "dashboard", match: ["/risk"] },
+  { to: "/assistant", labelId: "nav.assist", icon: "chat" },
+  { to: "/interventions", labelId: "nav.log", icon: "list" },
+  { to: "/management", labelId: "nav.manage", icon: "settings", match: ["/management/*"] },
 ];
 
 const TECH_ITEMS: DockItemDef[] = [
-  { to: "/", label: "Repair", icon: "wrench" },
-  { to: "/manual", label: "Manual", icon: "edit" },
-  { to: "/history", label: "History", icon: "clock" },
+  { to: "/", labelId: "nav.repair", icon: "wrench" },
+  { to: "/manual", labelId: "nav.manual", icon: "edit" },
+  { to: "/history", labelId: "nav.history", icon: "clock" },
 ];
 
 /** Data-dense routes get the wide column; reading/typing pages stay narrow. */
@@ -113,11 +114,13 @@ function Shell() {
 export default function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <Shell />
-        </BrowserRouter>
-      </AuthProvider>
+      <LangProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Shell />
+          </BrowserRouter>
+        </AuthProvider>
+      </LangProvider>
     </ThemeProvider>
   );
 }

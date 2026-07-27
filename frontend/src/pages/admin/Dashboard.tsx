@@ -31,13 +31,15 @@ import {
   TextInput,
   type Column,
 } from "../../ui";
+import { useI18n } from "../../i18n";
 import Predictions from "./Predictions";
 
 export type DashboardTab = "performance" | "risk";
 
-const TAB_OPTIONS = [
-  { value: "performance" as const, label: "Performance" },
-  { value: "risk" as const, label: "Failure risk" },
+/** Built per-render so the labels follow the active language. */
+const tabOptions = (t: (id: any) => string) => [
+  { value: "performance" as const, label: t("board.performance") },
+  { value: "risk" as const, label: t("board.failureRisk") },
 ];
 
 /** Keep long machine / part names from overflowing a vertical axis. */
@@ -75,6 +77,8 @@ type PeriodMode = "month" | "custom";
 
 export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab }) {
   const navigate = useNavigate();
+  const { t } = useI18n();
+  const TAB_OPTIONS = tabOptions(t);
   const today = new Date();
   const [periodMode, setPeriodMode] = useState<PeriodMode>("month");
   const [month, setMonth] = useState(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`);
@@ -165,10 +169,10 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
       api.get<PartUsageRow[]>(`/api/kpi/parts?${partsParams}`),
       api.get<PartsByEquipmentRow[]>(`/api/kpi/parts-by-equipment?${periodQS}`),
     ])
-      .then(([s, p, t, f, pu, pe]) => {
+      .then(([s, p, tr, f, pu, pe]) => {
         setSummary(s);
         setPareto(p);
-        setTrend(t);
+        setTrend(tr);
         setFailures(f);
         setParts(pu);
         setPartsByEquip(pe);
@@ -217,9 +221,9 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
   // Exports moved to Manage → Data, where the rest of data-out lives.
 
   const kpiColumns: Column<KpiRow>[] = [
-    { key: "scope", header: "Project", render: (r) => r.scope_name },
-    { key: "interventions", header: "Interventions", align: "right", render: (r) => r.interventions },
-    { key: "planned", header: "Planned h", align: "right", render: (r) => r.operating_hours },
+    { key: "scope", header: t("common.project"), render: (r) => r.scope_name },
+    { key: "interventions", header: t("board.interventions"), align: "right", render: (r) => r.interventions },
+    { key: "planned", header: t("board.plannedH"), align: "right", render: (r) => r.operating_hours },
     {
       key: "mttr",
       header: "MTTR (min)",
@@ -236,16 +240,16 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
     },
     {
       key: "availability",
-      header: "Availability",
+      header: t("board.availability"),
       align: "right",
       render: (r) => (
         <TargetValue value={r.availability_pct} target={r.availability_target} higherIsBetter unit="%" />
       ),
     },
-    { key: "downtime", header: "Downtime (h)", align: "right", render: (r) => r.downtime_hours },
+    { key: "downtime", header: t("board.downtimeH"), align: "right", render: (r) => r.downtime_hours },
     {
       key: "downtime_rate",
-      header: "Downtime rate",
+      header: t("board.downtimeRate"),
       align: "right",
       render: (r) => (
         <TargetValue
@@ -285,31 +289,31 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
         }
         groups={[
           {
-            label: "Time",
+            label: t("board.time"),
             controls: (
               <>
                 <Select
-                  label="Period"
+                  label={t("board.period")}
                   value={periodMode}
                   onChange={(e) => setPeriodMode(e.target.value as PeriodMode)}
                 >
-                  <option value="month">By month</option>
-                  <option value="custom">Custom range</option>
+                  <option value="month">{t("board.byMonth")}</option>
+                  <option value="custom">{t("board.customRange")}</option>
                 </Select>
                 {periodMode === "month" && (
-                  <TextInput type="month" label="Month" value={month} onChange={(e) => setMonth(e.target.value)} />
+                  <TextInput type="month" label={t("common.month")} value={month} onChange={(e) => setMonth(e.target.value)} />
                 )}
                 {periodMode === "custom" && (
                   <>
-                    <TextInput type="date" label="From" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-                    <TextInput type="date" label="To" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                    <TextInput type="date" label={t("common.from")} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                    <TextInput type="date" label={t("common.to")} value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
                   </>
                 )}
               </>
             ),
           },
           {
-            label: "Scope",
+            label: t("board.scope"),
             controls: <CascadeFilter value={scopeFilter} onChange={setScopeFilter} />,
           },
         ]}
@@ -318,36 +322,36 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
       {error && <div className="error">{error}</div>}
 
       <div className="stat-grid cols-5">
-        <StatCard label="Interventions" value={totalInterventions} caption="selected period" />
+        <StatCard label={t("board.interventions")} value={totalInterventions} caption={t("board.selectedPeriod")} />
         <StatCard
-          label="Availability"
+          label={t("board.availability")}
           value={availability == null ? "—" : `${availability.toFixed(1)}%`}
-          caption="vs planned time (approx.)"
+          caption={t("board.vsPlanned")}
         />
         <StatCard
-          label="MTTR"
+          label={t("board.mttr")}
           value={weightedMttr == null ? "—" : `${weightedMttr.toFixed(0)} min`}
-          caption="mean time to repair"
+          caption={t("board.meanRepair")}
         />
         <StatCard
-          label="MTBF"
+          label={t("board.mtbf")}
           value={mtbf == null ? "—" : `${mtbf.toFixed(1)} h`}
-          caption="mean time between failures"
+          caption={t("board.meanBetween")}
         />
-        <StatCard label="Downtime" value={`${totalDowntime.toFixed(1)} h`} caption="machine stopped" />
+        <StatCard label={t("board.downtime")} value={`${totalDowntime.toFixed(1)} h`} caption={t("board.machineStopped")} />
       </div>
 
       {totalInterventions === 0 ? (
         <Card>
           <EmptyState
             icon={<Icon name="list" size={30} />}
-            title="No interventions in this period"
-            hint="Try a different month or date range."
+            title={t("board.noInterventions")}
+            hint={t("board.noInterventionsHint")}
           />
         </Card>
       ) : (
         <>
-          <Card title={`KPIs per ${groupBy} — vs target`}>
+          <Card title={t("board.kpisPerProject")}>
             <DataTable
               columns={kpiColumns}
               rows={visibleRows}
@@ -362,7 +366,7 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
           </Card>
 
           <div className="grid grid-2">
-            <Card title="Pareto — downtime by machine" subtitle="Machines ranked by total hours stopped">
+            <Card title={t("board.pareto")} subtitle={t("board.paretoSub")}>
               <ResponsiveContainer width="100%" height={Math.max(220, Math.min(12, pareto.length) * 36 + 30)}>
                 <BarChart data={pareto.slice(0, 12)} layout="vertical" margin={{ left: 24, bottom: 20 }}>
                   <CartesianGrid stroke={CHART.grid} horizontal={false} />
@@ -375,7 +379,7 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
               </ResponsiveContainer>
             </Card>
 
-            <Card title="Most frequent failure types" subtitle="Failure categories by number of interventions">
+            <Card title={t("board.failureTypes")} subtitle={t("board.failureTypesSub")}>
               <ResponsiveContainer width="100%" height={Math.max(220, Math.min(12, failures.length) * 36 + 30)}>
                 <BarChart data={failures.slice(0, 12)} layout="vertical" margin={{ left: 24, bottom: 20 }}>
                   <CartesianGrid stroke={CHART.grid} horizontal={false} />
@@ -488,7 +492,7 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
           selection shows the surrounding quarter; a month or custom range shows
           enough weeks to cover it), and it honours the same scope filter. */}
       <div className="stack-sm">
-        <h2>{trendWeeks}-week trend</h2>
+        <h2>{t("board.trend", { n: trendWeeks })}</h2>
         <p className="muted">Follows the period and filters selected above · {period.label}</p>
       </div>
       <div className="grid grid-auto">

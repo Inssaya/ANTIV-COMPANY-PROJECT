@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { Equipment, Line, Project } from "../types";
+import { useI18n } from "../i18n";
 import { Field, Select } from "../ui";
 import { Icon } from "../ui/icons";
 import { isoWeek, isoWeekMonday } from "../util";
@@ -27,6 +28,7 @@ export default function CascadeFilter({
   onChange: (v: Scope) => void;
   includeInactiveEquipment?: boolean;
 }) {
+  const { t } = useI18n();
   const [projects, setProjects] = useState<Project[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
@@ -45,31 +47,31 @@ export default function CascadeFilter({
   return (
     <>
       <Select
-        label="Project"
+        label={t("common.project")}
         value={value.projectId}
         onChange={(e) => onChange({ projectId: e.target.value, lineId: "", equipmentId: "" })}
       >
-        <option value="">All</option>
+        <option value="">{t("common.all")}</option>
         {projects.map((p) => (
           <option key={p.id} value={p.id}>{p.name}</option>
         ))}
       </Select>
       <Select
-        label="Line"
+        label={t("common.line")}
         value={value.lineId}
         onChange={(e) => onChange({ ...value, lineId: e.target.value, equipmentId: "" })}
       >
-        <option value="">All</option>
+        <option value="">{t("common.all")}</option>
         {filteredLines.map((l) => (
           <option key={l.id} value={l.id}>{l.name}</option>
         ))}
       </Select>
       <Select
-        label="Equipment"
+        label={t("common.equipment")}
         value={value.equipmentId}
         onChange={(e) => onChange({ ...value, equipmentId: e.target.value })}
       >
-        <option value="">All</option>
+        <option value="">{t("common.all")}</option>
         {filteredEquipment.map((eq) => (
           <option key={eq.id} value={eq.id}>{eq.name}</option>
         ))}

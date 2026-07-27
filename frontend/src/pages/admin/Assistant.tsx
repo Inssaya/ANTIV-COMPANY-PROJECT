@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import type { AssistantReply, AssistantStatus, ToolTraceEntry } from "../../types";
 import { Button, Card, ChatBubble, Composer, EmptyState, Markdown, PageHeader } from "../../ui";
+import { useI18n } from "../../i18n";
 import { Icon } from "../../ui/icons";
 
 /**
@@ -73,6 +74,7 @@ function Trace({ trace }: { trace: ToolTraceEntry[] }) {
 }
 
 export default function Assistant() {
+  const { t } = useI18n();
   const [status, setStatus] = useState<AssistantStatus | null>(null);
   const [messages, setMessages] = useState<ChatMsg[]>(() => {
     try {
@@ -123,7 +125,7 @@ export default function Assistant() {
         <Card>
           <EmptyState
             icon={<Icon name="chat" size={30} />}
-            title="AI assistant is not configured"
+            title={t("assist.notConfigured")}
             hint={
               <>
                 Set <code>GROQ_API_KEY</code> in the server's <code>.env</code> file and restart the application.
@@ -139,7 +141,7 @@ export default function Assistant() {
   return (
     <div className="chat-column">
       <PageHeader
-        subtitle="Ask why — diagnoses are built from your own intervention history, never invented"
+        subtitle={t("assist.subtitle")}
         actions={
           messages.length > 0 && (
             <Button
@@ -148,7 +150,7 @@ export default function Assistant() {
                 sessionStorage.removeItem(STORE_KEY);
               }}
             >
-              New conversation
+              {t("assist.newConversation")}
             </Button>
           )
         }
@@ -200,7 +202,7 @@ export default function Assistant() {
         onChange={setInput}
         onSend={() => send(input)}
         busy={busy}
-        placeholder="Ask about a machine, a bad week, a recurring problem… (English or French)"
+        placeholder={t("assist.placeholder")}
       />
     </div>
   );

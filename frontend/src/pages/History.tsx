@@ -21,6 +21,7 @@ import {
   Textarea,
   type Column,
 } from "../ui";
+import { useI18n } from "../i18n";
 import { formatDuration, formatLocal } from "../util";
 
 type SortKey = "date" | "repair" | "downtime";
@@ -37,6 +38,7 @@ const KIND_OPTIONS = [
  */
 export default function History() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const isAdmin = user?.role === "admin";
 
   const [items, setItems] = useState<Intervention[]>([]);
@@ -160,20 +162,20 @@ export default function History() {
   const columns: Column<Intervention>[] = [
     {
       key: "date",
-      header: "Stop time",
+      header: t("log.stopTime"),
       align: "right",
       sortable: true,
       render: (iv) => formatLocal(iv.stop_time),
     },
     ...(isAdmin
-      ? [{ key: "technician", header: "Technician", render: (iv: Intervention) => iv.technician_name }]
+      ? [{ key: "technician", header: t("common.technician"), render: (iv: Intervention) => iv.technician_name }]
       : []),
     { key: "cw", header: "CW", align: "right", render: (iv) => iv.cw },
-    { key: "project", header: "Project", render: (iv) => iv.project_name },
-    { key: "line", header: "Line", render: (iv) => iv.line_name },
+    { key: "project", header: t("common.project"), render: (iv) => iv.project_name },
+    { key: "line", header: t("common.line"), render: (iv) => iv.line_name },
     {
       key: "equipment",
-      header: "Equipment",
+      header: t("common.equipment"),
       render: (iv) => (
         <span className="badge-cluster">
           {iv.equipment_name}
@@ -187,20 +189,20 @@ export default function History() {
     },
     {
       key: "kind",
-      header: "Type",
+      header: t("common.type"),
       render: (iv) => (
         <Pill
           tone={iv.kind === "corrective" ? "brand" : "info"}
           title={iv.kind === "corrective" ? "Breakdown — counts as a failure" : "Planned maintenance — not a failure"}
         >
-          {iv.kind === "corrective" ? "Corrective" : "Preventive"}
+          {iv.kind === "corrective" ? t("log.corrective") : t("log.preventive")}
         </Pill>
       ),
     },
-    { key: "failure", header: "Failure", render: (iv) => iv.failure_type },
+    { key: "failure", header: t("common.failure"), render: (iv) => iv.failure_type },
     {
       key: "repair",
-      header: "Repair time",
+      header: t("log.repairTime"),
       align: "right",
       sortable: true,
       render: (iv) => (
@@ -222,14 +224,14 @@ export default function History() {
     },
     {
       key: "downtime",
-      header: "Downtime",
+      header: t("board.downtime"),
       align: "right",
       sortable: true,
       render: (iv) => formatDuration(iv.downtime_seconds),
     },
     {
       key: "status",
-      header: "Status",
+      header: t("common.status"),
       render: (iv) => (
         <Pill tone={iv.status === "finished" ? "success" : "warning"}>{iv.status === "finished" ? "finished" : "in progress"}</Pill>
       ),
@@ -240,8 +242,8 @@ export default function History() {
       align: "right",
       render: (iv) => (
         <div className="row-actions">
-          <Button size="sm" onClick={() => setViewing(iv)}>Open</Button>
-          <Button size="sm" onClick={() => setEditing(iv)}>Correct</Button>
+          <Button size="sm" onClick={() => setViewing(iv)}>{t("log.open")}</Button>
+          <Button size="sm" onClick={() => setEditing(iv)}>{t("log.correct")}</Button>
           {isAdmin && (
             <Button
               size="sm"
@@ -265,27 +267,27 @@ export default function History() {
         trailing={
           <>
             <Pill tone="neutral">
-              {sorted.length} loaded{hasMore ? " · more" : ""}
+              {t("log.loaded", { n: sorted.length })}{hasMore ? ` · ${t("log.more")}` : ""}
             </Pill>
             {isAdmin && (
               <Button variant="primary" icon="plus" onClick={() => setManualOpen(true)}>
-                Manual entry
+                {t("log.manualEntry")}
               </Button>
             )}
           </>
         }
         groups={[
           {
-            label: "Scope",
+            label: t("board.scope"),
             controls: <CascadeFilter value={scope} onChange={setScope} includeInactiveEquipment />,
           },
           {
-            label: "Who & when",
+            label: t("log.whoWhen"),
             controls: (
               <>
                 {isAdmin && (
-                  <Select label="Technician" value={technicianId} onChange={(e) => setTechnicianId(e.target.value)}>
-                    <option value="">All</option>
+                  <Select label={t("common.technician")} value={technicianId} onChange={(e) => setTechnicianId(e.target.value)}>
+                    <option value="">{t("common.all")}</option>
                     {technicians.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.full_name}{t.matricule ? ` (${t.matricule})` : ""}
@@ -293,8 +295,8 @@ export default function History() {
                     ))}
                   </Select>
                 )}
-                <TextInput type="date" label="From" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-                <TextInput type="date" label="To" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                <TextInput type="date" label={t("common.from")} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                <TextInput type="date" label={t("common.to")} value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
               </>
             ),
           },
@@ -314,8 +316,8 @@ export default function History() {
           empty={
             <EmptyState
               icon={<Icon name="list" size={30} />}
-              title="No interventions match the filters"
-              hint="Try widening the date range or clearing a filter."
+              title={t("log.noMatch")}
+              hint={t("log.noMatchHint")}
             />
           }
         />
@@ -324,13 +326,13 @@ export default function History() {
         {hasMore && (
           <div className="row" style={{ justifyContent: "center", marginTop: "var(--space-4)" }}>
             <Button onClick={() => fetchPage(offset, false)} disabled={loading}>
-              {loading ? "Loading…" : `Load ${PAGE_SIZE} more`}
+              {loading ? t("common.loading") : t("log.loadMore", { n: PAGE_SIZE })}
             </Button>
           </div>
         )}
         {!hasMore && sorted.length > PAGE_SIZE && (
           <p className="muted" style={{ textAlign: "center", marginTop: "var(--space-4)" }}>
-            All {sorted.length} interventions loaded.
+            {t("log.allLoaded", { n: sorted.length })}
           </p>
         )}
       </Card>

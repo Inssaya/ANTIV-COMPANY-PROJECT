@@ -3,6 +3,7 @@ import { api } from "../../api";
 import MachineRiskDetail from "../../components/MachineRiskDetail";
 import RiskCard from "../../components/RiskCard";
 import type { DataOperation, PredictionConfig, PredictionList, RecomputeResult } from "../../types";
+import { useI18n } from "../../i18n";
 import { Button, PageHeader, Pill, StatCard } from "../../ui";
 
 /**
@@ -28,6 +29,7 @@ export default function Predictions({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [lastCheck, setLastCheck] = useState<DataOperation | null>(null);
+  const { t } = useI18n();
 
   const loadList = useCallback(() => {
     api.get<PredictionList>("/api/predictions").then(setList).catch((e) => setError(e.message));
@@ -65,7 +67,7 @@ export default function Predictions({
           subtitle="Failure risk scored nightly per machine · High = act now, Medium = watch, Low = healthy"
           actions={
             <Button variant="primary" icon="refresh" onClick={recompute} disabled={busy}>
-              {busy ? "Scoring…" : "Recompute now"}
+              {busy ? t("risk.scoring") : t("risk.recompute")}
             </Button>
           }
         />
@@ -77,18 +79,18 @@ export default function Predictions({
       {/* NO toolbar row — the tile row IS the first row of the page. */}
       {list && list.total > 0 && (
         <div className="stat-grid cols-4">
-          <StatCard label="Machines scored" value={list.total} caption="active machines" />
+          <StatCard label={t("risk.machinesScored")} value={list.total} caption={t("risk.activeMachines")} />
           <StatCard
-            label="High risk"
+            label={t("risk.high")}
             value={list.red}
-            status={<Pill tone="danger">act this week</Pill>}
+            status={<Pill tone="danger">{t("risk.actThisWeek")}</Pill>}
           />
           <StatCard
-            label="Medium risk"
+            label={t("risk.medium")}
             value={list.orange}
-            status={<Pill tone="warning">keep watching</Pill>}
+            status={<Pill tone="warning">{t("risk.keepWatching")}</Pill>}
           />
-          <StatCard label="Low risk" value={list.green} status={<Pill tone="success">healthy</Pill>} />
+          <StatCard label={t("risk.low")} value={list.green} status={<Pill tone="success">{t("risk.healthy")}</Pill>} />
         </div>
       )}
 
@@ -103,7 +105,7 @@ export default function Predictions({
               <>
                 {leading}
                 <Button variant="primary" icon="refresh" onClick={recompute} disabled={busy}>
-                  {busy ? "Scoring…" : "Recompute now"}
+                  {busy ? t("risk.scoring") : t("risk.recompute")}
                 </Button>
               </>
             )

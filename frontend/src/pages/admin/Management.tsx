@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../api";
 import type { BackupFile, DataOperation, Equipment, FailureTypeItem, KpiTarget, Line, Project } from "../../types";
 import { Button, Card, Icon, Modal, Pill, TextInput, Textarea, type IconName } from "../../ui";
+import { useI18n, type MessageId } from "../../i18n";
 import { formatLocal } from "../../util";
 import Files from "./Files";
 import Import, { DangerZone } from "./Import";
@@ -21,14 +22,15 @@ import Users from "./Users";
 
 export type MgmtSection = "plant" | "users" | "data" | "reports";
 
-const SECTIONS: { key: MgmtSection; to: string; label: string; icon: IconName }[] = [
-  { key: "plant", to: "/management", label: "Plant", icon: "wrench" },
-  { key: "users", to: "/management/users", label: "Users", icon: "users" },
-  { key: "data", to: "/management/data", label: "Data", icon: "database" },
-  { key: "reports", to: "/management/reports", label: "Reports", icon: "doc" },
+const SECTIONS: { key: MgmtSection; to: string; labelId: MessageId; icon: IconName }[] = [
+  { key: "plant", to: "/management", labelId: "mgmt.plant", icon: "wrench" },
+  { key: "users", to: "/management/users", labelId: "mgmt.users", icon: "users" },
+  { key: "data", to: "/management/data", labelId: "mgmt.data", icon: "database" },
+  { key: "reports", to: "/management/reports", labelId: "mgmt.reports", icon: "doc" },
 ];
 
 export default function Management({ section = "plant" }: { section?: MgmtSection }) {
+  const { t } = useI18n();
   const [plantQuery, setPlantQuery] = useState("");
   const [plantGlobalOpen, setPlantGlobalOpen] = useState(false);
   const [plantVocabOpen, setPlantVocabOpen] = useState(false);
@@ -41,15 +43,15 @@ export default function Management({ section = "plant" }: { section?: MgmtSectio
             <div className="room-search mgmt-topbar-search">
               <Icon name="search" size={18} />
               <input
-                placeholder="Filter projects, lines, and machines…"
+                placeholder={t("mgmt.filterColumns")}
                 aria-label="Search the plant"
                 value={plantQuery}
                 onChange={(e) => setPlantQuery(e.target.value)}
               />
             </div>
             <div className="row mgmt-topbar-actions">
-              <Button size="sm" icon="target" onClick={() => setPlantGlobalOpen((o) => !o)}>Global targets</Button>
-              <Button size="sm" icon="settings" onClick={() => setPlantVocabOpen(true)}>Failure types</Button>
+              <Button size="sm" icon="target" onClick={() => setPlantGlobalOpen((o) => !o)}>{t("mgmt.globalTargets")}</Button>
+              <Button size="sm" icon="settings" onClick={() => setPlantVocabOpen(true)}>{t("mgmt.failureTypes")}</Button>
             </div>
           </div>
         ) : <div className="mgmt-topbar-spacer" />}
@@ -63,7 +65,7 @@ export default function Management({ section = "plant" }: { section?: MgmtSectio
               aria-current={section === s.key ? "page" : undefined}
             >
               <Icon name={s.icon} size={15} />
-              {s.label}
+              {t(s.labelId)}
             </Link>
           ))}
         </nav>
@@ -109,6 +111,7 @@ function Plant({
   vocabOpen: boolean;
   onCloseVocab: () => void;
 }) {
+  const { t } = useI18n();
   const [projects, setProjects] = useState<Project[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
@@ -174,7 +177,7 @@ function Plant({
         {/* ---- Projects ---- */}
         <section className="reg-col">
           <div className="reg-head">
-            <span className="reg-title">Projects</span>
+            <span className="reg-title">{t("mgmt.projects")}</span>
             <span className="reg-count">{visProjects.length}</span>
           </div>
           <div className="reg-list">
@@ -182,7 +185,7 @@ function Plant({
               <ColItem
                 key={p.id}
                 name={p.name}
-                count={`${lineCount(p)} lines`}
+                count={`${lineCount(p)} ${t("mgmt.lines").toLowerCase()}`}
                 selected={projId === p.id}
                 onSelect={() => { setProjId(p.id); setLineId(null); }}
                 onEdit={() => setEditingItem({ kind: "project", project: p })}
@@ -195,23 +198,23 @@ function Plant({
               />
             ))}
             {visProjects.length === 0 && <div className="reg-empty">No project matches.</div>}
-            <InlineAdd placeholder="+ project" onAdd={(name) => run(() => api.post("/api/catalogue/projects", { name }))} />
+            <InlineAdd labelId="mgmt.addProject" onAdd={(name) => run(() => api.post("/api/catalogue/projects", { name }))} />
           </div>
         </section>
 
         {/* ---- Lines ---- */}
         <section className="reg-col">
           <div className="reg-head">
-            <span className="reg-title">Lines</span>
+            <span className="reg-title">{t("mgmt.lines")}</span>
             <span className="reg-count">{projId ? visLines.length : "—"}</span>
           </div>
           <div className="reg-list">
-            {!projId && <div className="reg-empty">Select a project.</div>}
+            {!projId && <div className="reg-empty">{t("mgmt.selectProject")}</div>}
             {projId && visLines.map((l) => (
               <ColItem
                 key={l.id}
                 name={l.name}
-                count={`${machineCount(l)} mach.`}
+                count={`${machineCount(l)} ${t("mgmt.machines").toLowerCase()}`}
                 selected={lineId === l.id}
                 gapDot={!linesWithTarget.has(l.id)}
                 onSelect={() => setLineId(l.id)}
@@ -224,10 +227,10 @@ function Plant({
                 }}
               />
             ))}
-            {projId && visLines.length === 0 && <div className="reg-empty">No lines here yet.</div>}
+            {projId && visLines.length === 0 && <div className="reg-empty">{t("mgmt.noLines")}</div>}
             {projId && (
               <InlineAdd
-                placeholder="+ line"
+                labelId="mgmt.addLine"
                 onAdd={(name) => run(() => api.post("/api/catalogue/lines", { name, project_id: projId }))}
               />
             )}
@@ -237,18 +240,18 @@ function Plant({
         {/* ---- Machines ---- */}
         <section className="reg-col">
           <div className="reg-head">
-            <span className="reg-title">Machines</span>
+            <span className="reg-title">{t("mgmt.machines")}</span>
             <span className="reg-count">{lineId ? visMachines.length : "—"}</span>
           </div>
           <div className="reg-list">
-            {!lineId && <div className="reg-empty">Select a line.</div>}
+            {!lineId && <div className="reg-empty">{t("mgmt.selectLine")}</div>}
             {lineId && visMachines.map((m) => (
               <MachineColItem key={m.id} eq={m} onEdit={() => setEditingItem({ kind: "equipment", eq: m })} onRun={run} />
             ))}
-            {lineId && visMachines.length === 0 && <div className="reg-empty">No machines here yet.</div>}
+            {lineId && visMachines.length === 0 && <div className="reg-empty">{t("mgmt.noMachines")}</div>}
             {lineId && (
               <InlineAdd
-                placeholder="+ machine"
+                labelId="mgmt.addMachine"
                 onAdd={(name) =>
                   run(() => api.post("/api/catalogue/equipment", { name, line_id: lineId, n_shift: 3, h_shift: 7.67 }))
                 }
@@ -421,20 +424,22 @@ function EditScopeForm({
 }
 
 /** Ghost row that turns into an input on click — adding stays inline. */
-function InlineAdd({ placeholder, onAdd }: { placeholder: string; onAdd: (name: string) => void }) {
+function InlineAdd({ labelId, onAdd }: { labelId: MessageId; onAdd: (name: string) => void }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
+  const placeholder = t(labelId);
   if (!editing)
     return (
       <button className="tree-add" onClick={() => setEditing(true)}>
-        <Icon name="plus" size={13} /> {placeholder.replace("+ ", "Add ")}
+        <Icon name="plus" size={13} /> {placeholder}
       </button>
     );
   return (
     <div className="tree-add" style={{ cursor: "default" }}>
       <input
         autoFocus
-        placeholder={placeholder.replace("+ ", "New ") + " name"}
+        placeholder={placeholder}
         aria-label={placeholder}
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -463,6 +468,7 @@ function MachineDetails({
   onRun: (fn: () => Promise<unknown>) => void;
   onSaved?: () => void;
 }) {
+  const { t } = useI18n();
   const [f, setF] = useState({
     n_shift: String(eq.n_shift),
     h_shift: String(eq.h_shift),
@@ -487,15 +493,15 @@ function MachineDetails({
       <div className="insp-section">Machine</div>
       <div className="stack-sm">
         <div className="insp-grid-2">
-          <TextInput type="number" label="Shifts/day" value={f.n_shift} onChange={(e) => setF({ ...f, n_shift: e.target.value })} />
-          <TextInput type="number" step="0.01" label="Hours/shift" value={f.h_shift} onChange={(e) => setF({ ...f, h_shift: e.target.value })} />
+          <TextInput type="number" label={t("mgmt.shiftsDay")} value={f.n_shift} onChange={(e) => setF({ ...f, n_shift: e.target.value })} />
+          <TextInput type="number" step="0.01" label={t("mgmt.hoursShift")} value={f.h_shift} onChange={(e) => setF({ ...f, h_shift: e.target.value })} />
         </div>
-        <TextInput label="Serial №" value={f.serial_no} onChange={(e) => setF({ ...f, serial_no: e.target.value })} />
+        <TextInput label={t("mgmt.serial")} value={f.serial_no} onChange={(e) => setF({ ...f, serial_no: e.target.value })} />
         <div className="insp-grid-2">
-          <TextInput label="Manufacturer" value={f.manufacturer} onChange={(e) => setF({ ...f, manufacturer: e.target.value })} />
-          <TextInput label="Model" value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} />
+          <TextInput label={t("mgmt.manufacturer")} value={f.manufacturer} onChange={(e) => setF({ ...f, manufacturer: e.target.value })} />
+          <TextInput label={t("mgmt.model")} value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} />
         </div>
-        <Textarea label="Notes" rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+        <Textarea label={t("mgmt.notes")} rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
         <div className="row">
           <Button
             size="sm"
@@ -514,7 +520,7 @@ function MachineDetails({
               onSaved?.();
             }}
           >
-            Save machine
+            {t("mgmt.saveMachine")}
           </Button>
         </div>
         <TargetEditor scopeType="equipment" scopeId={eq.id} targets={targets} onRun={onRun} />
@@ -536,6 +542,7 @@ function TargetEditor({
   targets: KpiTarget[];
   onRun: (fn: () => Promise<unknown>) => void;
 }) {
+  const { t } = useI18n();
   const existing = targets.find(
     (t) => t.scope_type === scopeType && (scopeType === "global" ? true : t.scope_id === scopeId),
   );
@@ -564,7 +571,7 @@ function TargetEditor({
 
   return (
     <div>
-      <div className="insp-section">KPI targets — this scope</div>
+      <div className="insp-section">{t("mgmt.kpiTargets")}</div>
       <div className="stack-sm">
         <div className="insp-grid-4">
           <TextInput type="number" step="0.1" label="Availability ≥ %" value={f.availability}
@@ -578,17 +585,17 @@ function TargetEditor({
         </div>
         <div className="row">
           <Button size="sm" variant="primary" onClick={save}>
-            {existing ? "Update targets" : "Set targets"}
+            {existing ? t("mgmt.updateTargets") : t("mgmt.setTargets")}
           </Button>
           {existing && (
             <Button size="sm" variant="danger-outline"
               onClick={() => onRun(() => api.delete(`/api/kpi/targets/${existing.id}`))}>
-              Clear
+              {t("mgmt.clear")}
             </Button>
           )}
         </div>
         <p className="muted" style={{ fontSize: 11 }}>
-          Most specific scope wins: machine &gt; line &gt; project &gt; global.
+          {t("mgmt.scopeRule")}
         </p>
       </div>
     </div>

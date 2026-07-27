@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { api } from "../../api";
 import { LEVEL_TONE } from "../../components/RiskCard";
+import { useI18n } from "../../i18n";
 import type { AiReportFull, AiReportSummary, ReportChart } from "../../types";
 import {
   Button,
@@ -91,6 +92,7 @@ function NarrativeList({ title, items }: { title: string; items?: string[] }) {
 type ProjectRow = AiReportFull["data"]["per_project"][number];
 
 function ReportDetail({ id, onBack }: { id: number; onBack: () => void }) {
+  const { t } = useI18n();
   const [report, setReport] = useState<AiReportFull | null>(null);
   const [error, setError] = useState("");
 
@@ -122,13 +124,13 @@ function ReportDetail({ id, onBack }: { id: number; onBack: () => void }) {
     <>
       <div className="toolbar" style={{ justifyContent: "space-between" }}>
         <span className="badge-cluster">
-          <Pill tone="brand">Week {report.cw} · {report.year}</Pill>
+          <Pill tone="brand">{t("reports.week", { cw: report.cw, year: report.year })}</Pill>
           <span className="muted">
             generated {new Date(report.created_at).toLocaleString()}
             {report.status === "complete" ? ` · narrative by ${report.model}` : " · data only"}
           </span>
         </span>
-        <Button icon="chevronLeft" onClick={onBack}>All reports</Button>
+        <Button icon="chevronLeft" onClick={onBack}>{t("reports.allReports")}</Button>
       </div>
 
       {/* Headline numbers — straight from the data blob. */}
@@ -172,9 +174,9 @@ function ReportDetail({ id, onBack }: { id: number; onBack: () => void }) {
         <Card title="Summary" subtitle="Written by the AI around the figures above">
           <div className="stack">
             {n.executive_summary && <p>{n.executive_summary}</p>}
-            <NarrativeList title="Went well" items={n.highlights} />
-            <NarrativeList title="Needs attention" items={n.concerns} />
-            <NarrativeList title="Recommended actions" items={n.recommendations} />
+            <NarrativeList title={t("reports.wentWell")} items={n.highlights} />
+            <NarrativeList title={t("reports.needsAttention")} items={n.concerns} />
+            <NarrativeList title={t("reports.recommended")} items={n.recommendations} />
           </div>
         </Card>
       )}
@@ -186,7 +188,7 @@ function ReportDetail({ id, onBack }: { id: number; onBack: () => void }) {
 
       {/* Per-project table. */}
       {d.per_project.length > 0 && (
-        <Card title="KPIs per project">
+        <Card title={t("reports.perProject")}>
           <DataTable columns={projectColumns} rows={d.per_project} rowKey={(r) => r.scope_id} />
         </Card>
       )}
@@ -208,6 +210,7 @@ function ReportDetail({ id, onBack }: { id: number; onBack: () => void }) {
 }
 
 export default function Reports() {
+  const { t } = useI18n();
   const [reports, setReports] = useState<AiReportSummary[]>([]);
   const [openId, setOpenId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -240,7 +243,7 @@ export default function Reports() {
         subtitle="Generated every Monday for the week that ended — data computed by the platform's tools, narrative by the AI"
         actions={
           <Button variant="primary" icon="spark" onClick={generate} disabled={busy}>
-            {busy ? "Generating… (up to ~30 s)" : "Generate for last week"}
+            {busy ? t("reports.generating") : t("reports.generate")}
           </Button>
         }
       />
@@ -251,7 +254,7 @@ export default function Reports() {
         <Card>
           <EmptyState
             icon={<Icon name="doc" size={30} />}
-            title="No reports yet"
+            title={t("reports.none")}
             hint="The first report appears automatically next Monday — or press “Generate for last week” now."
           />
         </Card>
@@ -261,11 +264,11 @@ export default function Reports() {
             <button key={r.id} className="report-card card" onClick={() => setOpenId(r.id)}>
               <div className="card-head">
                 <div className="card-head-text">
-                  <h2>Week {r.cw} · {r.year}</h2>
+                  <h2>{t("reports.week", { cw: r.cw, year: r.year })}</h2>
                 </div>
                 <div className="card-head-actions">
                   <Pill tone={r.status === "complete" ? "success" : "neutral"}>
-                    {r.status === "complete" ? "AI narrative" : "data only"}
+                    {r.status === "complete" ? t("reports.aiNarrative") : t("reports.dataOnly")}
                   </Pill>
                 </div>
               </div>

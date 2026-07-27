@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useI18n, type MessageId } from "../i18n";
 import { Icon, type IconName } from "./icons";
 import Logo from "./Logo";
 import { useTheme } from "./theme";
 
 export interface DockItemDef {
   to: string;
-  label: string;
+  /** Translation id — the dock renders it in the active language. */
+  labelId: MessageId;
   icon: IconName;
   /** Extra paths that light this item up (e.g. /risk under Dashboard). */
   match?: string[];
@@ -33,6 +35,7 @@ export default function Dock({
 }) {
   const { pathname } = useLocation();
   const { theme, toggle } = useTheme();
+  const { t, lang, setLang } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const userRef = useRef<HTMLDivElement>(null);
 
@@ -74,7 +77,7 @@ export default function Dock({
               aria-current={active ? "page" : undefined}
             >
               <Icon name={item.icon} size={20} />
-              <span>{item.label}</span>
+              <span>{t(item.labelId)}</span>
             </Link>
           );
         })}
@@ -89,14 +92,23 @@ export default function Dock({
                 <span className="dock-menu-sub">{userSub}</span>
               </div>
               <Link className="dock-menu-item" role="menuitem" to="/profile">
-                <Icon name="user" size={16} /> Profile
+                <Icon name="user" size={16} /> {t("menu.profile")}
               </Link>
               <button className="dock-menu-item" role="menuitem" onClick={toggle}>
                 <Icon name={theme === "dark" ? "sun" : "moon"} size={16} />
-                {theme === "dark" ? "Light mode" : "Dark mode"}
+                {t(theme === "dark" ? "menu.lightMode" : "menu.darkMode")}
+              </button>
+              {/* The label names the language you switch TO, so it reads as an
+                  action in whichever language is currently active. */}
+              <button
+                className="dock-menu-item"
+                role="menuitem"
+                onClick={() => setLang(lang === "fr" ? "en" : "fr")}
+              >
+                <Icon name="globe" size={16} /> {t("menu.language")}
               </button>
               <button className="dock-menu-item danger" role="menuitem" onClick={onLogout}>
-                <Icon name="logout" size={16} /> Log out
+                <Icon name="logout" size={16} /> {t("menu.logout")}
               </button>
             </div>
           )}
