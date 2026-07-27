@@ -29,23 +29,54 @@ const SECTIONS: { key: MgmtSection; to: string; label: string; icon: IconName }[
 ];
 
 export default function Management({ section = "plant" }: { section?: MgmtSection }) {
+  const [plantQuery, setPlantQuery] = useState("");
+  const [plantGlobalOpen, setPlantGlobalOpen] = useState(false);
+  const [plantVocabOpen, setPlantVocabOpen] = useState(false);
+
   return (
     <>
-      <nav className="mgmt-nav" aria-label="Management sections">
-        {SECTIONS.map((s) => (
-          <Link
-            key={s.key}
-            to={s.to}
-            className={"mgmt-nav-item" + (section === s.key ? " active" : "")}
-            aria-current={section === s.key ? "page" : undefined}
-          >
-            <Icon name={s.icon} size={15} />
-            {s.label}
-          </Link>
-        ))}
-      </nav>
+      <div className="mgmt-header-row">
+        {section === "plant" ? (
+          <div className="mgmt-topbar">
+            <div className="room-search mgmt-topbar-search">
+              <Icon name="search" size={18} />
+              <input
+                placeholder="Filter projects, lines, and machines…"
+                aria-label="Search the plant"
+                value={plantQuery}
+                onChange={(e) => setPlantQuery(e.target.value)}
+              />
+            </div>
+            <div className="row mgmt-topbar-actions">
+              <Button size="sm" icon="target" onClick={() => setPlantGlobalOpen((o) => !o)}>Global targets</Button>
+              <Button size="sm" icon="settings" onClick={() => setPlantVocabOpen(true)}>Failure types</Button>
+            </div>
+          </div>
+        ) : <div className="mgmt-topbar-spacer" />}
 
-      {section === "plant" && <Plant />}
+        <nav className="mgmt-nav" aria-label="Management sections">
+          {SECTIONS.map((s) => (
+            <Link
+              key={s.key}
+              to={s.to}
+              className={"mgmt-nav-item" + (section === s.key ? " active" : "")}
+              aria-current={section === s.key ? "page" : undefined}
+            >
+              <Icon name={s.icon} size={15} />
+              {s.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      {section === "plant" && (
+        <Plant
+          q={plantQuery}
+          globalOpen={plantGlobalOpen}
+          vocabOpen={plantVocabOpen}
+          onCloseVocab={() => setPlantVocabOpen(false)}
+        />
+      )}
       {section === "users" && <Users />}
       {section === "data" && <DataSection />}
       {section === "reports" && <Reports />}
@@ -62,18 +93,31 @@ export default function Management({ section = "plant" }: { section?: MgmtSectio
    panel directly under that row inside its column.
    ================================================================ */
 
-function Plant() {
+type PlantEditItem =
+  | { kind: "project"; project: Project }
+  | { kind: "line"; line: Line }
+  | { kind: "equipment"; eq: Equipment };
+
+function Plant({
+  q,
+  globalOpen,
+  vocabOpen,
+  onCloseVocab,
+}: {
+  q: string;
+  globalOpen: boolean;
+  vocabOpen: boolean;
+  onCloseVocab: () => void;
+}) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [targets, setTargets] = useState<KpiTarget[]>([]);
   const [error, setError] = useState("");
 
-  const [q, setQ] = useState("");
   const [projId, setProjId] = useState<number | null>(null);
   const [lineId, setLineId] = useState<number | null>(null);
-  const [vocabOpen, setVocabOpen] = useState(false);
-  const [globalOpen, setGlobalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<PlantEditItem | null>(null);
 
   const load = useCallback(() => {
     api.get<Project[]>("/api/catalogue/projects").then(setProjects).catch((e) => setError(e.message));
@@ -106,40 +150,24 @@ function Plant() {
   const linesWithTarget = new Set(
     targets.filter((t) => t.scope_type === "line" && t.scope_id != null).map((t) => t.scope_id as number),
   );
-  const linesNoTarget = lines.filter((l) => !linesWithTarget.has(l.id)).length;
-  const activeMachines = equipment.filter((e) => e.is_active).length;
-  const retiredMachines = equipment.length - activeMachines;
 
   return (
     <div className="stack" style={{ gap: "var(--space-3)" }}>
-      <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-        <div className="room-search" style={{ maxWidth: 420, flex: 1 }}>
-          <Icon name="search" size={18} />
-          <input
-            placeholder="Filter the columns…"
-            aria-label="Search the plant"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
-        <div className="row">
-          <span className="tree-summary" style={{ padding: 0 }}>
-            {projects.length} project{projects.length === 1 ? "" : "s"} · {lines.length} line{lines.length === 1 ? "" : "s"} ·{" "}
-            {activeMachines} machine{activeMachines === 1 ? "" : "s"}
-            {retiredMachines > 0 ? ` · ${retiredMachines} retired` : ""}
-            {linesNoTarget > 0 ? ` · ${linesNoTarget} line${linesNoTarget > 1 ? "s" : ""} w/o target` : ""}
-          </span>
-          <Button size="sm" icon="target" onClick={() => setGlobalOpen((o) => !o)}>Global targets</Button>
-          <Button size="sm" icon="settings" onClick={() => setVocabOpen(true)}>Failure types</Button>
-        </div>
-      </div>
-
       {error && <div className="error">{error}</div>}
 
       {globalOpen && (
         <Card padding="sm">
           <TargetEditor scopeType="global" scopeId={null} targets={targets} onRun={run} />
         </Card>
+      )}
+
+      {editingItem && (
+        <EditPlantItemModal
+          item={editingItem}
+          targets={targets}
+          onClose={() => setEditingItem(null)}
+          onRun={run}
+        />
       )}
 
       <div className="cat-cols">
@@ -157,17 +185,13 @@ function Plant() {
                 count={`${lineCount(p)} lines`}
                 selected={projId === p.id}
                 onSelect={() => { setProjId(p.id); setLineId(null); }}
-                targets={targets}
-                scopeType="project"
-                scopeId={p.id}
-                onRename={(name) => run(() => api.patch(`/api/catalogue/projects/${p.id}`, { name }))}
+                onEdit={() => setEditingItem({ kind: "project", project: p })}
                 onDelete={() => {
                   if (window.confirm(`Delete project "${p.name}" and everything under it?`)) {
                     run(() => api.delete(`/api/catalogue/projects/${p.id}`));
                     if (projId === p.id) { setProjId(null); setLineId(null); }
                   }
                 }}
-                onRun={run}
               />
             ))}
             {visProjects.length === 0 && <div className="reg-empty">No project matches.</div>}
@@ -191,17 +215,13 @@ function Plant() {
                 selected={lineId === l.id}
                 gapDot={!linesWithTarget.has(l.id)}
                 onSelect={() => setLineId(l.id)}
-                targets={targets}
-                scopeType="line"
-                scopeId={l.id}
-                onRename={(name) => run(() => api.patch(`/api/catalogue/lines/${l.id}`, { name }))}
+                onEdit={() => setEditingItem({ kind: "line", line: l })}
                 onDelete={() => {
                   if (window.confirm(`Delete line "${l.name}" and its machines?`)) {
                     run(() => api.delete(`/api/catalogue/lines/${l.id}`));
                     if (lineId === l.id) setLineId(null);
                   }
                 }}
-                onRun={run}
               />
             ))}
             {projId && visLines.length === 0 && <div className="reg-empty">No lines here yet.</div>}
@@ -223,7 +243,7 @@ function Plant() {
           <div className="reg-list">
             {!lineId && <div className="reg-empty">Select a line.</div>}
             {lineId && visMachines.map((m) => (
-              <MachineColItem key={m.id} eq={m} targets={targets} onRun={run} />
+              <MachineColItem key={m.id} eq={m} onEdit={() => setEditingItem({ kind: "equipment", eq: m })} onRun={run} />
             ))}
             {lineId && visMachines.length === 0 && <div className="reg-empty">No machines here yet.</div>}
             {lineId && (
@@ -238,7 +258,7 @@ function Plant() {
         </section>
       </div>
 
-      {vocabOpen && <FailureTypesModal onClose={() => setVocabOpen(false)} />}
+      {vocabOpen && <FailureTypesModal onClose={onCloseVocab} />}
     </div>
   );
 }
@@ -251,55 +271,31 @@ function ColItem({
   selected,
   gapDot = false,
   onSelect,
-  targets,
-  scopeType,
-  scopeId,
-  onRename,
+  onEdit,
   onDelete,
-  onRun,
 }: {
   name: string;
   count: string;
   selected: boolean;
   gapDot?: boolean;
   onSelect: () => void;
-  targets: KpiTarget[];
-  scopeType: KpiTarget["scope_type"];
-  scopeId: number;
-  onRename: (name: string) => void;
+  onEdit: () => void;
   onDelete: () => void;
-  onRun: (fn: () => Promise<unknown>) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [targetsOpen, setTargetsOpen] = useState(false);
-
   return (
     <div>
       <div className={"outline-row col-row" + (selected ? " selected" : "")} onClick={onSelect} role="button" tabIndex={0}
         onKeyDown={(e) => { if (e.key === "Enter") onSelect(); }}>
-        {editing ? (
-          <RowRename name={name} onSave={(v) => { onRename(v); setEditing(false); }} onCancel={() => setEditing(false)} />
-        ) : (
-          <>
-            <span className="outline-name">{name}</span>
-            {gapDot && <span className="gap-dot" title="No KPI target set for this line" />}
-            <span className="outline-count">{count}</span>
-            <span className="outline-actions" onClick={(e) => e.stopPropagation()}>
-              <Button size="sm" variant="ghost" icon="target" iconOnly aria-label="KPI targets" title="KPI targets"
-                onClick={() => setTargetsOpen((o) => !o)} />
-              <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Rename" title="Rename"
-                onClick={() => setEditing(true)} />
-              <Button size="sm" variant="ghost" icon="trash" iconOnly aria-label="Delete" title="Delete"
-                onClick={onDelete} />
-            </span>
-          </>
-        )}
+        <span className="outline-name">{name}</span>
+        {gapDot && <span className="gap-dot" title="No KPI target set for this line" />}
+        <span className="outline-count">{count}</span>
+        <span className="outline-actions" onClick={(e) => e.stopPropagation()}>
+          <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Edit" title="Edit"
+            onClick={onEdit} />
+          <Button size="sm" variant="ghost" icon="trash" iconOnly aria-label="Delete" title="Delete"
+            onClick={onDelete} />
+        </span>
       </div>
-      {targetsOpen && (
-        <div className="outline-panel">
-          <TargetEditor scopeType={scopeType} scopeId={scopeId} targets={targets} onRun={onRun} />
-        </div>
-      )}
     </div>
   );
 }
@@ -308,16 +304,13 @@ function ColItem({
  *  machine form under the row; retire/reactivate inline. */
 function MachineColItem({
   eq,
-  targets,
+  onEdit,
   onRun,
 }: {
   eq: Equipment;
-  targets: KpiTarget[];
+  onEdit: () => void;
   onRun: (fn: () => Promise<unknown>) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [targetsOpen, setTargetsOpen] = useState(false);
-
   return (
     <div>
       <div className={"outline-row col-row" + (eq.is_active ? "" : " inactive")}>
@@ -326,10 +319,8 @@ function MachineColItem({
         <span className="outline-count">{eq.n_shift}×{eq.h_shift}h</span>
         {!eq.is_active && <Pill tone="danger">retired</Pill>}
         <span className="outline-actions">
-          <Button size="sm" variant="ghost" icon="target" iconOnly aria-label="KPI targets" title="KPI targets"
-            onClick={() => setTargetsOpen((o) => !o)} />
           <Button size="sm" variant="ghost" icon="edit" iconOnly aria-label="Edit machine" title="Edit machine"
-            onClick={() => setEditing((o) => !o)} />
+            onClick={onEdit} />
           <Button
             size="sm"
             variant="ghost"
@@ -347,16 +338,84 @@ function MachineColItem({
           />
         </span>
       </div>
-      {editing && (
-        <div className="outline-panel">
-          <MachineDetails eq={eq} onRun={onRun} onSaved={() => setEditing(false)} />
-        </div>
-      )}
-      {targetsOpen && (
-        <div className="outline-panel">
-          <TargetEditor scopeType="equipment" scopeId={eq.id} targets={targets} onRun={onRun} />
-        </div>
-      )}
+    </div>
+  );
+}
+
+function EditPlantItemModal({
+  item,
+  targets,
+  onClose,
+  onRun,
+}: {
+  item: PlantEditItem;
+  targets: KpiTarget[];
+  onClose: () => void;
+  onRun: (fn: () => Promise<unknown>) => void;
+}) {
+  if (item.kind === "equipment") {
+    return (
+      <Modal maxWidth={720} title="Edit machine" subtitle="Update machine details and KPI targets in one place." onClose={onClose}>
+        <MachineDetails eq={item.eq} targets={targets} onRun={onRun} onSaved={onClose} />
+      </Modal>
+    );
+  }
+
+  const scopeType = item.kind;
+  const scopeId = item.kind === "project" ? item.project.id : item.line.id;
+  const name = item.kind === "project" ? item.project.name : item.line.name;
+
+  return (
+    <Modal maxWidth={720} title={`Edit ${item.kind}`} subtitle="Rename the scope and adjust its KPI targets without editing the table." onClose={onClose}>
+      <EditScopeForm
+        scopeType={scopeType}
+        scopeId={scopeId}
+        initialName={name}
+        targets={targets}
+        onRun={onRun}
+        onClose={onClose}
+      />
+    </Modal>
+  );
+}
+
+function EditScopeForm({
+  scopeType,
+  scopeId,
+  initialName,
+  targets,
+  onRun,
+  onClose,
+}: {
+  scopeType: "project" | "line";
+  scopeId: number;
+  initialName: string;
+  targets: KpiTarget[];
+  onRun: (fn: () => Promise<unknown>) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(initialName);
+
+  useEffect(() => {
+    setName(initialName);
+  }, [initialName, scopeId, scopeType]);
+
+  const save = () =>
+    onRun(async () => {
+      const path = scopeType === "project" ? `/api/catalogue/projects/${scopeId}` : `/api/catalogue/lines/${scopeId}`;
+      await api.patch(path, { name: name.trim() });
+      onClose();
+    });
+
+  return (
+    <div className="stack-sm">
+      <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      <TargetEditor scopeType={scopeType} scopeId={scopeId} targets={targets} onRun={onRun} />
+      <div className="row-end">
+        <Button variant="primary" disabled={!name.trim() || name.trim() === initialName} onClick={save}>
+          Save changes
+        </Button>
+      </div>
     </div>
   );
 }
@@ -393,45 +452,14 @@ function InlineAdd({ placeholder, onAdd }: { placeholder: string; onAdd: (name: 
   );
 }
 
-/** Inline rename box shared by project/line rows — replaces the name with an
- *  input + Save/Cancel right in place, no navigation, no side panel. */
-function RowRename({
-  name: initial,
-  onSave,
-  onCancel,
-}: {
-  name: string;
-  onSave: (name: string) => void;
-  onCancel: () => void;
-}) {
-  const [name, setName] = useState(initial);
-  return (
-    <>
-      <input
-        className="outline-edit-input"
-        autoFocus
-        value={name}
-        aria-label="Rename"
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && name.trim()) onSave(name.trim());
-          if (e.key === "Escape") onCancel();
-        }}
-      />
-      <Button size="sm" disabled={!name.trim() || name.trim() === initial} onClick={() => onSave(name.trim())}>
-        Save
-      </Button>
-      <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
-    </>
-  );
-}
-
 function MachineDetails({
   eq,
+  targets,
   onRun,
   onSaved,
 }: {
   eq: Equipment;
+  targets: KpiTarget[];
   onRun: (fn: () => Promise<unknown>) => void;
   onSaved?: () => void;
 }) {
@@ -489,6 +517,7 @@ function MachineDetails({
             Save machine
           </Button>
         </div>
+        <TargetEditor scopeType="equipment" scopeId={eq.id} targets={targets} onRun={onRun} />
       </div>
     </div>
   );
