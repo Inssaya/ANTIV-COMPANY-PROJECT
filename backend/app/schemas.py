@@ -515,6 +515,13 @@ class GenerateSyntheticIn(BaseModel):
     months: int = Field(default=24, ge=1, le=48)
     seed: int = 42
     force: bool = False  # allow generating even if the DB already holds data
+    # Optional plant shape. Left unset, the generator builds its reference plant
+    # (40-60 machines); set them to pin an exact demo layout and volume.
+    n_projects: int | None = Field(default=None, ge=1, le=20)
+    lines_per_project: int | None = Field(default=None, ge=1, le=50)
+    equipment_per_line: int | None = Field(default=None, ge=1, le=200)
+    n_technicians: int = Field(default=6, ge=1, le=50)
+    target_interventions: int | None = Field(default=None, ge=1, le=200_000)
 
 
 class GenerateSyntheticOut(BaseModel):

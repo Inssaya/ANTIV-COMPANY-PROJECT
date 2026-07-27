@@ -27,3 +27,7 @@ backups/
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
 models/
+
+# Full synthetic workbook: regenerate via POST /api/predictions/generate-synthetic.
+# Only the trimmed sample is tracked.
+Synthetic_Maintenance_Data_24months.xlsx

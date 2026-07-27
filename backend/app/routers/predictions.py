@@ -376,5 +376,14 @@ def generate_synthetic(payload: GenerateSyntheticIn, _: AdminUser, db: DbSession
             "Database already contains data. Pass force=true to generate synthetic data anyway "
             "(this mixes synthetic with existing records).",
         )
-    summary = generate(db, months=payload.months, seed=payload.seed)
+    summary = generate(
+        db,
+        months=payload.months,
+        seed=payload.seed,
+        n_projects=payload.n_projects,
+        lines_per_project=payload.lines_per_project,
+        equipment_per_line=payload.equipment_per_line,
+        n_technicians=payload.n_technicians,
+        target_interventions=payload.target_interventions,
+    )
     return GenerateSyntheticOut(**vars(summary))
