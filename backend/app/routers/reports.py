@@ -9,11 +9,13 @@ from datetime import date, datetime
 
 from pydantic import BaseModel
 
+from ..ai.pdf import render_report_pdf
 from ..ai.report import generate_report
 from ..deps import AdminUser, DbSession
 from ..models import AiReport
 
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import Response
 from sqlalchemy import select
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
@@ -69,6 +71,23 @@ def get_report(report_id: int, _: AdminUser, db: DbSession) -> ReportOut:
     if r is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
     return _full(r)
+
+
+@router.get("/{report_id}/pdf")
+def get_report_pdf(report_id: int, _: AdminUser, db: DbSession) -> Response:
+    """The report as a PDF, laid out from the stored figures and narrative —
+    nothing is recomputed, so a download months later matches what was
+    generated at the time."""
+    r = db.get(AiReport, report_id)
+    if r is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
+    pdf = render_report_pdf(r)
+    filename = f"weekly-report-{r.year}-W{r.cw:02d}.pdf"
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post("/generate", response_model=ReportOut)

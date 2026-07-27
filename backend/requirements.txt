@@ -10,6 +10,8 @@ bcrypt==4.0.1
 PyJWT==2.10.1
 python-multipart==0.0.20
 openpyxl==3.1.5
+# Weekly report PDFs are laid out server-side (no headless browser in the image).
+reportlab==4.2.5
 # Predictive Maintenance Module (Level 1 statistical + Level 2 ML). CPU-only,
 # Python 3.11 — no GPU (NFR-08). APScheduler drives the nightly scoring job.
 numpy==2.1.3

@@ -130,7 +130,16 @@ function ReportDetail({ id, onBack }: { id: number; onBack: () => void }) {
             {report.status === "complete" ? ` · narrative by ${report.model}` : " · data only"}
           </span>
         </span>
-        <Button icon="chevronLeft" onClick={onBack}>{t("reports.allReports")}</Button>
+        <span className="row">
+          <Button
+            variant="primary"
+            icon="download"
+            onClick={() => api.download(`/api/reports/${id}/pdf`, `weekly-report-${report.year}-W${String(report.cw).padStart(2, "0")}.pdf`)}
+          >
+            {t("reports.downloadPdf")}
+          </Button>
+          <Button icon="chevronLeft" onClick={onBack}>{t("reports.allReports")}</Button>
+        </span>
       </div>
 
       {/* Headline numbers — straight from the data blob. */}
@@ -260,8 +269,22 @@ export default function Reports() {
         </Card>
       ) : (
         <div className="grid grid-tiles">
+          {/* Each card is a div rather than a button: it is clickable, but it
+              carries its own Download action and a button cannot nest one. */}
           {reports.map((r) => (
-            <button key={r.id} className="report-card card" onClick={() => setOpenId(r.id)}>
+            <div
+              key={r.id}
+              className="report-card card"
+              role="button"
+              tabIndex={0}
+              onClick={() => setOpenId(r.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setOpenId(r.id);
+                }
+              }}
+            >
               <div className="card-head">
                 <div className="card-head-text">
                   <h2>{t("reports.week", { cw: r.cw, year: r.year })}</h2>
@@ -276,7 +299,21 @@ export default function Reports() {
                 {r.period_start} → {r.period_end}
                 <br />generated {new Date(r.created_at).toLocaleDateString()}
               </p>
-            </button>
+              <div className="row" onClick={(e) => e.stopPropagation()}>
+                <Button
+                  size="sm"
+                  icon="download"
+                  onClick={() =>
+                    api.download(
+                      `/api/reports/${r.id}/pdf`,
+                      `weekly-report-${r.year}-W${String(r.cw).padStart(2, "0")}.pdf`,
+                    )
+                  }
+                >
+                  {t("reports.downloadPdf")}
+                </Button>
+              </div>
+            </div>
           ))}
         </div>
       )}
