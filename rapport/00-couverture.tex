@@ -1,0 +1,107 @@
+%=======================================================================
+%  PAGE DE GARDE
+%=======================================================================
+\thispagestyle{empty}
+\pagenumbering{arabic}
+
+\begingroup
+\singlespacing
+\setlength{\parskip}{0pt}
+\begin{center}
+
+%---- Bandeau des logos -------------------------------------------------
+\begin{minipage}[c]{0.46\textwidth}
+  \centering
+  \IfFileExists{figures/logo_emsi.png}
+    {\includegraphics[height=2.2cm,keepaspectratio]{figures/logo_emsi.png}}
+    {\begin{tikzpicture}
+       \draw[dashed,color=rule,fill=bandsoft] (0,0) rectangle (5.2,2.2);
+       \node[align=center] at (2.6,1.1)
+         {{\sffamily\footnotesize\color{inksoft}LOGO EMSI}\\[2pt]
+          {\ttfamily\scriptsize\color{inkfaint}figures/logo\_emsi.png}};
+     \end{tikzpicture}}
+\end{minipage}
+\hfill
+\begin{minipage}[c]{0.46\textwidth}
+  \centering
+  \IfFileExists{figures/logo_aptiv.png}
+    {\includegraphics[height=2.2cm,keepaspectratio]{figures/logo_aptiv.png}}
+    {\begin{tikzpicture}
+       \draw[dashed,color=rule,fill=bandsoft] (0,0) rectangle (5.2,2.2);
+       \node[align=center] at (2.6,1.1)
+         {{\sffamily\footnotesize\color{inksoft}LOGO APTIV}\\[2pt]
+          {\ttfamily\scriptsize\color{inkfaint}figures/logo\_aptiv.png}};
+     \end{tikzpicture}}
+\end{minipage}
+
+\vspace{0.55cm}
+{\color{rule}\hrule height 1pt}
+\vspace{0.35cm}
+
+{\sffamily\small\color{inksoft}
+ÉCOLE MAROCAINE DES SCIENCES DE L'INGÉNIEUR\\[2pt]
+Filière Génie Informatique et Réseaux\\[2pt]
+Option : Intelligence Artificielle et Data Science}
+
+\vspace{0.35cm}
+{\color{rule}\hrule height 1pt}
+
+\vspace{1.05cm}
+
+{\sffamily\normalsize\color{inksoft} RAPPORT DE STAGE TECHNIQUE}
+
+\vspace{0.4cm}
+{\sffamily\small\color{inkfaint} Quatrième année du cycle d'ingénieur --- Groupe G2}
+
+\vspace{0.95cm}
+
+{\sffamily\bfseries\LARGE
+Conception et réalisation d'une plateforme\\[6pt]
+de gestion des interventions de maintenance\\[6pt]
+et de maintenance prédictive assistée par IA}
+
+\vspace{0.7cm}
+
+{\sffamily\large\color{inksoft}
+Digitalisation du processus de saisie des interventions,\\
+du calcul automatique des KPI et de l'anticipation des pannes}
+
+\vspace{1.1cm}
+
+\begin{minipage}[t]{0.46\textwidth}
+  \raggedright
+  {\sffamily\small\color{inksoft}\textbf{Réalisé par :}}\\[4pt]
+  {\sffamily\large\textbf{Yassine SINIF}}\\[2pt]
+  {\sffamily\small\color{inksoft}4\textsuperscript{e} année --- GI/Réseaux --- IA \& Data Science}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.46\textwidth}
+  \raggedright
+  {\sffamily\small\color{inksoft}\textbf{Encadrement :}}\\[4pt]
+  {\sffamily\small\color{inksoft}Encadrant industriel (Aptiv Tanger) :}\\
+  {\sffamily\normalsize\textbf{\dotfill}}\\[4pt]
+  {\sffamily\small\color{inksoft}Encadrant pédagogique (EMSI) :}\\
+  {\sffamily\normalsize\textbf{\dotfill}}
+\end{minipage}
+
+\vspace{1.0cm}
+
+{\sffamily\small\color{inksoft}\textbf{Organisme d'accueil}}\\[4pt]
+{\sffamily\large\textbf{APTIV --- Site de Tanger, Maroc}}\\[4pt]
+{\sffamily\small\color{inksoft} Département Maintenance}
+
+\vspace{0.7cm}
+
+{\sffamily\small\color{inksoft} Durée du stage : \textbf{six (6) semaines}}\\[3pt]
+{\sffamily\small\color{inksoft} Période : du \dotfill\ au \dotfill}
+
+\vfill
+
+{\color{rule}\hrule height 0.6pt}
+\vspace{0.25cm}
+{\sffamily\footnotesize\color{inkfaint} Année universitaire 2025 --- 2026}
+
+\end{center}
+\endgroup
+
+\clearpage

@@ -1,0 +1,348 @@
+%=======================================================================
+%  PAGES LIMINAIRES
+%=======================================================================
+
+%-------------------------------------------------- DEDICACES
+\liminaire{Dédicaces}
+
+\vspace{1.2cm}
+\begin{center}
+\begin{minipage}{0.82\textwidth}
+\itshape\large
+
+\vspace{0.6cm}
+À mes parents,\\
+qui ont fait de mes études leur propre combat, et dont la patience
+et les sacrifices silencieux sont la véritable matière de ce travail.
+
+\vspace{0.9cm}
+À ma famille,\\
+pour un soutien qui ne s'est jamais mesuré ni négocié.
+
+\vspace{0.9cm}
+À mes enseignants de l'EMSI,\\
+qui m'ont appris qu'une compétence technique ne vaut que par la rigueur
+et l'honnêteté avec lesquelles on l'exerce.
+
+\vspace{0.9cm}
+À mes amis et à mes camarades de la filière,\\
+pour les nuits de travail partagées et pour l'émulation qui,
+plus que tout cours, pousse à aller plus loin.
+
+\vspace{0.9cm}
+À l'équipe Maintenance d'Aptiv Tanger,\\
+qui m'a ouvert son atelier, son quotidien et ses difficultés
+avec une confiance que j'espère avoir méritée.
+
+\end{minipage}
+\end{center}
+
+\clearpage
+
+%-------------------------------------------------- REMERCIEMENTS
+\liminaire{Remerciements}
+
+Avant d'exposer le travail réalisé durant ces six semaines de stage, je tiens à
+exprimer ma reconnaissance à toutes les personnes sans lesquelles ce projet
+n'aurait ni existé, ni abouti.
+
+Je remercie tout d'abord la société \textbf{Aptiv} de m'avoir accueilli au sein
+de son site de \textbf{Tanger} et de m'avoir donné accès à un environnement
+industriel réel, avec ses contraintes, ses urgences et ses exigences de qualité.
+Travailler sur un sujet directement issu du terrain, et non sur un cas d'école,
+a été la dimension la plus formatrice de ce stage.
+
+J'adresse mes remerciements les plus sincères à mon \textbf{encadrant industriel}
+au sein du département Maintenance, pour la confiance qu'il m'a accordée dès les
+premiers jours, pour la clarté avec laquelle il m'a exposé le besoin, et pour la
+disponibilité dont il a fait preuve tout au long du stage, malgré une charge
+opérationnelle permanente.
+
+Ma gratitude va tout particulièrement à l'ensemble de l'\textbf{équipe
+Maintenance} --- techniciens, chefs d'équipe (\emph{team leaders}) et
+responsables. Ce sont eux qui ont pris le temps de m'expliquer, feuille
+d'intervention à la main, comment une panne est réellement constatée, traitée,
+notée et transmise d'une équipe à l'autre. Ce sont eux, également, qui ont
+formulé les problèmes que ce projet tente de résoudre. Une grande partie de ce
+qui figure dans ce rapport n'est que la transcription, en langage logiciel, de
+ce qu'ils m'ont décrit en langage métier.
+
+Je remercie chaleureusement le corps professoral de l'\textbf{École Marocaine des
+Sciences de l'Ingénieur (EMSI)}, et en particulier mon \textbf{encadrant
+pédagogique}, pour l'accompagnement méthodologique et pour les enseignements en
+génie logiciel, en bases de données, en apprentissage automatique et en science
+des données, dont ce projet est une mise en application directe.
+
+Enfin, je remercie ma famille et mes amis pour leur soutien constant, ainsi que
+toutes les personnes qui, de près ou de loin, ont contribué à la réussite de ce
+stage.
+
+\clearpage
+
+%-------------------------------------------------- RESUME
+\liminaire{Résumé}
+
+Le département Maintenance du site Aptiv de Tanger enregistre chaque panne
+machine sur des \emph{feuilles d'intervention} papier, ensuite recopiées dans des
+classeurs Excel enrichis de macros VBA. Chaque semaine, les indicateurs de
+performance --- disponibilité, \emph{MTTR}, \emph{MTBF}, taux d'arrêt --- sont
+reconstruits manuellement à partir de ces fichiers. Ce processus est lent,
+coûteux en temps d'encadrement, et surtout peu fiable : noms d'équipements
+incohérents, formats de dates hétérogènes, lignes vides ou corrompues, feuilles
+d'agrégation dupliquées. Il en résulte une double perte : les techniciens
+consacrent du temps à de la saisie plutôt qu'à la réparation, et les responsables
+pilotent avec des chiffres tardifs et discutables. La planification de la
+maintenance préventive, faute de modèle de fiabilité, repose alors largement sur
+l'expérience individuelle et l'intuition.
+
+Ce projet de stage consiste à concevoir et réaliser une \textbf{plateforme web
+centralisée et multi-utilisateurs} qui remplace intégralement ce processus. Les
+techniciens y déclarent leurs interventions depuis un poste ou un téléphone du
+réseau de l'usine, à l'aide d'un chronomètre \emph{piloté par le serveur} et d'un
+catalogue d'équipements contrôlé (projet $\rightarrow$ ligne $\rightarrow$
+machine) qui supprime la saisie libre. Le système gère la réalité de l'atelier :
+la \textbf{passation} d'une réparation entre deux techniciens lors d'un changement
+de poste, la consommation de pièces de rechange, et la traçabilité intégrale de
+toute correction (piste d'audit). Les indicateurs sont ensuite calculés
+automatiquement, à trois niveaux d'agrégation, et comparés à des objectifs
+paramétrables.
+
+Une seconde phase ajoute la dimension prédictive et cognitive. Un
+\textbf{moteur de risque} estime, pour chaque machine, la probabilité de
+défaillance sur un horizon glissant, à partir d'une loi de \textbf{Weibull}
+ajustée sur l'historique des temps entre défaillances, complétée par un
+\textbf{modèle d'apprentissage automatique} de second niveau sélectionné par
+challenge. La crédibilité de cette prédiction est établie par un
+\textbf{\emph{backtesting}} à origine glissante, sans fuite temporelle, dont le
+critère d'acceptation est un gain (\emph{lift}) d'au moins deux fois le taux de
+défaillance de base. Enfin, un \textbf{assistant conversationnel} de type
+agent~--~outils, adossé à une recherche de cas similaires (\emph{RAG}) et à un
+regroupement automatique des modes de défaillance, explique aux responsables
+\emph{pourquoi} un indicateur se dégrade, en ne citant que des chiffres issus des
+outils de la plateforme.
+
+La solution est entièrement conteneurisée et fonctionne sur l'infrastructure
+contrôlée par l'entreprise. Elle est validée par une suite de \textbf{80 tests
+automatisés} couvrant les formules de KPI, les transitions du chronomètre, la
+passation, les fonctions de fiabilité et les points d'entrée prédictifs.
+
+\vspace{0.6em}
+\textbf{Mots-clés :} maintenance industrielle, GMAO, KPI, MTTR, MTBF,
+disponibilité, maintenance prédictive, loi de Weibull, apprentissage automatique,
+\emph{backtesting}, RAG, agent conversationnel, FastAPI, React, PostgreSQL,
+Docker, Scrum.
+
+\clearpage
+
+%-------------------------------------------------- ABSTRACT
+\liminaire{Abstract}
+
+The Maintenance department of the Aptiv plant in Tangier records every machine
+breakdown on paper \emph{intervention sheets}, which are later re-typed into
+Excel workbooks driven by VBA macros. Every week, the performance indicators ---
+availability, \emph{MTTR}, \emph{MTBF} and downtime rate --- are rebuilt by hand
+from those files. The process is slow, expensive in supervision time and, above
+all, unreliable: inconsistent equipment names, mixed date formats, blank or
+corrupted rows, duplicated aggregation sheets. The cost is twofold: technicians
+spend time on data entry instead of repair, and supervisors steer the department
+with figures that arrive late and can always be challenged. Without a reliability
+model, preventive maintenance planning is left to individual experience and
+intuition.
+
+This internship project designs and delivers a \textbf{centralized, multi-user
+web platform} that replaces that process end to end. Technicians log
+interventions from any PC or phone on the plant network, using a
+\textbf{server-authoritative chronometer} and a controlled equipment catalogue
+(project $\rightarrow$ line $\rightarrow$ machine) that eliminates free-text
+entry. The system models the shop floor as it actually works: \textbf{hand-over}
+of an ongoing repair between technicians at shift change, spare-parts
+consumption, and a full audit trail of every correction. Maintenance KPIs are
+then computed automatically at three aggregation levels and compared against
+configurable targets.
+
+A second phase adds prediction and reasoning. A \textbf{risk engine} estimates,
+for every machine, the probability of failure within a rolling horizon, using a
+\textbf{Weibull} distribution fitted on the machine's own inter-failure history,
+complemented by a second-level \textbf{machine-learning model} promoted through a
+champion--challenger scheme. The credibility of the prediction rests on a
+\textbf{rolling-origin backtest} with no temporal leakage, whose acceptance
+criterion is a \textbf{lift of at least two times} the base failure rate.
+Finally, a \textbf{conversational assistant} built as a tool-calling agent, backed
+by similar-case retrieval (\emph{RAG}) and automatic failure-mode clustering,
+explains to supervisors \emph{why} an indicator is degrading, quoting only
+figures returned by the platform's own tools.
+
+The solution is fully containerized and runs on company-controlled
+infrastructure. It is validated by a suite of \textbf{80 automated tests} covering
+the KPI formulas, chronometer state transitions, hand-over logic, reliability
+functions and predictive endpoints.
+
+\vspace{0.6em}
+\textbf{Keywords:} industrial maintenance, CMMS, KPI, MTTR, MTBF, availability,
+predictive maintenance, Weibull distribution, machine learning, backtesting, RAG,
+conversational agent, FastAPI, React, PostgreSQL, Docker, Scrum.
+
+\clearpage
+
+%-------------------------------------------------- ABREVIATIONS
+\liminaire{Liste des abréviations}
+
+\vspace{0.4cm}
+\begin{longtable}{L{3.2cm} L{11.2cm}}
+\toprule
+\thead{Abréviation} & \thead{Signification} \\
+\midrule
+\endfirsthead
+\toprule
+\thead{Abréviation} & \thead{Signification} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+API      & \emph{Application Programming Interface} --- interface de programmation applicative \\
+APScheduler & \emph{Advanced Python Scheduler} --- ordonnanceur de tâches Python \\
+AUC / ROC-AUC & \emph{Area Under the ROC Curve} --- aire sous la courbe ROC \\
+CDC      & Cahier des charges \\
+CRUD     & \emph{Create, Read, Update, Delete} --- opérations de base sur une donnée \\
+CSV      & \emph{Comma-Separated Values} --- format de fichier tabulaire \\
+CW       & \emph{Calendar Week} --- semaine calendaire ISO \\
+DT rate  & \emph{Downtime rate} --- taux d'arrêt \\
+GMAO     & Gestion de la Maintenance Assistée par Ordinateur \\
+HTTP(S)  & \emph{HyperText Transfer Protocol (Secure)} \\
+IA       & Intelligence Artificielle \\
+JSON     & \emph{JavaScript Object Notation} --- format d'échange de données \\
+JWT      & \emph{JSON Web Token} --- jeton d'authentification signé \\
+KPI      & \emph{Key Performance Indicator} --- indicateur clé de performance \\
+LAN      & \emph{Local Area Network} --- réseau local \\
+LLM      & \emph{Large Language Model} --- grand modèle de langage \\
+MES      & \emph{Manufacturing Execution System} \\
+ML       & \emph{Machine Learning} --- apprentissage automatique \\
+MPD      & Modèle Physique de Données \\
+MTBF     & \emph{Mean Time Between Failures} --- temps moyen entre défaillances \\
+MTTR     & \emph{Mean Time To Repair} --- temps moyen de réparation \\
+OEM      & \emph{Original Equipment Manufacturer} --- constructeur donneur d'ordre \\
+ORM      & \emph{Object-Relational Mapping} --- correspondance objet-relationnel \\
+PLC      & \emph{Programmable Logic Controller} --- automate programmable \\
+RAG      & \emph{Retrieval-Augmented Generation} --- génération augmentée par recherche \\
+RBAC     & \emph{Role-Based Access Control} --- contrôle d'accès fondé sur les rôles \\
+REST     & \emph{REpresentational State Transfer} --- style d'architecture d'API \\
+SGBD     & Système de Gestion de Base de Données \\
+SPA      & \emph{Single Page Application} --- application web monopage \\
+SQL      & \emph{Structured Query Language} \\
+TF-IDF   & \emph{Term Frequency --- Inverse Document Frequency} \\
+UML      & \emph{Unified Modeling Language} \\
+US       & \emph{User Story} --- récit utilisateur \\
+UTC      & \emph{Coordinated Universal Time} --- temps universel coordonné \\
+VBA      & \emph{Visual Basic for Applications} --- langage de macros Excel \\
+\end{longtable}
+
+\clearpage
+
+%-------------------------------------------------- TABLE DES FIGURES
+\liminaire{Table des figures}
+\vspace{0.4cm}
+\makeatletter
+\@starttoc{lof}
+\makeatother
+\clearpage
+
+%-------------------------------------------------- LISTE DES TABLEAUX
+\liminaire{Liste des tableaux}
+\vspace{0.4cm}
+\makeatletter
+\@starttoc{lot}
+\makeatother
+\clearpage
+
+%-------------------------------------------------- TABLE DES MATIERES
+\liminaire{Table des matières}
+\vspace{0.4cm}
+\makeatletter
+\@starttoc{toc}
+\makeatother
+\clearpage
+
+%-------------------------------------------------- INTRODUCTION GENERALE
+\liminaire{Introduction générale}
+
+L'industrie du câblage automobile fonctionne selon une contrainte simple et
+implacable : la ligne doit produire. Chaque minute pendant laquelle une machine
+de coupe, de sertissage ou de test est à l'arrêt est une minute de production
+perdue, qui se répercute immédiatement sur le respect des engagements pris envers
+les constructeurs. Dans ce contexte, le département Maintenance n'est pas une
+fonction support parmi d'autres : il est le garant direct de la capacité de
+production du site.
+
+Or, pour piloter cette fonction, il faut la mesurer. Les indicateurs classiques
+de la maintenance industrielle --- la disponibilité, le temps moyen de réparation
+(MTTR), le temps moyen entre deux défaillances (MTBF) et le taux d'arrêt ---
+existent depuis longtemps et sont bien maîtrisés par les équipes. Le problème
+n'est pas leur définition : il est leur \emph{production}. Sur le site étudié,
+ces indicateurs sont reconstruits chaque semaine à la main, à partir de feuilles
+d'intervention papier recopiées dans des classeurs Excel. La donnée existe, mais
+elle est fragmentée, hétérogène, retardée, et sa qualité dépend de la fatigue de
+celui qui la recopie en fin de poste.
+
+Cette situation produit trois conséquences que le stage a permis d'observer
+directement sur le terrain. La première est un \textbf{coût caché} : le temps
+passé par les techniciens et l'encadrement à saisir, corriger et consolider des
+données est du temps soustrait à la maintenance elle-même. La deuxième est une
+\textbf{perte de confiance} : lorsqu'un chiffre est discutable, il est discuté ---
+et une réunion de pilotage se transforme en débat sur la fiabilité du tableau
+plutôt qu'en décision. La troisième, la plus lourde, est une
+\textbf{incapacité à anticiper} : sans historique exploitable et structuré, la
+planification de la maintenance préventive ne peut s'appuyer sur aucun modèle de
+fiabilité, et repose donc sur l'expérience individuelle --- c'est-à-dire, en
+pratique, sur une part de chance.
+
+C'est à ces trois problèmes que répond le travail présenté dans ce rapport. Il
+s'agit de concevoir et de réaliser, en six semaines, une plateforme web
+centralisée qui : \emph{(i)} capture l'intervention à la source, au moment où
+elle se produit, dans une structure de données contrôlée ; \emph{(ii)} calcule
+les indicateurs automatiquement et les met à disposition en temps réel ; et
+\emph{(iii)} exploite l'historique ainsi constitué pour estimer le risque de
+défaillance de chaque machine et pour assister les responsables dans l'analyse
+des causes.
+
+La méthode de travail a consisté à partir du terrain plutôt que de la
+technologie. Les premiers jours du stage ont été consacrés à l'observation du
+processus existant et à des entretiens avec les techniciens, les chefs d'équipe
+et les responsables du département : c'est de ces échanges que sont issus la
+problématique, le cahier des charges et la quasi-totalité des règles métier
+implémentées. Le développement a ensuite été conduit de manière itérative, selon
+une adaptation de la méthodologie \textbf{Scrum} à un contexte mono-développeur,
+organisée en deux \emph{releases} et six sprints hebdomadaires, chaque itération
+se terminant par une démonstration à l'équipe de maintenance.
+
+\vspace{0.4em}
+Ce rapport est organisé en quatre chapitres.
+
+Le \textbf{premier chapitre} présente le contexte général : l'organisme
+d'accueil, l'analyse détaillée du processus existant et de ses
+dysfonctionnements, la problématique qui en découle, un état de l'art des
+solutions de GMAO et de maintenance prédictive, et enfin le cahier des charges
+retenu.
+
+Le \textbf{deuxième chapitre} est consacré à la planification : la justification
+du choix méthodologique, l'adaptation de Scrum au contexte du stage,
+l'identification des intervenants et des \emph{personas}, le \emph{Product
+Backlog} initial et le planning prévisionnel des \emph{releases}.
+
+Le \textbf{troisième chapitre} traite du \emph{Release 1}, le socle métier :
+traçabilité des interventions et pilotage par les KPI. Il en détaille les
+exigences, l'analyse (cas d'utilisation, diagrammes de séquence système), la
+conception (architecture, diagrammes de séquence boîte blanche, diagramme de
+classes, modèle physique de données), les technologies employées et la
+réalisation, illustrée par les interfaces produites.
+
+Le \textbf{quatrième chapitre} traite du \emph{Release 2}, la couche
+d'intelligence : le moteur de maintenance prédictive (modèle de fiabilité de
+Weibull, ingénierie des variables, modèle d'apprentissage automatique,
+\emph{backtesting}) et l'assistant conversationnel adossé aux données de la
+plateforme (recherche de cas similaires, regroupement des modes de défaillance,
+rapport hebdomadaire automatique).
+
+Une \textbf{conclusion générale} dresse le bilan du travail réalisé, en distingue
+les apports et les limites, et propose des perspectives d'évolution.
+
+\clearpage

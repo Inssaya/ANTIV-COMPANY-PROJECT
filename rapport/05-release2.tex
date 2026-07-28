@@ -1,0 +1,1137 @@
+%=======================================================================
+\chapter{Analyse et conception du \emph{Release}~2 --- Maintenance prédictive et assistance par IA}
+%=======================================================================
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+Le \emph{Release}~1 a résolu six des sept dysfonctionnements identifiés au
+chapitre~1. Le septième --- l'absence de toute capacité d'anticipation ---
+demeure, et c'est l'objet de ce second \emph{release}.
+
+Ce chapitre présente donc deux modules distincts mais complémentaires. Le
+premier est le \textbf{moteur de maintenance prédictive} : il estime, pour chaque
+machine, la probabilité de défaillance sur un horizon glissant. Le second est
+l'\textbf{assistant d'analyse} : là où le tableau de bord répond à la question
+\emph{« que se passe-t-il ? »}, l'assistant répond à la question \emph{« pourquoi,
+et que faut-il faire ? »}.
+
+Ces deux modules partagent une même exigence, qui a guidé toute leur conception :
+\textbf{aucune sortie ne doit être produite sans son explication}. Un score de
+risque sans facteurs explicatifs ne sera jamais utilisé par un technicien ;
+une réponse d'assistant sans traçabilité de ses sources ne sera jamais crue par
+un responsable. L'explicabilité n'est donc pas un ornement ajouté après coup,
+mais une contrainte de conception structurante.
+
+\section{Planification du \emph{Release}~2}
+
+\begin{table}[H]
+\centering
+\caption{Planification des sprints du \emph{Release}~2}
+\label{tab:planr2}
+\small
+\begin{tabularx}{\textwidth}{L{1.2cm} L{4.4cm} X C{1.5cm}}
+\toprule
+\thead{Sprint} & \thead{Objectif} & \thead{\emph{User stories}} & \thead{Points} \\
+\midrule
+S5 & Module prédictif complet : variables, fiabilité, score, \emph{backtest}, modèle ML, ordonnanceur & US-30, US-31, US-32 & 26 \\
+S6 & Assistant conversationnel, rapport hebdomadaire, internationalisation, finalisation & US-33, US-34 & 21 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{\emph{Sprint backlog} du sprint~5 --- module prédictif}
+\label{tab:sb5}
+\small
+\begin{tabularx}{\textwidth}{L{1.2cm} X C{1.6cm}}
+\toprule
+\thead{Tâche} & \thead{Description} & \thead{Charge (j)} \\
+\midrule
+T5.1 & Générateur de données synthétiques réalistes (24 mois) pour développer et valider sans données de production & 0{,}5 \\
+T5.2 & Fonctions pures de fiabilité : MTBF, ajustement de Weibull, probabilité conditionnelle, rapport de hasard & 0{,}5 \\
+T5.3 & Ingénierie des variables : neuf variables par machine, sans fuite temporelle & 0{,}5 \\
+T5.4 & Moteur de score de niveau 1 et facteurs explicatifs & 1 \\
+T5.5 & \emph{Backtesting} à origine glissante : précision, rappel, gain & 1 \\
+T5.6 & Modèle d'apprentissage automatique de niveau 2 et sélection par challenge & 1 \\
+T5.7 & Ordonnanceur nocturne, persistance des scores, points d'entrée d'API & 0{,}5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{\emph{Sprint backlog} du sprint~6 --- assistance et clôture}
+\label{tab:sb6}
+\small
+\begin{tabularx}{\textwidth}{L{1.2cm} X C{1.6cm}}
+\toprule
+\thead{Tâche} & \thead{Description} & \thead{Charge (j)} \\
+\midrule
+T6.1 & Recherche de cas similaires (TF-IDF sur n-grammes de caractères) et index persistant & 0{,}75 \\
+T6.2 & Regroupement automatique des modes de défaillance (KMeans) & 0{,}5 \\
+T6.3 & Boîte à outils de l'assistant : quinze outils sur les données de la plateforme & 0{,}75 \\
+T6.4 & Boucle agentique, trace d'exécution, maîtrise du coût en jetons & 1 \\
+T6.5 & Rapport hebdomadaire : données déterministes puis narration, export PDF & 1 \\
+T6.6 & Internationalisation français / anglais & 0{,}5 \\
+T6.7 & Finalisation des tests, documentation, déploiement & 0{,}5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Développement du \emph{Release}~2}
+
+\subsection{Spécification des exigences}
+
+\subsubsection{Exigences fonctionnelles}
+
+{\small
+\begin{longtable}{L{1.5cm} L{2.9cm} L{9.8cm}}
+\caption{Exigences fonctionnelles du \emph{Release}~2}
+\label{tab:ef2}\\
+\toprule
+\thead{Réf.} & \thead{Domaine} & \thead{Exigence} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\itshape\footnotesize Tableau~\ref{tab:ef2} --- suite}\\
+\toprule
+\thead{Réf.} & \thead{Domaine} & \thead{Exigence} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+FR-01 & Prédiction & Le système calcule, pour chaque machine active, une probabilité de défaillance sur un horizon glissant paramétrable (7 jours par défaut). \\
+FR-02 & Prédiction & Le score est traduit en trois bandes de risque --- rouge, orange, vert --- dont les seuils sont configurables. \\
+FR-03 & Prédiction & Le classement des machines par risque décroissant est consultable par l'administrateur. \\
+FR-04 & Prédiction & Le calcul est exécuté automatiquement chaque nuit, à une heure creuse configurable. \\
+FR-05 & Prédiction & Un recalcul manuel immédiat est possible. \\
+FR-06 & Traçabilité & Chaque score est persisté avec la version du modèle qui l'a produit, l'horizon, les figures de fiabilité et les facteurs contributifs. \\
+FR-07 & Explicabilité & Aucun score n'est produit sans ses facteurs explicatifs ordonnés ; la liste des facteurs n'est jamais vide. \\
+FR-08 & Évaluation & Un \emph{backtesting} à origine glissante, sans fuite temporelle, produit le taux de base, la précision sur les $K$ premières machines, le rappel et le gain. \\
+FR-09 & Évaluation & Le critère d'acceptation est un gain supérieur ou égal à \textbf{2} sur les dix machines les mieux classées. \\
+FR-10 & Modèles & Un modèle d'apprentissage automatique de niveau~2 peut être entraîné puis promu champion s'il surpasse mesurablement le modèle en place. \\
+FR-11 & Modèles & L'historique des versions de modèles, leurs métriques et le champion courant sont consultables. \\
+FR-12 & Assistant & L'administrateur interroge les données de maintenance en langage naturel, en français ou en anglais. \\
+FR-13 & Assistant & Toute donnée chiffrée citée dans une réponse provient obligatoirement d'un outil exécuté sur la base ; aucune estimation n'est produite. \\
+FR-14 & Assistant & La liste des outils appelés, leurs arguments et leur durée sont affichés à l'utilisateur. \\
+FR-15 & Assistant & L'assistant retrouve les cas passés similaires à un problème décrit et cite, pour chacun, l'action qui l'a résolu. \\
+FR-16 & Assistant & L'assistant regroupe les interventions d'un périmètre en modes de défaillance récurrents, ordonnés par temps d'arrêt cumulé. \\
+FR-17 & Rapport & Un rapport hebdomadaire est généré automatiquement le lundi pour la semaine écoulée, et manuellement à la demande. \\
+FR-18 & Rapport & Les chiffres et graphiques du rapport sont produits par le code de la plateforme, jamais par le modèle de langage. \\
+FR-19 & Rapport & En cas d'indisponibilité du service d'IA, le rapport existe malgré tout, avec ses données et ses graphiques, dans un état explicitement signalé. \\
+FR-20 & Rapport & Chaque rapport est téléchargeable en PDF, composé côté serveur. \\
+\end{longtable}
+}
+
+\subsubsection{Exigences non fonctionnelles}
+
+\begin{table}[H]
+\centering
+\caption{Exigences non fonctionnelles du \emph{Release}~2}
+\label{tab:enf2}
+\small
+\begin{tabularx}{\textwidth}{L{1.7cm} L{2.9cm} X}
+\toprule
+\thead{Réf.} & \thead{Catégorie} & \thead{Exigence} \\
+\midrule
+NFR-01 & Performance & Le calcul nocturne traite l'ensemble du parc dans la fenêtre horaire allouée. \\
+NFR-02 & Performance & La lecture du classement de risque est une simple requête en base : les scores sont pré-calculés, jamais recalculés à l'affichage. \\
+NFR-03 & Performance & La consultation du classement répond en moins de 500~ms. \\
+NFR-04 & Explicabilité & Contrainte structurelle : la structure de sortie du moteur ne permet pas de produire un score sans facteurs. \\
+NFR-05 & Reproductibilité & Les modèles entraînés sont sérialisés sur un volume persistant ; un modèle promu survit à une reconstruction de l'image. \\
+NFR-06 & Honnêteté & Le \emph{backtesting} n'utilise que les défaillances antérieures à la date d'évaluation ; toute fuite temporelle est structurellement impossible. \\
+NFR-07 & Confidentialité & Le moteur prédictif fonctionne intégralement sur site, sans aucun appel externe. \\
+NFR-08 & Matériel & L'ensemble du module s'exécute sur processeur, sans carte graphique dédiée. \\
+NFR-09 & Coût & Le coût en jetons de l'assistant est maîtrisé par un préfixe de requête stable (mise en cache côté fournisseur), une réduction structurelle des résultats d'outils et l'absence de tout appel redondant. \\
+NFR-10 & Dégradation & L'absence de clé d'API désactive l'assistant proprement, sans dégrader les autres fonctions de la plateforme. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Analyse et conception}
+
+\subsubsection{Diagramme de cas d'utilisation}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  uc/.style={ellipse,draw=ink,line width=0.6pt,fill=white,
+             minimum width=4.8cm,minimum height=0.95cm,align=center,inner sep=1pt},
+  ucg/.style={uc,fill=band},
+  acteur/.style={align=center,font=\sffamily\scriptsize},
+  lien/.style={draw=inksoft,line width=0.5pt},
+  ext/.style={draw=inksoft,line width=0.5pt,dashed,-{Latex[length=1.8mm]}}
+]
+\draw[draw=ink,line width=0.8pt] (0,0.9) rectangle (10.6,-10.4);
+\node[font=\sffamily\bfseries\footnotesize] at (5.3,0.45) {Module prédictif et assistance};
+
+\begin{scope}[shift={(-1.9,-2.6)}]
+  \draw[draw=ink,line width=0.7pt] (0,0) circle (0.24);
+  \draw[draw=ink,line width=0.7pt] (0,-0.24) -- (0,-0.95);
+  \draw[draw=ink,line width=0.7pt] (-0.42,-0.55) -- (0.42,-0.55);
+  \draw[draw=ink,line width=0.7pt] (0,-0.95) -- (-0.34,-1.55);
+  \draw[draw=ink,line width=0.7pt] (0,-0.95) -- (0.34,-1.55);
+  \node[acteur] at (0,-2.05) {\textbf{Administrateur}};
+\end{scope}
+
+\begin{scope}[shift={(12.5,-6.6)}]
+  \draw[draw=ink,line width=0.7pt] (-0.6,-0.42) rectangle (0.6,0.42);
+  \node[font=\sffamily\tiny] at (0,0) {\{auto\}};
+  \node[acteur] at (0,-0.95) {\textbf{Ordonnanceur}};
+\end{scope}
+
+\node[ucg] (r1) at (5.3,-0.7)  {Consulter le classement de risque};
+\node[uc]  (r2) at (5.3,-1.95) {Consulter le détail d'une machine\\et ses facteurs explicatifs};
+\node[uc]  (r3) at (5.3,-3.4)  {Régler les seuils et l'horizon};
+\node[uc]  (r4) at (5.3,-4.65) {Lancer un recalcul immédiat};
+\node[ucg] (r5) at (5.3,-5.9)  {Interroger l'assistant d'analyse};
+\node[uc]  (r6) at (5.3,-7.15) {Consulter la trace des outils appelés};
+\node[ucg] (r7) at (5.3,-8.4)  {Consulter et télécharger\\le rapport hebdomadaire};
+\node[uc]  (r8) at (5.3,-9.8)  {Consulter les versions de modèles};
+
+\foreach \c in {r1,r2,r3,r4,r5,r6,r7,r8} { \draw[lien] (-1.55,-2.6) -- (\c); }
+
+\node[uc,minimum width=4.2cm,fill=band] (s1) at (5.3,-11.5) {Recalculer les scores (nuit)};
+\node[uc,minimum width=4.2cm] (s2) at (5.3,-12.7) {Reconstruire l'index de recherche};
+\node[uc,minimum width=4.2cm] (s3) at (5.3,-13.9) {Auto-contrôle hebdomadaire\\(\emph{backtest} + challenge)};
+\node[uc,minimum width=4.2cm] (s4) at (5.3,-15.3) {Générer le rapport hebdomadaire};
+\draw[draw=ink,line width=0.8pt] (0,-10.4) -- (0,-16.1) -- (10.6,-16.1) -- (10.6,-10.4);
+\foreach \c in {s1,s2,s3,s4} { \draw[lien] (11.8,-6.6) -- (11.2,-13.0) -- (\c); }
+\end{tikzpicture}
+\caption{Diagramme de cas d'utilisation du \emph{Release}~2}
+\label{fig:uc3}
+\end{figure}
+
+\subsubsection{Diagramme de classes de conception}
+
+Quatre classes viennent s'ajouter au modèle du \emph{Release}~1. Elles ne
+modifient aucune classe existante : le module prédictif \emph{lit} l'historique
+des interventions et \emph{écrit} ses propres résultats.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\tiny]
+
+\node[umlcls] (mv) at (0,0)
+  {\textbf{ModelVersion}
+   \nodepart{two} - id : int\\ - name : string \textit{(unique)}\\ - level : int \textit{(1 = stat., 2 = ML)}\\ - algorithm : string\\ - is\_champion : bool\\ - metrics : text \textit{(JSON)}\\ - artifact\_path : string?\\ - notes : text\\ - created\_at : datetime
+   \nodepart{three} \textit{journal d'audit des modèles}};
+
+\node[umlcls] (pc) at (5.2,0)
+  {\textbf{PredictionConfig}
+   \nodepart{two} - id : int\\ - red\_threshold : decimal\\ - orange\_threshold : decimal\\ - horizon\_days : int\\ - champion\_model\_id : FK?
+   \nodepart{three} \textit{configuration à ligne unique}};
+
+\node[umlcls] (pr) at (10.4,-0.4)
+  {\textbf{Prediction}
+   \nodepart{two} - id : int\\ - equipment\_id : FK\\ - run\_date : datetime\\ - score : decimal $\in [0,1]$\\ - risk\_level : string\\ - horizon\_days : int\\ - model\_version : string\\ - mtbf\_days : decimal?\\ - days\_since\_last\_failure : decimal?\\ - n\_failures : int\\ - last\_failure\_type : string?\\ - top\_factors : text \textit{(JSON)}
+   \nodepart{three} \textit{un score = un instantané}\\ \textit{complet et auditable}};
+
+\node[umlcls] (ar) at (2.6,-6.4)
+  {\textbf{AiReport}
+   \nodepart{two} - id : int\\ - year : int, cw : int \textit{(unique)}\\ - period\_start / period\_end : date\\ - status : string\\ - model : string\\ - data : text \textit{(JSON calculé)}\\ - narrative : text \textit{(JSON rédigé)}\\ - generated\_by : FK?\\ - created\_at : datetime
+   \nodepart{three} \textit{séparation stricte :}\\ \textit{chiffres $\neq$ prose}};
+
+\node[umlcls2,fill=band] (eq) at (10.4,-6.6)
+  {\textbf{Equipment} \textit{(Release 1)}
+   \nodepart{two} \textit{cible de chaque prédiction}};
+
+\node[umlcls2,fill=band] (iv) at (6.6,-9.4)
+  {\textbf{Intervention} \textit{(Release 1)}
+   \nodepart{two} \textit{source : corrective = défaillance}\\ \textit{préventive = exclue}};
+
+\draw[umllink] (pc.east) -- node[umlmult,above,pos=0.5]{0..1} (pr.west);
+\draw[umllink] (mv.east) -- node[umlmult,above,pos=0.85]{champion} (pc.west);
+\draw[umllink] (pr.south) -- node[umlmult,right,pos=0.5]{0..* \ \ 1} (eq.north);
+\draw[umllink,dashed] (iv.north) -- node[umlmult,above,sloped,pos=0.5]{$\ll$lit l'historique$\gg$} (pr.south west);
+\draw[umllink,dashed] (ar.east) -- node[umlmult,above,sloped,pos=0.5]{$\ll$agrège$\gg$} (iv.west);
+\end{tikzpicture}
+\caption{Diagramme de classes de conception du \emph{Release}~2}
+\label{fig:classes2}
+\end{figure}
+
+\begin{remarque}
+Deux choix de persistance méritent d'être relevés. D'abord, une
+\texttt{Prediction} conserve \emph{la totalité} de ce qui a été montré à
+l'utilisateur --- score, bande, figures de fiabilité et facteurs --- et non
+seulement le score. Un audit conduit six mois plus tard peut ainsi reconstituer
+exactement l'écran affiché ce jour-là, et le justifier. Ensuite, ce
+pré-calcul est ce qui permet à la lecture du classement d'être une simple
+requête, donc de tenir le budget de latence de 500~ms sans jamais recalculer les
+variables à l'affichage.
+\end{remarque}
+
+\section{Le moteur de maintenance prédictive}
+
+\subsection{Principe général et architecture à deux niveaux}
+
+Le moteur répond à une question précise :
+
+\begin{remarque}
+\emph{Quelle est la probabilité que cette machine tombe en panne dans les $h$
+prochains jours, sachant qu'elle fonctionne déjà depuis $t$ jours sans
+défaillance ?}
+\end{remarque}
+
+Cette formulation est celle de l'ingénierie de fiabilité, et non celle d'un
+problème de classification générique. La différence est importante : elle
+conditionne la nature même du modèle retenu.
+
+L'architecture adoptée comporte \textbf{deux niveaux}, et ce choix est délibéré.
+
+\begin{itemize}
+  \item Le \textbf{niveau 1}, statistique, repose sur la loi de Weibull. Il
+    fonctionne \emph{dès la première défaillance enregistrée}, ne nécessite aucun
+    entraînement, et ses facteurs explicatifs sont directement interprétables par
+    un technicien (« cette machine tourne depuis 23~jours alors que son MTBF est
+    de 15~jours »). C'est un produit complet en lui-même.
+  \item Le \textbf{niveau 2}, par apprentissage automatique, apprend des
+    combinaisons de variables que la seule loi de Weibull ne capte pas. Il ne
+    devient champion que s'il démontre sa supériorité.
+\end{itemize}
+
+Ce séquencement traite le principal risque du module : le \emph{démarrage à
+froid}. Un module qui exigerait deux ans d'historique avant de produire quoi que
+ce soit n'aurait jamais été mis en service dans le cadre du stage. Ici, le
+niveau~1 produit des résultats exploitables immédiatement, et le niveau~2 vient
+les améliorer lorsque la donnée le permet.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  et/.style={draw=ink,line width=0.7pt,fill=white,minimum height=1.0cm,
+             text width=2.75cm,align=center,inner sep=3pt},
+  etg/.style={et,fill=band},
+  fl/.style={-{Latex[length=2.2mm]},draw=ink,line width=0.7pt},
+  flp/.style={-{Latex[length=2.2mm]},draw=inksoft,line width=0.6pt,dashed}
+]
+\node[etg] (h)  at (0,0)     {\textbf{Historique}\\interventions\\\textit{correctives}};
+\node[et]  (f)  at (3.6,0)   {\textbf{Variables}\\9 par machine\\\textit{à la date $D$}};
+\node[et]  (w)  at (7.2,0.9) {\textbf{Niveau 1}\\ajustement Weibull\\$P(\text{panne} \le h \mid t)$};
+\node[et]  (m)  at (7.2,-1.1){\textbf{Niveau 2}\\classifieur ML\\\textit{si promu champion}};
+\node[etg] (s)  at (10.8,0)  {\textbf{Score} $\in [0,1]$\\+ facteurs\\explicatifs};
+\node[etg] (b)  at (14.2,0)  {\textbf{Bandes}\\rouge / orange / vert\\\textit{seuils réglables}};
+
+\node[et,text width=3.2cm] (bt) at (7.2,-3.4)
+  {\textbf{\emph{Backtesting}}\\origine glissante\\\textit{gain $\ge 2\times$ ?}};
+\node[et,text width=3.2cm] (pers) at (12.5,-3.4)
+  {\textbf{Persistance}\\table \texttt{predictions}\\\textit{+ version du modèle}};
+
+\draw[fl] (h) -- (f);
+\draw[fl] (f) -- (5.7,0) -- (5.7,0.9) -- (w);
+\draw[fl] (f) -- (5.7,0) -- (5.7,-1.1) -- (m);
+\draw[fl] (w) -- (8.9,0.9) -- (8.9,0) -- (s);
+\draw[fl] (m) -- (8.9,-1.1) -- (8.9,0) -- (s);
+\draw[fl] (s) -- (b);
+\draw[flp] (f) -- (3.6,-3.4) -- (bt);
+\draw[flp] (bt) -- (pers);
+\draw[flp] (s) -- (10.8,-3.4) -- (pers);
+\node[font=\sffamily\tiny,color=inksoft,align=center] at (7.2,-2.35)
+  {évaluation sans fuite temporelle};
+\end{tikzpicture}}
+\caption{Chaîne de traitement du moteur prédictif, du journal d'interventions à la bande de risque}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Ingénierie des variables}
+
+Une même fonction pure construit le vecteur de variables utilisé par les trois
+composants --- moteur de niveau~1, \emph{backtester} et modèle de niveau~2. Cette
+mutualisation garantit qu'ils ne peuvent \emph{jamais} diverger silencieusement
+sur leurs entrées, ce qui est une source classique d'erreurs difficiles à
+diagnostiquer.
+
+\begin{table}[H]
+\centering
+\caption{Les neuf variables construites par machine et par date d'évaluation}
+\label{tab:features}
+\small
+\begin{tabularx}{\textwidth}{L{4.75cm} X}
+\toprule
+\thead{Variable} & \thead{Signification et intérêt} \\
+\midrule
+\texttt{mtbf\_days} & Moyenne des intervalles entre défaillances successives. Base de comparaison de toutes les autres variables. \\
+\texttt{days\_since\_last\_failure} & Ancienneté depuis la dernière panne. Rapportée au MTBF, c'est le signal « en retard » le plus lisible. \\
+\texttt{failures\_30d} & Nombre de défaillances sur 30 jours --- fréquence récente. \\
+\texttt{failures\_90d} & Nombre de défaillances sur 90 jours --- fréquence à moyen terme. \\
+\texttt{failures\_180d} & Nombre de défaillances sur 180 jours --- fréquence de fond. \\
+\texttt{weibull\_shape} & Paramètre de forme $k$ de la loi ajustée. $k>1$ signale un régime d'usure ; c'est là qu'une action préventive a du sens. \\
+\texttt{hazard\_ratio} & Rapport du taux de défaillance instantané au taux moyen de la machine. Une valeur supérieure à 1 signifie « en retard / en dégradation ». \\
+\texttt{trend\_ratio} & Nombre de défaillances des 90 derniers jours divisé par celui des 90 jours précédents. Supérieur à 1 : la dégradation s'accélère. \\
+\texttt{l1\_score} & Le score statistique de niveau~1, réutilisé comme variable d'entrée du niveau~2. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trois précautions ont été appliquées à cette construction.
+
+\vspace{0.3em}
+\textbf{Absence de fuite temporelle.} Pour une date d'évaluation $D$, seules les
+défaillances \emph{strictement antérieures} à $D$ sont visibles. Cette règle est
+appliquée dans la fonction elle-même et non dans le code appelant, ce qui la rend
+impossible à contourner par inadvertance --- point critique pour l'honnêteté du
+\emph{backtesting}.
+
+\vspace{0.3em}
+\textbf{Seules les interventions correctives comptent comme défaillances.} Une
+intervention préventive est du travail planifié, non une panne. Elle est
+explicitement exclue des signaux de fiabilité. C'est précisément pour rendre
+cette distinction fiable qu'elle est un champ à part entière du modèle de
+données, et non une convention déduite d'un libellé.
+
+\vspace{0.3em}
+\textbf{Valeur manquante explicite.} Une variable indisponible (une machine sans
+historique n'a pas de MTBF) est encodée par une sentinelle négative distincte,
+jamais par un zéro --- lequel signifierait « MTBF nul », c'est-à-dire l'exact
+contraire.
+
+\subsection{Niveau 1 --- le modèle de fiabilité de Weibull}
+
+\subsubsection{Formulation}
+
+Les intervalles entre défaillances sont modélisés par une loi de Weibull à deux
+paramètres, de forme $k$ et d'échelle $\lambda$, dont la fonction de survie
+s'écrit :
+
+\begin{equation}
+S(x) = \exp\!\left[-\left(\frac{x}{\lambda}\right)^{k}\right]
+\end{equation}
+
+La quantité recherchée est la probabilité conditionnelle de défaillance dans les
+$h$ prochains jours, sachant que la machine a déjà survécu $t$ jours depuis sa
+dernière panne :
+
+\begin{equation}
+P(\text{panne} \le t+h \mid X > t)
+ = \frac{F(t+h) - F(t)}{1 - F(t)}
+ = 1 - \frac{S(t+h)}{S(t)}
+ = 1 - \exp\!\left[\left(\frac{t}{\lambda}\right)^{k} - \left(\frac{t+h}{\lambda}\right)^{k}\right]
+\end{equation}
+
+Le calcul est effectué en espace logarithmique afin de rester numériquement
+stable pour une machine ayant très largement dépassé sa durée de vie
+caractéristique --- cas dans lequel une implémentation naïve produit une
+division par une quantité nulle.
+
+Le \textbf{rapport de hasard} complète l'explication en comparant le taux de
+défaillance instantané au taux moyen de la machine :
+
+\begin{equation}
+\text{HR}(t) = \frac{h(t)}{\bar{h}}
+\qquad\text{avec}\qquad
+h(t) = \frac{k}{\lambda}\left(\frac{t}{\lambda}\right)^{k-1},
+\qquad
+\bar{h} \approx \frac{1}{\lambda\,\Gamma\!\left(1 + \tfrac{1}{k}\right)}
+\end{equation}
+
+Une valeur supérieure à~1 signifie que la machine est actuellement plus à risque
+que sa propre moyenne : c'est le facteur explicatif le plus parlant pour un
+technicien.
+
+\subsubsection{Stratégie de repli}
+
+L'ajustement d'une loi de Weibull exige un minimum de données. La stratégie
+retenue est la suivante :
+
+\begin{table}[H]
+\centering
+\caption{Stratégie d'ajustement selon la profondeur d'historique disponible}
+\label{tab:fallback}
+\small
+\begin{tabularx}{\textwidth}{L{4.6cm} L{3.2cm} X}
+\toprule
+\thead{Historique de la machine} & \thead{Modèle appliqué} & \thead{Justification} \\
+\midrule
+Au moins 4 intervalles entre défaillances & Weibull ajusté (localisation fixée à 0) & Ajustement stable ; le paramètre de forme est interprétable. \\
+1 à 3 intervalles & Exponentielle de moyenne égale au MTBF observé & Taux de défaillance constant : hypothèse prudente, sans surinterprétation d'un échantillon minuscule. \\
+Aucune défaillance enregistrée & Exponentielle fondée sur le MTBF médian du parc & Démarrage à froid : la machine reçoit un risque de référence défendable plutôt qu'un score nul trompeur. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La méthode effectivement employée est conservée dans le résultat, de sorte que
+l'interface peut distinguer un ajustement réel d'un repli --- une information
+qui change l'interprétation qu'un utilisateur averti fera du score.
+
+\subsection{Explicabilité des scores}
+
+L'exigence FR-07 est traduite \emph{structurellement} : la structure de résultat
+du moteur comporte une liste de facteurs qui n'est jamais vide, et un filet de
+sécurité garantit qu'un facteur générique est produit dans les cas non couverts.
+
+\begin{table}[H]
+\centering
+\caption{Facteurs explicatifs produits par le moteur de niveau~1}
+\label{tab:factors}
+\small
+\begin{tabularx}{\textwidth}{L{4.2cm} X}
+\toprule
+\thead{Facteur} & \thead{Exemple de restitution et lecture} \\
+\midrule
+Ancienneté depuis la dernière panne & « 23~j contre un MTBF de 15~j » --- la machine est en retard sur son propre rythme. \\
+Défaillances récentes (90~j) & « 4 sur les 90 derniers jours » --- fréquence anormale. \\
+Régime de défaillance & « forme de Weibull 2,3 (usure) » --- le taux de défaillance croît avec l'âge : le préventif est pertinent. \\
+Tendance du taux de défaillance & « 2,0$\times$ par rapport à la période précédente (en hausse) » --- dégradation en cours. \\
+Historique & « aucune défaillance enregistrée --- risque de référence » --- cas du démarrage à froid, explicitement signalé. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Lorsque c'est un modèle de niveau~2 qui produit le score, les facteurs sont
+dérivés des importances globales de variables du modèle, annotées de la valeur
+courante de la machine. La forme de la restitution reste identique, de sorte que
+l'utilisateur n'a pas à savoir quel niveau a produit le score pour le comprendre.
+
+\subsection{Niveau 2 --- le modèle d'apprentissage automatique}
+
+\subsubsection{Construction du jeu d'entraînement}
+
+Le problème est reformulé en classification binaire : \emph{cette machine va-t-elle
+tomber en panne dans les $h$ prochains jours ?} Le jeu d'entraînement est
+construit par \textbf{fenêtre glissante hebdomadaire} : pour chaque machine et
+chaque semaine de l'historique, on calcule les variables \emph{à cette date} et
+l'étiquette est la survenue effective d'une défaillance dans la fenêtre suivante.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+\draw[draw=ink,line width=0.7pt,-{Latex[length=2.2mm]}] (0,0) -- (14.2,0);
+\node[font=\sffamily\tiny,color=inksoft,anchor=west] at (14.3,0) {temps};
+
+\foreach \x in {1,2.6,4.2,5.8,7.4,9.0,10.6,12.2}
+  { \draw[draw=inksoft,line width=0.5pt] (\x,-0.12) -- (\x,0.12); }
+
+% fenetre 1
+\draw[draw=ink,line width=0.7pt,fill=band] (1,0.35) rectangle (5.8,0.95);
+\node[font=\sffamily\tiny] at (3.4,0.65) {passé visible (variables)};
+\draw[draw=ink,line width=0.7pt,fill=white] (5.8,0.35) rectangle (7.4,0.95);
+\node[font=\sffamily\tiny] at (6.6,0.65) {horizon (étiquette)};
+\node[font=\sffamily\tiny,color=inksoft,anchor=east] at (0.9,0.65) {$D_1$};
+\draw[draw=inksoft,dashed,line width=0.5pt] (5.8,0.35) -- (5.8,-1.9);
+
+% fenetre 2
+\draw[draw=ink,line width=0.7pt,fill=band] (1,-0.45) rectangle (7.4,-1.05);
+\node[font=\sffamily\tiny] at (4.2,-0.75) {passé visible (variables)};
+\draw[draw=ink,line width=0.7pt,fill=white] (7.4,-0.45) rectangle (9.0,-1.05);
+\node[font=\sffamily\tiny] at (8.2,-0.75) {horizon};
+\node[font=\sffamily\tiny,color=inksoft,anchor=east] at (0.9,-0.75) {$D_2$};
+
+% fenetre 3
+\draw[draw=ink,line width=0.7pt,fill=band] (1,-1.25) rectangle (9.0,-1.85);
+\node[font=\sffamily\tiny] at (5.0,-1.55) {passé visible (variables)};
+\draw[draw=ink,line width=0.7pt,fill=white] (9.0,-1.25) rectangle (10.6,-1.85);
+\node[font=\sffamily\tiny] at (9.8,-1.55) {horizon};
+\node[font=\sffamily\tiny,color=inksoft,anchor=east] at (0.9,-1.55) {$D_3$};
+
+\node[font=\sffamily\tiny,color=inksoft,anchor=west,text width=3.4cm,align=left]
+  at (11.0,-1.2) {L'origine avance d'une semaine à chaque itération ; le futur
+  n'est jamais visible à l'entraînement.};
+\end{tikzpicture}
+\caption{Construction du jeu d'entraînement par fenêtre glissante, sans fuite temporelle}
+\label{fig:sliding}
+\end{figure}
+
+\subsubsection{Algorithmes et sélection}
+
+Deux algorithmes sont mis en concurrence à chaque entraînement :
+
+\begin{itemize}
+  \item une \textbf{régression logistique} précédée d'une normalisation ---
+    référence linéaire, dont les coefficients sont directement interprétables ;
+  \item une \textbf{forêt aléatoire} de 200 arbres --- capable de capter des
+    effets non linéaires et des interactions entre variables.
+\end{itemize}
+
+Les deux sont pondérés pour compenser le \textbf{déséquilibre de classes} : les
+défaillances sont rares, et un modèle non pondéré atteindrait une excellente
+exactitude en prédisant systématiquement « pas de panne », tout en étant sans
+aucune utilité. Le critère de sélection est l'aire sous la courbe ROC, évaluée
+par validation croisée. Le meilleur des deux est retenu, sérialisé sur le volume
+persistant et enregistré comme version de modèle.
+
+\vspace{0.3em}
+\textbf{Garde-fous.} L'entraînement est purement et simplement abandonné si le
+jeu comporte moins de 50 observations ou moins de 10 cas positifs : dans cette
+situation, un modèle appris serait du bruit habillé en science, et le niveau~1
+demeure champion. Un modèle de niveau~2 ne devient champion que s'il surpasse
+mesurablement celui en place --- c'est un schéma \emph{champion / challenger}.
+
+\subsection{Validation par \emph{backtesting}}
+
+\subsubsection{Protocole}
+
+C'est l'argument de crédibilité du module, et la partie du travail sur laquelle
+le plus grand soin a été porté. La question posée est directe : \emph{les machines
+que nous signalons tombent-elles réellement en panne plus souvent que la
+moyenne ?}
+
+Le protocole est un \textbf{backtesting à origine glissante} :
+
+\begin{enumerate}
+  \item pour chaque date d'évaluation $D$, parcourant l'historique de mois en
+    mois ;
+  \item construire les variables de chaque machine en n'utilisant que les
+    défaillances antérieures à $D$ ;
+  \item scorer toutes les machines et retenir les $K$ mieux classées ---
+    l'ensemble « signalé » ;
+  \item révéler la vérité : la machine est-elle réellement tombée en panne dans
+    $[D,\ D+h)$ ?
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  fl/.style={-{Latex[length=2mm]},draw=ink,line width=0.7pt}]
+\draw[draw=ink,line width=0.7pt,-{Latex[length=2.2mm]}] (0,0) -- (13.8,0);
+\foreach \x/\l in {2/$D_1$,5/$D_2$,8/$D_3$,11/$D_4$} {
+  \draw[draw=ink,line width=0.7pt] (\x,-0.15) -- (\x,0.15);
+  \node[font=\sffamily\tiny,anchor=north] at (\x,-0.2) {\l};
+  \draw[draw=ink,line width=0.7pt,fill=band] (\x,0.25) rectangle (\x+1.1,0.75);
+  \node[font=\sffamily\tiny] at (\x+0.55,0.5) {$h$};
+  \draw[draw=inksoft,line width=0.5pt] (0.4,0.25) -- (\x,0.25);
+}
+\node[font=\sffamily\tiny,color=inksoft,anchor=west] at (0.1,1.15)
+  {\textit{à chaque origine : variables sur le passé (trait fin), vérité révélée sur l'horizon $h$ (cadre gris)}};
+\node[font=\sffamily\tiny,color=inksoft,anchor=east] at (13.7,-0.55) {temps};
+\end{tikzpicture}
+\caption{Principe du \emph{backtesting} à origine glissante}
+\label{fig:backtest}
+\end{figure}
+
+\subsubsection{Métriques}
+
+\begin{align}
+\text{taux de base} &= \frac{\text{nombre de cas ayant réellement défailli}}{\text{nombre total de cas}} \\[3pt]
+\text{précision@}K &= \frac{\text{signalés ayant réellement défailli}}{K} \\[3pt]
+\text{rappel} &= \frac{\text{signalés ayant réellement défailli}}{\text{nombre total de défaillances}} \\[3pt]
+\textbf{gain} &= \frac{\text{précision@}K}{\text{taux de base}}
+\end{align}
+
+Le \textbf{gain} (\emph{lift}) est le chiffre déterminant, et c'est le seul qui
+soit réellement parlant pour un responsable de maintenance. Il répond exactement
+à la question : \emph{combien de fois mieux que le hasard ?} Un gain de 1
+signifie que le classement n'apporte rien --- autant tirer des machines au sort.
+
+\begin{remarque}
+\textbf{Critère d'acceptation retenu au cahier des charges : un gain supérieur ou
+égal à $2\times$ sur les dix machines les mieux classées.} Autrement dit, une
+machine signalée par le système doit tomber en panne au moins deux fois plus
+souvent qu'une machine prise au hasard. Ce seuil a été fixé \emph{avant} tout
+développement du moteur, précisément pour qu'il ne puisse pas être ajusté après
+coup en fonction du résultat obtenu.
+\end{remarque}
+
+\subsubsection{Généralisation des variables non observées}
+
+Le \emph{backtesting} est également ce qui met en évidence les limites du module,
+et il est important de les énoncer :
+
+\begin{itemize}
+  \item le moteur ne connaît que \emph{la date} des défaillances : il ignore
+    tout de la charge réelle, de la température, de la vibration ou de l'âge des
+    organes. Il capte donc un rythme, non une cause physique ;
+  \item la qualité des prédictions dépend directement de la qualité de la
+    saisie --- ce qui, en retour, renforce l'importance du \emph{Release}~1 ;
+  \item les métriques obtenues sur des données synthétiques ne valent que comme
+    validation du \emph{mécanisme}, et non comme performance attendue en
+    production. Le protocole, lui, s'applique à l'identique sur les données
+    réelles dès qu'un historique suffisant est constitué.
+\end{itemize}
+
+\subsection{Ordonnancement et exécution automatique}
+
+Le module s'exécute sans intervention humaine, selon trois tâches planifiées.
+
+\begin{table}[H]
+\centering
+\caption{Tâches planifiées du module prédictif et de l'assistance}
+\label{tab:jobs}
+\small
+\begin{tabularx}{\textwidth}{L{3.3cm} L{3.0cm} X}
+\toprule
+\thead{Tâche} & \thead{Déclenchement} & \thead{Traitement} \\
+\midrule
+Scoring nocturne & Chaque nuit, à une heure creuse configurable & Re-score l'ensemble des machines actives, persiste un nouveau lot de prédictions, puis reconstruit l'index de recherche de cas similaires. \\
+Auto-contrôle hebdomadaire & Une fois par semaine, une heure après le scoring & Exécute le \emph{backtest}, entraîne un challenger de niveau~2 et ne remplace le champion que s'il est mesurablement meilleur ; le résultat est inscrit dans la trace des opérations. \\
+Rapport hebdomadaire & Le lundi matin & Génère le rapport de la semaine écoulée : données et graphiques d'abord, narration ensuite. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Chacune de ces tâches est encapsulée de façon à ce qu'un échec soit journalisé
+\emph{sans jamais interrompre l'application} : une erreur de calcul nocturne ne
+doit en aucun cas empêcher un technicien de déclarer une panne le lendemain
+matin. C'est le même principe de dégradation contrôlée que celui appliqué au
+rafraîchissement de la vue hebdomadaire.
+
+\subsection{Génération de données synthétiques}
+
+Un obstacle pratique s'est présenté dès le début du sprint~5 : le module
+prédictif exige un historique long, alors que la plateforme venait d'être mise en
+service et que l'usage de données de production réelles était soumis à
+l'approbation préalable de l'hébergement.
+
+Un \textbf{générateur de données synthétiques} a donc été développé. Il produit
+un parc complet et 24 mois d'historique dont les propriétés statistiques
+reproduisent celles observées dans les classeurs du site :
+
+\begin{itemize}
+  \item des MTBF hétérogènes d'une machine à l'autre, avec une
+    \textbf{séparation de type Pareto} --- une minorité de machines concentre la
+    majorité des pannes, ce qui est le comportement réel ;
+  \item un \textbf{sous-ensemble de machines en dégradation}, dont le taux de
+    défaillance croît au fil du temps : c'est exactement le signal que le moteur
+    doit détecter, et sans lequel le \emph{backtest} ne prouverait rien ;
+  \item des types de panne, des durées de réparation et des consommations de
+    pièces de distribution réaliste ;
+  \item une \textbf{forme paramétrable} du parc --- nombre de projets, de lignes,
+    de machines par ligne, de techniciens, et volume total d'interventions ---
+    permettant de produire aussi bien une usine complète pour les tests de charge
+    qu'un petit atelier lisible pour une démonstration.
+\end{itemize}
+
+\begin{remarque}
+Ce générateur a rendu trois services au projet : il a permis de \emph{développer}
+le moteur avant toute autorisation d'accès aux données réelles ; il a permis de
+le \emph{valider}, puisque la vérité terrain est connue par construction ; et il a
+permis de \emph{démontrer} l'application sans jamais exposer de donnée
+confidentielle.
+\end{remarque}
+
+\section{L'assistant d'analyse}
+
+\subsection{Positionnement}
+
+Le tableau de bord répond à la question \emph{« que se passe-t-il ? »}. Il ne
+répond pas à \emph{« pourquoi ? »}, ni à \emph{« qu'est-ce qui a fonctionné la
+dernière fois ? »}. Ces deux questions sont pourtant celles que se pose un
+responsable de maintenance devant un indicateur dégradé, et y répondre exige
+aujourd'hui de parcourir manuellement des centaines de comptes rendus
+d'intervention.
+
+L'assistant a été conçu selon un principe unique, énoncé avant l'écriture de la
+première ligne de code :
+
+\begin{remarque}
+\textbf{Aucun chiffre, aucun nom de machine, aucune date, aucun cas ne peut être
+énoncé sans provenir d'un outil exécuté sur la base.} Le modèle de langage
+rédige et raisonne ; il ne calcule jamais et n'invente jamais. S'il ne dispose
+d'aucune donnée, il doit le dire.
+\end{remarque}
+
+Cette règle transforme la nature du composant : il ne s'agit pas d'un
+\emph{chatbot} adossé à un modèle de langage, mais d'une \textbf{interface en
+langage naturel posée sur les requêtes de la plateforme}.
+
+\subsection{Architecture agentique}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  bl/.style={draw=ink,line width=0.7pt,fill=white,minimum height=1.0cm,
+             text width=2.9cm,align=center,inner sep=3pt},
+  blg/.style={bl,fill=band},
+  fl/.style={-{Latex[length=2.2mm]},draw=ink,line width=0.7pt},
+  flr/.style={-{Latex[length=2.2mm]},draw=inksoft,line width=0.6pt,dashed}
+]
+\node[blg] (q)  at (0,0)      {\textbf{Question}\\\textit{langage naturel}\\(FR ou EN)};
+\node[bl]  (ag) at (4.0,0)    {\textbf{Boucle agentique}\\\textit{3 tours maximum}};
+\node[bl]  (llm)at (4.0,2.1)  {\textbf{Modèle de langage}\\\textit{raisonne, rédige}\\\textit{ne calcule pas}};
+\node[bl]  (tb) at (8.6,0)    {\textbf{Boîte à outils}\\\textit{15 outils}};
+\node[blg] (db) at (12.9,0)   {\textbf{Base de données}\\\textit{source unique}\\\textit{de vérité}};
+
+\node[bl,text width=2.6cm] (t1) at (8.6,-2.2)  {KPI, Pareto,\\comparaisons};
+\node[bl,text width=2.6cm] (t2) at (8.6,-3.7)  {Recherche de cas\\similaires (RAG)};
+\node[bl,text width=2.6cm] (t3) at (8.6,-5.2)  {Regroupement des\\modes de défaillance};
+\node[bl,text width=2.6cm] (t4) at (8.6,-6.7)  {Risques prédictifs\\courants};
+
+\node[blg] (rep) at (0,-3.7)  {\textbf{Réponse}\\+ \textbf{trace des outils}\\\textit{appelés}};
+
+\draw[fl] (q) -- (ag);
+\draw[fl] ([xshift=-6pt]ag.north) -- ([xshift=-6pt]llm.south)
+  node[midway,left,font=\sffamily\tiny,color=inksoft]{question};
+\draw[flr] ([xshift=8pt]llm.south) -- ([xshift=8pt]ag.north)
+  node[midway,right,font=\sffamily\tiny,color=inksoft]{appels d'outils};
+\draw[fl] ([yshift=7pt]ag.east) -- ([yshift=7pt]tb.west)
+  node[midway,above,font=\sffamily\tiny,color=inksoft]{exécution};
+\draw[flr] ([yshift=-7pt]tb.west) -- ([yshift=-7pt]ag.east)
+  node[midway,below,font=\sffamily\tiny,color=inksoft]{résultats réduits};
+\draw[fl] ([yshift=7pt]tb.east) -- ([yshift=7pt]db.west)
+  node[midway,above,font=\sffamily\tiny,color=inksoft]{requêtes};
+\draw[flr] ([yshift=-7pt]db.west) -- ([yshift=-7pt]tb.east)
+  node[midway,below,font=\sffamily\tiny,color=inksoft]{données};
+\foreach \t in {t1,t2,t3,t4} { \draw[draw=inksoft,line width=0.5pt] (tb) -- (\t); }
+\draw[fl] (ag) -- (4.0,-3.7) -- (rep);
+\end{tikzpicture}}
+\caption{Architecture de l'assistant : le modèle de langage ne touche jamais la base directement}
+\label{fig:agent}
+\end{figure}
+
+Le déroulement est le suivant. La question de l'utilisateur est transmise au
+modèle avec la description des outils disponibles. Le modèle ne répond pas
+directement : il \emph{demande} l'exécution des outils dont il a besoin. La
+plateforme les exécute sur sa propre base, lui renvoie les résultats, et le
+modèle rédige alors sa réponse à partir de ces résultats --- et d'eux seuls. La
+liste des outils appelés, leurs arguments et leur durée d'exécution sont
+présentés à l'utilisateur, qui peut ainsi vérifier sur quelles données la réponse
+a été construite.
+
+\subsection{La boîte à outils}
+
+Quinze outils sont exposés. Ils réutilisent \emph{le code de requête du tableau
+de bord}, ce qui garantit qu'un chiffre cité par l'assistant est rigoureusement
+le même que celui affiché à l'écran --- et non le résultat d'une seconde
+implémentation susceptible de diverger.
+
+\begin{table}[H]
+\centering
+\caption{Outils mis à la disposition de l'assistant}
+\label{tab:tools}
+\small
+\begin{tabularx}{\textwidth}{L{5.0cm} X}
+\toprule
+\thead{Outil} & \thead{Objet} \\
+\midrule
+\texttt{get\_kpi\_summary} & KPI par projet, ligne ou machine, tels qu'au tableau de bord. \\
+\texttt{get\_weekly\_trend} & Évolution des KPI semaine par semaine. \\
+\texttt{compare\_periods} & Comparaison de deux périodes : « pourquoi cette semaine est-elle moins bonne ? ». \\
+\texttt{get\_pareto} & Machines classées par temps d'arrêt cumulé. \\
+\texttt{get\_failure\_type\_breakdown} & Interventions et heures d'arrêt par catégorie de panne. \\
+\texttt{get\_parts\_usage} & Pièces de rechange consommées. \\
+\texttt{get\_parts\_by\_equipment} & Machines les plus consommatrices de pièces. \\
+\texttt{find\_equipment} & Recherche d'une machine par nom partiel ou numéro de série. \\
+\texttt{get\_machine\_profile} & Fiche complète d'une machine : identité, postes, statistiques, pannes et pièces principales. \\
+\texttt{list\_interventions} & Interventions récentes avec les textes de problème et d'action. \\
+\texttt{get\_intervention\_detail} & Détail d'une intervention : horodatages, tronçons, pause, pièces. \\
+\texttt{find\_similar\_cases} & \textbf{Recherche de cas similaires} : cas passés proches d'un problème décrit, avec l'action qui l'a résolu. \\
+\texttt{cluster\_failure\_modes} & Modes de défaillance récurrents d'un périmètre. \\
+\texttt{get\_current\_risks} & Classement prédictif courant, avec les facteurs explicatifs. \\
+\texttt{get\_technician\_stats} & Activité d'un technicien : interventions, temps moyen, machines traitées. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Recherche de cas similaires}
+
+L'outil de diagnostic principal répond à la question : \emph{« ce problème s'est-il
+déjà produit, et qu'est-ce qui l'a résolu ? »}.
+
+\textbf{Méthode.} Chaque intervention terminée est vectorisée par
+\textbf{TF-IDF sur des n-grammes de caractères} (de 3 à 5 caractères) construits
+à partir du type de panne, de la description du problème et de l'action réalisée.
+La similarité est le cosinus entre vecteurs.
+
+\textbf{Pourquoi des n-grammes de caractères, et non des mots ?} C'est un choix
+dicté par la réalité du corpus. Les comptes rendus d'atelier mêlent le français
+et l'anglais, comportent des abréviations propres au site et des fautes de frappe
+fréquentes (« nétoyage destributeur »). Une approche par mots traiterait
+« nettoyage » et « nétoyage » comme deux termes totalement distincts ; une
+approche par n-grammes de caractères les rapproche naturellement, car ils
+partagent la majorité de leurs sous-chaînes. Aucun service externe n'est requis :
+tout s'exécute sur processeur, sur site.
+
+\textbf{Deux raffinements} ont été apportés après les premiers essais, et
+illustrent bien la différence entre une technique correcte et une technique
+utile :
+
+\begin{enumerate}
+  \item \textbf{Exclusion du nom de la machine du texte indexé.} Avec le nom
+    inclus, une recherche sur « fuite hydraulique » retournait les machines aux
+    noms graphiquement proches plutôt que les pannes semblables. Le périmètre
+    (machine, ligne, projet) est donc traité comme un \emph{filtre}, jamais comme
+    un signal de similarité. Le symptôme, lui, est pondéré plus fortement que la
+    catégorie.
+  \item \textbf{Comptage des récurrences au lieu de leur élimination.}
+    L'historique d'atelier se répète : la même panne y est consignée dans des
+    termes quasi identiques des dizaines de fois. Un classement brut des cinq
+    meilleurs résultats retournait donc cinq copies de la même histoire.
+    Plutôt que de masquer ces doublons, chaque résultat porte désormais le
+    \emph{nombre de cas quasi identiques qu'il représente}. Car cette information
+    \emph{est} le résultat le plus important : « ce même cas s'est reproduit
+    47~fois » est précisément ce sur quoi un responsable agit.
+\end{enumerate}
+
+\textbf{Mise en cache.} L'index est reconstruit par la tâche nocturne et
+persisté sur le volume des modèles. Il est servi depuis la mémoire du processus
+à l'interrogation ; une empreinte (nombre de lignes et identifiant maximal)
+détecte l'arrivée de nouvelles interventions et déclenche une reconstruction
+paresseuse, de sorte qu'une réponse n'est jamais construite sur un index périmé.
+
+\subsection{Regroupement des modes de défaillance}
+
+Là où la recherche de cas similaires répond à une question ponctuelle, le
+regroupement répond à une question structurelle : \emph{« qu'est-ce qui tombe
+habituellement en panne sur cette ligne ? »}.
+
+Les interventions d'un périmètre sont vectorisées par TF-IDF \textbf{au niveau
+des mots} cette fois --- car les étiquettes des groupes doivent être des termes
+lisibles par un humain --- puis regroupées par l'algorithme des $k$-moyennes.
+Chaque groupe est étiqueté par les termes les plus caractéristiques de son
+centre, et enrichi du nombre de cas, du temps d'arrêt cumulé, du temps de
+réparation moyen et des machines les plus concernées. Les groupes sont présentés
+\textbf{par temps d'arrêt décroissant} : le mode de défaillance le plus coûteux
+apparaît en premier, ce qui est l'ordre d'intérêt du décideur.
+
+\subsection{Maîtrise du coût}
+
+Une boucle agentique renvoie l'intégralité de la conversation au modèle à chaque
+tour : le coût croît donc de façon quadratique avec le nombre de tours. Trois
+règles ont été appliquées pour le contenir, et elles ont structuré l'écriture du
+module.
+
+\begin{table}[H]
+\centering
+\caption{Règles de maîtrise du coût en jetons de l'assistant}
+\label{tab:tokens}
+\small
+\begin{tabularx}{\textwidth}{L{3.9cm} X}
+\toprule
+\thead{Règle} & \thead{Mise en \oe{}uvre et effet} \\
+\midrule
+\textbf{Préfixe stable} &
+  Les fournisseurs mettent en cache le plus long préfixe commun entre deux
+  requêtes. L'instruction système est donc une \emph{constante figée} --- sans
+  date, sans compteur, sans rien de variable --- et tout élément volatil est
+  ajouté \emph{après} l'historique. Le préfixe reste ainsi identique d'une
+  requête à l'autre et est facturé au tarif réduit du cache. \\
+\textbf{Réduction structurelle} &
+  Les résultats d'outils sont réduits \emph{avant} sérialisation : suppression
+  des champs vides, plafonnement du nombre de lignes, arrondi des flottants.
+  Tronquer la chaîne JSON produite aurait au contraire livré au modèle un
+  document invalide, qu'il aurait dû interpréter à l'aveugle. \\
+\textbf{Jamais deux fois le même travail} &
+  Un couple (outil, arguments) déjà exécuté dans la conversation ne renvoie pas
+  à nouveau ses données mais un simple renvoi : le résultat est déjà présent
+  dans le contexte, le repayer serait pure perte. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le nombre de tours est plafonné : le dernier tour est proposé \emph{sans outils},
+ce qui contraint le modèle à conclure avec les éléments dont il dispose plutôt
+que de boucler indéfiniment.
+
+\subsection{Le rapport hebdomadaire}
+
+Le rapport hebdomadaire applique la même séparation, portée jusqu'au niveau de la
+persistance.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  et/.style={draw=ink,line width=0.7pt,fill=white,minimum height=1.05cm,
+             text width=3.1cm,align=center,inner sep=3pt},
+  etg/.style={et,fill=band},
+  fl/.style={-{Latex[length=2.2mm]},draw=ink,line width=0.7pt}
+]
+\node[etg] (d) at (0,0)   {\textbf{Étape 1 --- Données}\\\textit{déterministe}};
+\node[et]  (d2) at (0,-1.7) {Code de la plateforme :\\KPI, Pareto, types,\\pièces, risques};
+\node[etg] (n) at (4.6,0) {\textbf{Étape 2 --- Prose}\\\textit{modèle de langage}};
+\node[et]  (n2) at (4.6,-1.7) {Synthèse, points saillants,\\préoccupations,\\recommandations};
+\node[etg] (s) at (9.4,0) {\textbf{Stockage}\\\texttt{data} + \texttt{narrative}\\\textit{séparés}};
+\node[et]  (p) at (9.4,-1.9) {\textbf{Export PDF}\\composé côté serveur\\\textit{aucun recalcul}};
+\node[et,text width=3.4cm] (f) at (4.6,-3.7)
+  {\textbf{Service d'IA indisponible}\\$\rightarrow$ le rapport existe\\avec ses données et graphiques,\\état « sans IA »};
+\draw[fl] (d) -- (n);
+\draw[fl] (n) -- (s);
+\draw[fl] (s) -- (p);
+\draw[fl] (d) -- (d2);
+\draw[fl] (n) -- (n2);
+\draw[fl] (d2) -- (2.0,-1.7) -- (2.0,-3.7) -- (f);
+\draw[fl] (f) -- (7.4,-3.7) -- (7.4,-1.9) -- (p);
+\end{tikzpicture}
+\caption{Génération du rapport hebdomadaire : les chiffres ne transitent jamais par le modèle de langage}
+\label{fig:report}
+\end{figure}
+
+L'étape~1 est \textbf{entièrement déterministe} : tous les chiffres, tableaux et
+séries de graphiques sont produits par le code de la plateforme, celui-là même
+qui alimente le tableau de bord. L'étape~2 ne reçoit que le résultat de
+l'étape~1 et ne rédige que de la prose. Les deux sont stockés dans des champs
+distincts.
+
+Trois conséquences en découlent, et ce sont elles qui justifient la
+complexité supplémentaire de cette architecture :
+
+\begin{enumerate}
+  \item un chiffre affiché dans un rapport ne peut structurellement pas différer
+    du chiffre du tableau de bord, puisqu'ils proviennent du même code ;
+  \item si le service d'IA est indisponible ou non configuré, le rapport existe
+    malgré tout --- avec la totalité de ses données et de ses graphiques ---
+    dans un état explicitement signalé « sans IA » ;
+  \item un PDF téléchargé plusieurs mois plus tard est \emph{identique} au
+    rapport tel qu'il a été généré : la composition ne recalcule rien et ne
+    rappelle jamais le modèle.
+\end{enumerate}
+
+\subsection{Limites et précautions}
+
+Deux limites doivent être explicitement mentionnées, et elles ont été portées à
+la connaissance de l'encadrement :
+
+\begin{itemize}
+  \item \textbf{Confidentialité.} Si un fournisseur d'IA en nuage est retenu, le
+    texte des interventions --- descriptions de pannes, actions réalisées ---
+    quitte le réseau de l'usine. Ce point relève d'une décision du service
+    informatique et de sécurité. L'implémentation est délibérément
+    \emph{neutre vis-à-vis du fournisseur} : n'importe quel service exposant une
+    interface compatible convient, y compris un modèle exécuté localement sur un
+    serveur du site, ce qui supprime entièrement la question. Le changement se
+    fait par configuration, jamais par modification de code.
+  \item \textbf{Dégradation contrôlée.} En l'absence de clé d'API, l'assistant
+    indique clairement qu'il n'est pas configuré, et aucune autre fonction de la
+    plateforme n'est affectée. Le module prédictif, lui, ne dépend d'aucun service
+    externe : il fonctionne intégralement sur site en toutes circonstances.
+\end{itemize}
+
+\section{Réalisation}
+
+\capture{risk-board}{Onglet « Risque de panne » : classement prédictif des machines}{riskboard}{9}
+
+\descriptionfig{\textbf{Objet de la page.} Second visage du tableau de bord.
+Là où l'onglet « Performance » décrit le passé, celui-ci décrit le futur
+probable : les machines sont classées par probabilité décroissante de
+défaillance sur l'horizon retenu, et réparties en trois bandes --- rouge, orange,
+vert --- dont les seuils sont réglables. Des compteurs synthétiques indiquent le
+nombre de machines dans chaque bande. \textbf{Origine des chiffres.} Le
+classement provient du dernier lot de scores persisté par la tâche nocturne : il
+s'agit d'une simple lecture en base, jamais d'un recalcul à l'affichage --- c'est
+ce qui permet de tenir le budget de latence. Un recalcul immédiat reste possible
+à la demande. \textbf{Usage attendu.} Répondre à la question de la responsable
+Planification : « quelle machine traiter en priorité la semaine prochaine ? ».}
+
+\capture{risk-machine}{Détail du risque d'une machine et facteurs explicatifs}{riskmachine}{9}
+
+\descriptionfig{\textbf{Objet de la page.} Un score seul ne déclenche aucune
+action ; c'est son explication qui la déclenche. Cette vue présente, pour la
+machine sélectionnée, son score et sa bande, ses figures de fiabilité --- MTBF,
+nombre de jours depuis la dernière panne, nombre total de défaillances, dernier
+type de panne --- et surtout ses \textbf{facteurs contributifs} ordonnés par
+importance : ancienneté rapportée au MTBF, fréquence récente, régime de
+défaillance (forme de Weibull, usure ou aléatoire), tendance du taux de
+défaillance. \textbf{Exigence de conception.} Aucun score ne peut être produit
+sans ses facteurs : la structure de résultat du moteur l'interdit. Ce n'est pas
+une convention de développement, c'est une contrainte structurelle. La version du
+modèle ayant produit le score est également affichée, de sorte qu'un audit
+ultérieur puisse reconstituer exactement l'écran présenté ce jour-là.}
+
+\capture{risk-config}{Réglage des seuils de risque et de l'horizon de prédiction}{riskconfig}{7}
+
+\descriptionfig{\textbf{Objet de la page.} Paramétrage du moteur : seuils des
+bandes rouge et orange, et horizon de prédiction en jours. \textbf{Pourquoi ce
+réglage est nécessaire.} Le seuil correct n'est pas une propriété mathématique du
+modèle, mais un arbitrage de gestion. Un seuil bas signale davantage de machines
+--- donc davantage d'interventions préventives, dont certaines seront inutiles.
+Un seuil haut en signale moins, mais laisse passer des pannes. Cet arbitrage
+appartient au responsable Maintenance, en fonction de ses effectifs disponibles,
+et non au développeur.}
+
+\capture{models-backtest}{Versions de modèles, métriques de \emph{backtest} et champion courant}{modelsbt}{8}
+
+\descriptionfig{\textbf{Objet de la page.} Journal d'audit des modèles. Chaque
+version enregistrée y figure avec son niveau (statistique ou apprentissage
+automatique), son algorithme, ses métriques et sa date ; le champion courant ---
+le modèle réellement utilisé par la tâche nocturne --- est identifié.
+\textbf{Résultats du \emph{backtest}.} Le taux de base, la précision sur les dix
+machines les mieux classées, le rappel et surtout le \textbf{gain} y sont
+présentés, ainsi que le verdict par rapport au critère d'acceptation fixé au
+cahier des charges (gain $\ge 2\times$). \textbf{Finalité.} Rendre le module
+défendable. Un responsable ne fondera pas son plan de maintenance sur un chiffre
+dont il ne peut pas vérifier la valeur ; cette page lui donne précisément le
+moyen de la vérifier, et l'auto-contrôle hebdomadaire la maintient à jour sans
+intervention.}
+
+\capture{assistant}{Assistant d'analyse : question en langage naturel et réponse sourcée}{assistant}{9}
+
+\descriptionfig{\textbf{Objet de la page.} Interface conversationnelle réservée à
+l'encadrement. L'utilisateur pose sa question en français ou en anglais --- par
+exemple « pourquoi le taux d'arrêt a-t-il augmenté cette semaine sur la ligne~3 ? »
+ou « qu'est-ce qui tombe habituellement en panne sur cette machine ? ».
+\textbf{Ce qui se passe.} L'assistant sélectionne les outils appropriés, la
+plateforme les exécute sur sa base, et la réponse est rédigée à partir de ces
+seuls résultats. \textbf{Garantie.} Chaque chiffre cité provient d'un outil
+exécuté ; il n'existe aucun chemin par lequel une valeur estimée pourrait
+apparaître dans une réponse. Lorsque les outils ne retournent rien, l'assistant
+le dit explicitement plutôt que de produire une réponse plausible.}
+
+\capture{assistant-trace}{Trace des outils appelés pour construire une réponse}{assistanttrace}{7}
+
+\descriptionfig{\textbf{Objet de la page.} Volet d'audit de la réponse
+précédente : liste des outils appelés, arguments transmis, durée d'exécution et
+statut de chacun. \textbf{Pourquoi cette trace est indispensable.} C'est elle qui
+distingue un outil d'aide à la décision d'une boîte noire. Un responsable qui
+s'apprête à engager une action sur la foi d'une réponse doit pouvoir vérifier
+sur quelles données elle repose --- quelle période, quel périmètre, quelle
+requête. Sans cette vérifiabilité, l'assistant ne serait pas utilisé, ou pire :
+il serait utilisé sans être vérifié.}
+
+\capture{reports-list}{Liste des rapports hebdomadaires générés}{reportslist}{7}
+
+\descriptionfig{\textbf{Objet de la page.} Historique des rapports, un par
+semaine ISO, avec leur période, leur état et leur origine (tâche planifiée ou
+génération manuelle). \textbf{État « sans IA ».} Un rapport dont la narration n'a
+pas pu être produite --- service indisponible ou non configuré --- est signalé
+comme tel, mais existe bel et bien avec l'intégralité de ses données et de ses
+graphiques. Cette distinction est explicite : l'utilisateur sait toujours ce
+qu'il consulte.}
+
+\capture{report-detail}{Rapport hebdomadaire détaillé et export PDF}{reportdetail}{9}
+
+\descriptionfig{\textbf{Objet de la page.} Rapport complet d'une semaine :
+synthèse de direction, indicateurs consolidés et comparaison à la semaine
+précédente, graphiques, machines les plus pénalisantes, répartition des types de
+panne, consommation de pièces, interventions les plus longues, et machines à
+risque pour la semaine à venir. \textbf{Séparation stricte.} Tous les chiffres et
+tous les graphiques proviennent du code de la plateforme ; seule la prose ---
+synthèse, points saillants, préoccupations, recommandations --- est rédigée par le
+modèle de langage. \textbf{Export PDF.} Le document est composé côté serveur à
+partir du contenu stocké, sans aucun recalcul : un rapport téléchargé six mois
+plus tard est strictement identique à ce qu'il était le jour de sa génération.}
+
+\capture{i18n-theme}{Interface en français et en anglais}{i18n}{7}
+
+\descriptionfig{\textbf{Objet de la page.} La totalité de l'interface est
+disponible en \textbf{français} et en \textbf{anglais}, le basculement s'opérant
+sans rechargement depuis le menu du compte. \textbf{Motif.} Le site travaille dans
+un contexte multilingue : les techniciens et l'encadrement local sont
+francophones, tandis que la documentation technique et certains interlocuteurs du
+groupe sont anglophones. Imposer une langue unique aurait constitué un frein à
+l'adoption pour une partie des utilisateurs. L'assistant, de son côté, répond
+dans la langue de la question qui lui est posée.}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Le \emph{Release}~2 traite le septième et dernier dysfonctionnement identifié au
+chapitre~1 : l'absence de capacité d'anticipation.
+
+Le moteur prédictif estime, pour chaque machine, une probabilité de défaillance
+sur un horizon glissant. Son architecture à deux niveaux --- une base
+statistique fondée sur la loi de Weibull, opérationnelle dès les premières
+défaillances enregistrées, complétée par un modèle d'apprentissage automatique
+promu par challenge --- écarte le risque de démarrage à froid tout en laissant la
+place à une amélioration lorsque l'historique le permettra. Sa crédibilité ne
+repose pas sur une affirmation, mais sur un protocole de \emph{backtesting} à
+origine glissante, sans fuite temporelle, dont le critère d'acceptation --- un
+gain d'au moins deux fois le taux de défaillance de base --- avait été fixé avant
+tout développement.
+
+L'assistant d'analyse, quant à lui, rend l'historique interrogeable en langage
+naturel, sans jamais rompre le lien avec la donnée : chaque chiffre énoncé
+provient d'un outil exécuté sur la base, et la liste de ces outils est présentée
+à l'utilisateur. Le rapport hebdomadaire pousse cette séparation jusqu'à la
+persistance, garantissant qu'un chiffre publié ne peut jamais avoir été produit
+par un modèle de langage.
+
+Ces deux modules partagent une même conviction, qui est peut-être l'enseignement
+principal de ce second \emph{release} : dans un contexte industriel, une sortie
+d'intelligence artificielle qui n'est pas explicable n'est pas utilisable. Ce
+n'est pas la précision du modèle qui détermine son adoption, mais la capacité de
+celui qui l'utilise à comprendre --- et à contester --- ce qu'il affiche.

@@ -1,0 +1,1218 @@
+%=======================================================================
+\chapter{Analyse et conception du \emph{Release}~1 --- Traçabilité et pilotage par les KPI}
+%=======================================================================
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+Le \emph{Release}~1 constitue le socle métier de la plateforme. Son objectif est
+de remplacer intégralement le processus papier-tableur décrit au chapitre~1 : la
+saisie de l'intervention, sa correction traçable, et la production automatique
+des indicateurs de maintenance.
+
+Ce chapitre suit le déroulement réel du travail. Il présente d'abord la
+planification des quatre sprints qui composent ce \emph{release} et leurs
+\emph{sprint backlogs}. Il détaille ensuite les exigences fonctionnelles et non
+fonctionnelles, puis l'analyse : diagramme de cas d'utilisation, description
+textuelle des cas majeurs et diagrammes de séquence système. Vient ensuite la
+conception : architecture générale, diagrammes de séquence boîte blanche,
+diagramme de classes et modèle physique de données, ainsi que les règles de
+calcul des indicateurs. Les technologies retenues sont justifiées, avant que la
+réalisation ne soit illustrée par les interfaces produites.
+
+\section{Planification du \emph{Release}~1}
+
+\subsection{Planification de chaque sprint}
+
+\begin{table}[H]
+\centering
+\caption{Planification des sprints du \emph{Release}~1}
+\label{tab:planr1}
+\small
+\begin{tabularx}{\textwidth}{L{1.2cm} L{4.6cm} X C{1.5cm}}
+\toprule
+\thead{Sprint} & \thead{Objectif} & \thead{\emph{User stories}} & \thead{Points} \\
+\midrule
+S1 & Cadrage, analyse de l'existant, modèle de données, socle technique & --- (travail d'analyse et d'infrastructure) & --- \\
+S2 & Authentification, catalogue, parcours technicien, chronomètre & US-01 à US-05, US-08 à US-11, US-13 & 26 \\
+S3 & Passation, pièces, saisie manuelle, historique, audit & US-07, US-12, US-14 à US-20 & 45 \\
+S4 & Moteur KPI, tableaux de bord, objectifs, import/export & US-06, US-21 à US-29 & 50 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{\emph{Sprint backlog} de chaque sprint}
+
+Chaque \emph{user story} a été décomposée en tâches techniques. Les tableaux
+ci-dessous en présentent l'essentiel.
+
+\begin{table}[H]
+\centering
+\caption{\emph{Sprint backlog} du sprint~1 --- cadrage et socle technique}
+\label{tab:sb1}
+\small
+\begin{tabularx}{\textwidth}{L{1.2cm} X C{1.6cm}}
+\toprule
+\thead{Tâche} & \thead{Description} & \thead{Charge (j)} \\
+\midrule
+T1.1 & Entretiens avec techniciens, team leaders et responsable ; observation du processus sur ligne & 1{,}5 \\
+T1.2 & Analyse des classeurs Excel existants : structure, macros VBA, anomalies de données & 1 \\
+T1.3 & Rétro-ingénierie et vérification des formules de KPI face aux chiffres de l'équipe & 0{,}5 \\
+T1.4 & Rédaction du cahier des charges et validation par le responsable & 1 \\
+T1.5 & Conception du modèle de données (entités, contraintes, index) & 0{,}5 \\
+T1.6 & Mise en place du dépôt, de la chaîne Docker Compose et de la première migration & 0{,}5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{\emph{Sprint backlog} du sprint~2 --- socle applicatif et chronomètre}
+\label{tab:sb2}
+\small
+\begin{tabularx}{\textwidth}{L{1.2cm} X C{1.6cm}}
+\toprule
+\thead{Tâche} & \thead{Description} & \thead{Charge (j)} \\
+\midrule
+T2.1 & Modèle \texttt{User}, hachage \emph{bcrypt}, émission et vérification des jetons JWT & 0{,}5 \\
+T2.2 & Dépendances de sécurité : utilisateur courant, garde de rôle administrateur & 0{,}5 \\
+T2.3 & Catalogue : entités \texttt{Project}, \texttt{Line}, \texttt{Equipment} et opérations CRUD & 1 \\
+T2.4 & Contraintes d'unicité (ligne+machine, numéro de série) et suppression logique & 0{,}5 \\
+T2.5 & Interface technicien : recherche de ligne par frappe, liste de machines filtrée & 1 \\
+T2.6 & Chronomètre serveur : démarrage, reprise après rechargement, index unique partiel & 1{,}5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{\emph{Sprint backlog} du sprint~3 --- réalité de l'atelier}
+\label{tab:sb3}
+\small
+\begin{tabularx}{\textwidth}{L{1.2cm} X C{1.6cm}}
+\toprule
+\thead{Tâche} & \thead{Description} & \thead{Charge (j)} \\
+\midrule
+T3.1 & Entité \texttt{InterventionSegment} et refonte du calcul des durées & 1 \\
+T3.2 & Points d'entrée \emph{passation} et \emph{reprise}, notification des interventions en attente & 1 \\
+T3.3 & Entité \texttt{InterventionPart} et éditeur de pièces consommées & 0{,}5 \\
+T3.4 & Écran de saisie manuelle multi-intervenants avec prévisualisation & 1{,}5 \\
+T3.5 & Historique filtrable, fiche de détail, correction & 0{,}5 \\
+T3.6 & Piste d'audit : entité \texttt{InterventionAudit} et journalisation champ par champ & 0{,}5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{\emph{Sprint backlog} du sprint~4 --- mesure et reprise de données}
+\label{tab:sb4}
+\small
+\begin{tabularx}{\textwidth}{L{1.2cm} X C{1.6cm}}
+\toprule
+\thead{Tâche} & \thead{Description} & \thead{Charge (j)} \\
+\midrule
+T4.1 & Module de calcul pur des KPI et sa batterie de tests unitaires & 0{,}5 \\
+T4.2 & Points d'entrée d'agrégation : synthèse, Pareto, types de panne, pièces, tendance & 1{,}5 \\
+T4.3 & Vue matérialisée hebdomadaire et rafraîchissement périodique & 0{,}5 \\
+T4.4 & Objectifs de KPI à quatre niveaux de portée, résolution du plus spécifique & 0{,}5 \\
+T4.5 & Tableaux de bord et graphiques & 1 \\
+T4.6 & Import du classeur Excel et du catalogue CSV, rapport d'anomalies & 0{,}5 \\
+T4.7 & Exports Excel, trace des opérations, gestion des sauvegardes & 0{,}5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Développement du \emph{Release}~1}
+
+\subsection{Spécification des exigences}
+
+\subsubsection{Exigences fonctionnelles}
+
+{\small
+\begin{longtable}{L{1.5cm} L{3.0cm} L{9.7cm}}
+\caption{Exigences fonctionnelles du \emph{Release}~1}
+\label{tab:ef1}\\
+\toprule
+\thead{Réf.} & \thead{Domaine} & \thead{Exigence} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\itshape\footnotesize Tableau~\ref{tab:ef1} --- suite}\\
+\toprule
+\thead{Réf.} & \thead{Domaine} & \thead{Exigence} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+EF-01 & Authentification & Chaque utilisateur s'authentifie par identifiants individuels ; les mots de passe sont stockés sous forme de condensats. \\
+EF-02 & Authentification & L'accès aux fonctions et aux données est déterminé par le rôle, contrôlé côté serveur à chaque requête. \\
+EF-03 & Authentification & La session couvre un poste complet, afin qu'un technicien ne soit jamais déconnecté en cours d'intervention. \\
+EF-04 & Authentification & L'administrateur peut activer ou désactiver tout compte. \\
+EF-05 & Profil & Tout utilisateur peut modifier son nom, son téléphone, son mot de passe et son avatar, et consulter ses statistiques personnelles. \\
+EF-06 & Saisie & Le technicien sélectionne la ligne par recherche textuelle, puis la machine dans une liste automatiquement restreinte à cette ligne. \\
+EF-07 & Saisie & L'heure d'arrêt est saisie par un sélecteur horaire ; la date est déterminée par le système. \\
+EF-08 & Saisie & Le bouton « Démarrer la réparation » persiste immédiatement l'horodatage serveur et déclenche un chronomètre visible. \\
+EF-09 & Saisie & Le chronomètre est \emph{piloté par le serveur} : il affiche le temps écoulé depuis l'horodatage enregistré, de sorte qu'un rechargement, une déconnexion ou une panne de batterie ne peut le fausser. \\
+EF-10 & Saisie & Le système garantit \emph{au plus une} réparation ouverte par technicien, contrainte appliquée au niveau de la base. \\
+EF-11 & Passation & Le technicien en fin de poste peut « passer » l'intervention : son tronçon de travail est clos, l'intervention reste ouverte et sans intervenant actif. \\
+EF-12 & Passation & Les interventions en attente de reprise sont signalées à tous les techniciens par une notification comptée. \\
+EF-13 & Passation & La reprise ouvre un nouveau tronçon de travail ; la machine n'est jamais déclarée réparée entre les deux. \\
+EF-14 & Clôture & La clôture demande une confirmation explicite, puis enregistre l'heure de fin serveur. \\
+EF-15 & Pièces & Le technicien journalise les pièces consommées (désignation libre et quantité). \\
+EF-16 & Description & Le technicien décrit le problème et l'action réalisée en texte libre, et choisit un type de panne dans le catalogue administré. \\
+EF-17 & Calcul & Les durées d'arrêt, de réparation et de pause sont calculées à partir des horodatages ; elles ne sont jamais saisies ni stockées. \\
+EF-18 & Saisie manuelle & Un écran dédié permet d'enregistrer une intervention \emph{terminée} avec un ou plusieurs intervenants et leurs plages horaires individuelles, avec prévisualisation avant enregistrement. \\
+EF-19 & Correction & Toute correction est possible ; le système conserve l'ancienne et la nouvelle valeur, le champ concerné, l'auteur et la date. \\
+EF-20 & Catalogue & L'administrateur crée, renomme et désactive projets, lignes et équipements ; le renommage se propage automatiquement à l'historique. \\
+EF-21 & Catalogue & Chaque équipement porte sa configuration de postes et son identité (numéro de série unique, fabricant, modèle, notes). \\
+EF-22 & Catalogue & Le catalogue des types de panne est administré ; le renommage se répercute sur les interventions existantes ; un type déjà utilisé est désactivé et non supprimé. \\
+EF-23 & Utilisateurs & L'administrateur crée les comptes, attribue les rôles et active ou désactive les accès. \\
+EF-24 & Objectifs & Des objectifs de KPI sont définis à quatre niveaux de portée --- global, projet, ligne, équipement --- le plus spécifique l'emportant. \\
+EF-25 & Tableaux de bord & Les KPI sont consultables avec filtrage par semaine calendaire ou plage de dates, et par projet, ligne et équipement, avec comparaison à l'objectif. \\
+EF-26 & Analyses & Le système fournit un Pareto du temps d'arrêt, une répartition par type de panne, une analyse des pièces consommées, une analyse des pièces par machine et une tendance hebdomadaire. \\
+EF-27 & Données & L'administrateur importe le classeur Excel historique et un catalogue d'équipements au format CSV ; les lignes invalides sont signalées sans bloquer les lignes valides. \\
+EF-28 & Données & Toute opération d'import ou d'export est enregistrée dans une trace datée et catégorisée. \\
+EF-29 & Données & L'administrateur liste, télécharge et supprime les sauvegardes automatiques de la base. \\
+EF-30 & Export & Les interventions et les rapports de KPI sont exportables au format Excel. \\
+\end{longtable}
+}
+
+\subsubsection{Exigences non fonctionnelles}
+
+{\small
+\begin{longtable}{L{1.6cm} L{2.9cm} L{9.7cm}}
+\caption{Exigences non fonctionnelles}
+\label{tab:enf}\\
+\toprule
+\thead{Réf.} & \thead{Catégorie} & \thead{Exigence} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\itshape\footnotesize Tableau~\ref{tab:enf} --- suite}\\
+\toprule
+\thead{Réf.} & \thead{Catégorie} & \thead{Exigence} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+ENF-01 & Sécurité & Mots de passe hachés par un algorithme robuste (\emph{bcrypt}) ; jamais stockés en clair ni journalisés. \\
+ENF-02 & Sécurité & Contrôle d'accès par rôle appliqué côté serveur sur chaque requête ; l'interface ne fait que refléter ces droits. \\
+ENF-03 & Sécurité & HTTPS et isolation de la base vis-à-vis d'Internet relèvent de l'environnement de déploiement. \\
+ENF-04 & Confidentialité & Les données de projets et d'équipements se rapportent à des programmes clients OEM et sont traitées comme confidentielles. \\
+ENF-05 & Confidentialité & Les noms des techniciens constituent des données personnelles ; des données anonymisées sont utilisées en développement. \\
+ENF-06 & Performance & À un volume de dix à quinze mille interventions par an, les tableaux de bord répondent en moins d'une seconde. \\
+ENF-07 & Performance & L'agrégation hebdomadaire est servie par une vue matérialisée rafraîchie périodiquement et après chaque import ; la table des interventions demeure la source de vérité. \\
+ENF-08 & Fiabilité & Sauvegardes automatiques quotidiennes ; conservation glissante des quatorze dernières. \\
+ENF-09 & Fiabilité & Intégrité garantie par les clés étrangères et par des contraintes d'unicité explicites. \\
+ENF-10 & Maintenabilité & Toute évolution de schéma passe par une migration versionnée. \\
+ENF-11 & Maintenabilité & Les formules de KPI et les règles métier sont couvertes par des tests automatisés. \\
+ENF-12 & Portabilité & Application entièrement conteneurisée, exécutable à l'identique en local, sur un serveur du site ou sur un environnement cloud d'entreprise. \\
+ENF-13 & Utilisabilité & La saisie d'une intervention est optimisée pour la vitesse : champs minimaux, listes déroulantes contraintes, calcul automatique. \\
+ENF-14 & Utilisabilité & L'interface est adaptative (poste fixe, tablette, téléphone) et disponible en français et en anglais. \\
+ENF-15 & Temps & Tous les horodatages sont stockés en UTC et restitués en heure locale. \\
+\end{longtable}
+}
+
+\subsection{Analyse}
+
+\subsubsection{Diagramme de cas d'utilisation}
+
+
+Les cas d'utilisation du \emph{Release}~1 sont présentés en deux diagrammes, un
+par acteur humain, afin de rester lisibles. L'\textbf{Administrateur} hérite de
+l'intégralité des cas du \textbf{Technicien} et y ajoute les cas
+d'administration et de pilotage. Un acteur \textbf{Système} représente les
+traitements automatiques déclenchés sans intervention humaine.
+
+%---------------------------------------------------------------- UC technicien
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  uc/.style={ellipse,draw=ink,line width=0.6pt,fill=white,
+             minimum width=4.0cm,minimum height=0.95cm,align=center,inner sep=1pt},
+  ucg/.style={uc,fill=band},
+  uci/.style={uc,minimum width=3.0cm,minimum height=0.85cm},
+  acteur/.style={align=center,font=\sffamily\scriptsize},
+  lien/.style={draw=inksoft,line width=0.5pt},
+  ext/.style={draw=inksoft,line width=0.5pt,dashed,-{Latex[length=1.8mm]}}
+]
+
+\draw[draw=ink,line width=0.8pt] (0,0.9) rectangle (11.9,-11.3);
+\node[font=\sffamily\bfseries\footnotesize] at (5.95,0.45) {Plateforme --- périmètre Technicien};
+
+% acteur
+\begin{scope}[shift={(-1.9,-4.4)}]
+  \draw[draw=ink,line width=0.7pt] (0,0) circle (0.24);
+  \draw[draw=ink,line width=0.7pt] (0,-0.24) -- (0,-0.95);
+  \draw[draw=ink,line width=0.7pt] (-0.42,-0.55) -- (0.42,-0.55);
+  \draw[draw=ink,line width=0.7pt] (0,-0.95) -- (-0.34,-1.55);
+  \draw[draw=ink,line width=0.7pt] (0,-0.95) -- (0.34,-1.55);
+  \node[acteur] at (0,-2.05) {\textbf{Technicien}};
+\end{scope}
+
+% cas principaux (colonne gauche)
+\node[uc]  (u1) at (2.7,-0.6)   {S'authentifier};
+\node[ucg] (u2) at (2.7,-2.05)  {Démarrer une intervention\\(chronomètre)};
+\node[ucg] (u3) at (2.7,-3.5)   {Passer l'intervention};
+\node[ucg] (u4) at (2.7,-4.95)  {Reprendre une intervention};
+\node[ucg] (u5) at (2.7,-6.4)   {Clôturer l'intervention};
+\node[uc]  (u6) at (2.7,-7.85)  {Saisir une intervention\\terminée (manuelle)};
+\node[uc]  (u7) at (2.7,-9.3)   {Consulter son historique};
+\node[uc]  (u8) at (2.7,-10.6)  {Gérer son profil};
+
+% cas inclus (colonne droite)
+\node[uci] (i1) at (8.9,-2.05)  {Sélectionner la machine\\(ligne $\rightarrow$ équipement)};
+\node[uci] (i2) at (8.9,-4.3)   {Journaliser les pièces\\consommées};
+\node[uci] (i3) at (8.9,-6.4)   {Calculer les durées\\(arrêt / réparation / pause)};
+\node[uci] (i4) at (8.9,-9.3)   {Journaliser la modification\\(piste d'audit)};
+\node[uci] (i5) at (8.9,-8.0)   {Corriger une intervention};
+
+\foreach \c in {u1,u2,u3,u4,u5,u6,u7,u8} { \draw[lien] (-1.55,-4.4) -- (\c); }
+
+\draw[ext] (u2) -- node[above,font=\sffamily\tiny,color=inksoft,sloped]{$\ll$include$\gg$} (i1);
+\draw[ext] (u5) -- node[above,font=\sffamily\tiny,color=inksoft,sloped]{$\ll$include$\gg$} (i3);
+\draw[ext] (u5) -- node[below,font=\sffamily\tiny,color=inksoft,sloped,pos=0.45]{$\ll$extend$\gg$} (i2);
+\draw[ext] (u6) -- node[above,font=\sffamily\tiny,color=inksoft,sloped,pos=0.4]{$\ll$include$\gg$} (i3);
+\draw[ext] (u7) -- node[above,font=\sffamily\tiny,color=inksoft,sloped,pos=0.4]{$\ll$extend$\gg$} (i5);
+\draw[ext] (i5) -- node[right,font=\sffamily\tiny,color=inksoft,pos=0.4]{$\ll$include$\gg$} (i4);
+\end{tikzpicture}
+\caption{Diagramme de cas d'utilisation --- acteur Technicien (\emph{Release}~1)}
+\label{fig:uc1}
+\end{figure}
+
+%---------------------------------------------------------------- UC administrateur
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  uc/.style={ellipse,draw=ink,line width=0.6pt,fill=white,
+             minimum width=4.6cm,minimum height=0.95cm,align=center,inner sep=1pt},
+  ucg/.style={uc,fill=band},
+  acteur/.style={align=center,font=\sffamily\scriptsize},
+  lien/.style={draw=inksoft,line width=0.5pt},
+  ext/.style={draw=inksoft,line width=0.5pt,dashed,-{Latex[length=1.8mm]}}
+]
+
+\draw[draw=ink,line width=0.8pt] (0,0.9) rectangle (10.4,-11.6);
+\node[font=\sffamily\bfseries\footnotesize] at (5.2,0.45) {Plateforme --- périmètre Administrateur};
+
+% acteur administrateur
+\begin{scope}[shift={(-1.9,-3.4)}]
+  \draw[draw=ink,line width=0.7pt] (0,0) circle (0.24);
+  \draw[draw=ink,line width=0.7pt] (0,-0.24) -- (0,-0.95);
+  \draw[draw=ink,line width=0.7pt] (-0.42,-0.55) -- (0.42,-0.55);
+  \draw[draw=ink,line width=0.7pt] (0,-0.95) -- (-0.34,-1.55);
+  \draw[draw=ink,line width=0.7pt] (0,-0.95) -- (0.34,-1.55);
+  \node[acteur] at (0,-2.05) {\textbf{Administrateur}};
+\end{scope}
+
+% acteur technicien (generalisation)
+\begin{scope}[shift={(-1.9,-9.3)}]
+  \draw[draw=ink,line width=0.7pt] (0,0) circle (0.24);
+  \draw[draw=ink,line width=0.7pt] (0,-0.24) -- (0,-0.95);
+  \draw[draw=ink,line width=0.7pt] (-0.42,-0.55) -- (0.42,-0.55);
+  \draw[draw=ink,line width=0.7pt] (0,-0.95) -- (-0.34,-1.55);
+  \draw[draw=ink,line width=0.7pt] (0,-0.95) -- (0.34,-1.55);
+  \node[acteur] at (0,-2.1) {\textbf{Technicien}};
+\end{scope}
+\draw[draw=ink,line width=0.7pt,-{Triangle[open,length=2.8mm,width=2.8mm]}]
+  (-1.9,-6.1) -- (-1.9,-8.9);
+\node[font=\sffamily\tiny,color=inksoft,rotate=90,anchor=south] at (-2.05,-7.8)
+  {généralisation};
+
+% acteur systeme
+\begin{scope}[shift={(12.3,-6.2)}]
+  \draw[draw=ink,line width=0.7pt] (-0.6,-0.42) rectangle (0.6,0.42);
+  \node[font=\sffamily\tiny] at (0,0) {\{auto\}};
+  \node[acteur] at (0,-0.95) {\textbf{Système}};
+\end{scope}
+
+\node[uc]  (a0) at (5.2,-0.6)   {\textit{(tous les cas du Technicien)}};
+\node[uc]  (a1) at (5.2,-1.9)   {Gérer le catalogue\\(projets / lignes / machines)};
+\node[uc]  (a2) at (5.2,-3.35)  {Gérer les types de panne};
+\node[uc]  (a3) at (5.2,-4.6)   {Gérer les utilisateurs et les rôles};
+\node[uc]  (a4) at (5.2,-5.85)  {Définir les objectifs de KPI};
+\node[ucg] (a5) at (5.2,-7.3)   {Consulter les tableaux de bord\\(KPI, Pareto, tendance)};
+\node[uc]  (a6) at (5.2,-8.75)  {Importer l'historique / exporter};
+\node[uc]  (a7) at (5.2,-10.0)  {Consulter la piste d'audit};
+\node[ucg] (a8) at (5.2,-11.0)  {Gérer les sauvegardes};
+
+\foreach \c in {a0,a1,a2,a3,a4,a5,a6,a7,a8} { \draw[lien] (-1.55,-3.4) -- (\c); }
+
+\node[uc,minimum width=4.0cm,fill=band] (s1) at (5.2,-12.9)
+  {Rafraîchir la vue hebdomadaire des KPI};
+\draw[draw=ink,line width=0.8pt] (0,-11.6) -- (0,-13.6) -- (10.4,-13.6) -- (10.4,-11.6);
+\draw[lien] (11.6,-6.2) -- (10.9,-12.9) -- (s1);
+\end{tikzpicture}
+\caption{Diagramme de cas d'utilisation --- acteur Administrateur (\emph{Release}~1)}
+\label{fig:uc2}
+\end{figure}
+
+
+\subsubsection{Description textuelle des cas majeurs}
+
+Trois cas d'utilisation concentrent l'essentiel de la valeur et de la complexité
+du \emph{release}. Ils sont décrits ci-dessous selon un format normalisé.
+
+\begin{table}[H]
+\centering
+\caption{Cas d'utilisation « Enregistrer une intervention en direct »}
+\label{tab:uc-live}
+\small
+\begin{tabularx}{\textwidth}{L{3.2cm} X}
+\toprule
+\thead{Identifiant} & UC-01 --- Enregistrer une intervention en direct \\
+\midrule
+\thead{Acteur principal} & Technicien de maintenance \\
+\thead{Objectif} & Tracer une panne machine au moment où elle est traitée, sans saisie de durée. \\
+\thead{Préconditions} & L'utilisateur est authentifié ; il n'a aucune réparation ouverte ; la machine existe au catalogue. \\
+\thead{Postconditions} & Une intervention de statut \emph{terminée} existe, avec ses horodatages, son tronçon de travail, son type de panne et ses pièces consommées. \\
+\midrule
+\thead{Scénario nominal} &
+  1. Le technicien saisit les premières lettres de la ligne ; le système propose les lignes correspondantes.\newline
+  2. Il sélectionne la ligne ; le système restreint la liste des machines à celles de cette ligne.\newline
+  3. Il sélectionne la machine.\newline
+  4. Il saisit l'heure d'arrêt de la machine ; le système déduit la date et la semaine calendaire.\newline
+  5. Il appuie sur « Démarrer la réparation ».\newline
+  6. Le système enregistre l'horodatage serveur, crée l'intervention au statut \emph{en cours}, ouvre un tronçon de travail et affiche le chronomètre.\newline
+  7. Le technicien renseigne le problème, l'action, le type de panne et les pièces consommées.\newline
+  8. Il appuie sur « Terminer » ; le système demande confirmation.\newline
+  9. Après confirmation, le système enregistre l'heure de fin, clôt le tronçon, passe l'intervention au statut \emph{terminée} et calcule les durées. \\
+\midrule
+\thead{Scénarios alternatifs} &
+  \textbf{A1 --- Déconnexion en cours de réparation :} à la reconnexion, le système détecte le tronçon ouvert et reprend l'affichage du chronomètre à partir de l'horodatage enregistré.\newline
+  \textbf{A2 --- Réparation déjà ouverte :} le système refuse l'ouverture d'une seconde réparation et redirige vers celle en cours.\newline
+  \textbf{A3 --- Annulation de la clôture :} le technicien annule la confirmation ; l'intervention reste en cours et l'heure de fin n'est pas enregistrée. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Cas d'utilisation « Passer et reprendre une intervention »}
+\label{tab:uc-handover}
+\small
+\begin{tabularx}{\textwidth}{L{3.2cm} X}
+\toprule
+\thead{Identifiant} & UC-02 --- Passer et reprendre une intervention (changement de poste) \\
+\midrule
+\thead{Acteurs} & Technicien sortant (passation), technicien entrant (reprise) \\
+\thead{Objectif} & Transmettre une réparation non terminée sans créer une seconde défaillance et sans compter le temps d'attente comme du temps de réparation. \\
+\thead{Préconditions} & Une intervention est en cours et le technicien sortant en est l'intervenant actif. \\
+\thead{Postconditions} & L'intervention reste \emph{en cours} et sans intervenant actif ; le tronçon du sortant est clos ; l'intervention apparaît dans la file d'attente de reprise. \\
+\midrule
+\thead{Scénario nominal} &
+  1. Le technicien sortant appuie sur « Passer ».\newline
+  2. Le système clôt son tronçon de travail à l'horodatage courant et met l'intervenant actif à \emph{néant}.\newline
+  3. L'intervention apparaît dans la notification « en attente de reprise », visible de tous les techniciens, avec un compteur.\newline
+  4. Un technicien entrant appuie sur « Reprendre ».\newline
+  5. Le système ouvre un nouveau tronçon de travail à son nom et le désigne intervenant actif ; le chronomètre repart à zéro \emph{pour lui}.\newline
+  6. La réparation se poursuit et se clôture selon UC-01. \\
+\midrule
+\thead{Règles de gestion} &
+  \textbf{RG-1 :} la machine n'est jamais déclarée réparée entre la passation et la reprise ; il s'agit d'une seule panne continue, donc d'une \emph{seule} défaillance pour le MTBF.\newline
+  \textbf{RG-2 :} le temps de réparation retenu est la somme des tronçons ; l'écart entre le tronçon clos et le tronçon suivant constitue le \emph{temps de pause} et est reporté séparément.\newline
+  \textbf{RG-3 :} un technicien ayant passé son intervention est libre d'en ouvrir une autre ; la contrainte « au plus une réparation ouverte » porte sur le \emph{tronçon}, non sur l'intervention. \\
+\midrule
+\thead{Scénario alternatif} &
+  \textbf{A1 --- Aucun repreneur :} l'intervention demeure en attente ; elle reste visible dans la notification jusqu'à sa reprise. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Cas d'utilisation « Consulter les indicateurs de maintenance »}
+\label{tab:uc-kpi}
+\small
+\begin{tabularx}{\textwidth}{L{3.2cm} X}
+\toprule
+\thead{Identifiant} & UC-03 --- Consulter les indicateurs de maintenance \\
+\midrule
+\thead{Acteur principal} & Administrateur (responsable Maintenance, team leader) \\
+\thead{Objectif} & Obtenir disponibilité, MTTR, MTBF et taux d'arrêt sur un périmètre et une période, comparés aux objectifs. \\
+\thead{Préconditions} & L'utilisateur est authentifié avec le rôle administrateur. \\
+\thead{Postconditions} & Aucune modification de données ; consultation seule. \\
+\midrule
+\thead{Scénario nominal} &
+  1. L'administrateur ouvre le tableau de bord.\newline
+  2. Il choisit une période (semaine calendaire ou plage de dates) et un périmètre (projet, ligne, machine).\newline
+  3. Le système agrège les interventions terminées de la période, calcule le temps de fonctionnement planifié de chaque machine, applique les formules et renvoie les résultats par niveau demandé.\newline
+  4. Le système résout, pour chaque ligne du tableau, l'objectif applicable en retenant la portée la plus spécifique, et signale visuellement les écarts.\newline
+  5. L'administrateur consulte les analyses complémentaires : Pareto, types de panne, pièces, tendance.\newline
+  6. Il exporte le cas échéant au format Excel. \\
+\midrule
+\thead{Scénarios alternatifs} &
+  \textbf{A1 --- Aucune intervention sur la période :} le MTBF est indéterminé et la disponibilité affichée à 100~\%, avec mention explicite de l'absence de défaillance.\newline
+  \textbf{A2 --- Temps de fonctionnement nul :} seule la MTTR est significative ; les indicateurs rapportés au temps planifié ne sont pas calculés. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Diagrammes de séquence système des cas majeurs}
+
+Les diagrammes de séquence système décrivent les échanges entre l'acteur et le
+système considéré comme une boîte noire.
+
+\begin{figure}[H]
+\centering
+{\sffamily\scriptsize
+\begin{sequencediagram}
+\newthread{t}{:Technicien}
+\newinst[2.2]{s}{:Système}
+\begin{call}{t}{rechercher ligne(texte)}{s}{lignes correspondantes}
+\end{call}
+\begin{call}{t}{sélectionner ligne(id)}{s}{machines de la ligne}
+\end{call}
+\begin{call}{t}{saisir heure d'arrêt(h)}{s}{date et semaine déduites}
+\end{call}
+\begin{call}{t}{démarrer la réparation()}{s}{intervention en cours + chronomètre}
+\end{call}
+\begin{call}{t}{décrire(problème, action, type, pièces)}{s}{enregistré}
+\end{call}
+\begin{call}{t}{terminer()}{s}{demande de confirmation}
+\end{call}
+\begin{call}{t}{confirmer()}{s}{intervention clôturée + durées calculées}
+\end{call}
+\end{sequencediagram}}
+\caption{Diagramme de séquence système --- Enregistrer une intervention en direct (UC-01)}
+\label{fig:seqsys-live}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+{\sffamily\scriptsize
+\begin{sequencediagram}
+\newthread{a}{:Technicien sortant}
+\newinst[1.4]{s}{:Système}
+\newinst[1.4]{b}{:Technicien entrant}
+\begin{call}{a}{passer()}{s}{tronçon clos, aucun intervenant actif}
+\end{call}
+\begin{sdblock}{Attente}{l'intervention reste ouverte ; la machine n'est pas réparée}
+\begin{call}{b}{consulter la file d'attente()}{s}{interventions en attente}
+\end{call}
+\end{sdblock}
+\begin{call}{b}{reprendre(id)}{s}{nouveau tronçon ouvert, chronomètre relancé}
+\end{call}
+\begin{call}{b}{terminer()}{s}{une seule défaillance ; temps de pause reporté}
+\end{call}
+\end{sequencediagram}}
+\caption{Diagramme de séquence système --- Passer et reprendre une intervention (UC-02)}
+\label{fig:seqsys-handover}
+\end{figure}
+
+\subsection{Conception}
+
+\subsubsection{Architecture générale}
+
+L'architecture retenue est une architecture \textbf{trois-tiers} déployée en
+\textbf{conteneurs}, avec une particularité assumée : l'application web
+(\emph{frontend}) est \emph{servie par le serveur applicatif lui-même}, de sorte
+que l'ensemble est exposé sur une \textbf{origine unique}. Ce choix supprime toute
+configuration de partage de ressources entre origines, simplifie le déploiement
+sur un poste unique du site, et évite d'exposer un second service au réseau.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  couche/.style={draw=ink,line width=0.7pt,fill=white,minimum height=1.15cm,
+                 text width=3.4cm,align=center,inner sep=3pt},
+  couchg/.style={couche,fill=band},
+  cont/.style={draw=inksoft,dashed,line width=0.7pt,inner sep=8pt},
+  fl/.style={-{Latex[length=2.2mm]},draw=ink,line width=0.7pt}
+]
+
+% --- clients
+\node[couche,text width=2.7cm] (nav1) at (-4.6,0) {Navigateur\\\textit{poste atelier}};
+\node[couche,text width=2.7cm] (nav2) at (-4.6,-1.9) {Navigateur\\\textit{téléphone / tablette}};
+\node[font=\sffamily\tiny,color=inksoft] at (-4.6,-3.0) {réseau local de l'usine};
+
+% --- conteneur app
+\node[couchg] (spa)  at (0.6,0.4)   {\textbf{Application React}\\\textit{(SPA servie en statique)}};
+\node[couchg] (api)  at (0.6,-1.4)  {\textbf{API REST --- FastAPI}\\\textit{routeurs, sécurité JWT}};
+\node[couche] (dom)  at (0.6,-3.2)  {\textbf{Couche métier}\\\textit{KPI, règles, prédictif}};
+\node[couche] (orm)  at (0.6,-5.0)  {\textbf{ORM SQLAlchemy}\\\textit{+ migrations Alembic}};
+
+\begin{scope}[on background layer]
+  \node[cont,fit=(spa)(api)(dom)(orm),label={[font=\sffamily\tiny,color=inksoft]above:conteneur \texttt{app}}] {};
+\end{scope}
+
+% --- base
+\node[couchg] (db) at (5.8,-3.2) {\textbf{PostgreSQL 16}\\\textit{données + vue\\matérialisée}};
+\begin{scope}[on background layer]
+  \node[cont,fit=(db),label={[font=\sffamily\tiny,color=inksoft]above:conteneur \texttt{db}}] {};
+\end{scope}
+
+% --- backup
+\node[couche,text width=2.9cm] (bk) at (5.8,-5.6) {\textbf{Sauvegarde}\\\textit{pg\_dump quotidien}};
+\begin{scope}[on background layer]
+  \node[cont,fit=(bk),label={[font=\sffamily\tiny,color=inksoft]below:conteneur \texttt{backup}}] {};
+\end{scope}
+
+% --- volumes
+\node[couche,text width=2.5cm,minimum height=0.8cm] (vol1) at (5.8,-7.6) {volume \texttt{pgdata}};
+\node[couche,text width=2.5cm,minimum height=0.8cm] (vol2) at (0.6,-7.6) {volumes \texttt{./backups}\\\texttt{./models}};
+
+\draw[fl] (nav1) -- (-1.9,0) -- (spa);
+\draw[fl] (nav2) -- (-1.9,-1.9) -- (-1.9,-1.4) -- (api);
+\draw[fl] (spa) -- node[right,font=\sffamily\tiny,color=inksoft,pos=0.45]{HTTP /api} (api);
+\draw[fl] (api) -- (dom);
+\draw[fl] (dom) -- (orm);
+\draw[fl] (orm) -- (3.0,-5.0) -- (3.0,-3.2) -- (db);
+\draw[fl] (db) -- (bk);
+\draw[fl] (bk) -- (vol1);
+\draw[fl] (orm) -- (0.6,-6.6) -- (vol2);
+\end{tikzpicture}
+\caption{Architecture technique de déploiement : trois conteneurs, une origine unique}
+\label{fig:archi}
+\end{figure}
+
+Le découpage interne du serveur applicatif suit une séparation stricte des
+responsabilités, qui s'est révélée déterminante pour la testabilité :
+
+\begin{itemize}
+  \item la couche \textbf{routeurs} ne fait que valider les entrées, appliquer
+    les droits et déléguer ;
+  \item la couche \textbf{métier} contient les règles ; ses fonctions de calcul
+    (KPI, fiabilité, ingénierie des variables) sont \textbf{pures} --- elles
+    n'accèdent pas à la base et ne dépendent que de leurs arguments, ce qui
+    permet de les tester exhaustivement sans base de données ;
+  \item la couche \textbf{persistance} isole SQLAlchemy et les migrations.
+\end{itemize}
+
+\subsubsection{Diagrammes de séquence boîte blanche}
+
+Les deux diagrammes suivants détaillent les interactions internes entre les
+composants du système pour les opérations les plus sensibles.
+
+\begin{figure}[H]
+\centering
+{\sffamily\scriptsize
+\begin{sequencediagram}
+\newthread{t}{:Technicien}
+\newinst[0.9]{ui}{:Interface}
+\newinst[0.9]{rt}{:RouteurInterventions}
+\newinst[0.9]{sec}{:Sécurité}
+\newinst[0.9]{orm}{:ORM}
+\newinst[0.9]{db}{:PostgreSQL}
+
+\begin{call}{t}{Démarrer la réparation}{ui}{chronomètre affiché}
+\begin{call}{ui}{POST /api/interventions/start}{rt}{intervention (JSON)}
+\begin{call}{rt}{vérifier le jeton et le rôle}{sec}{utilisateur courant}
+\end{call}
+\begin{call}{rt}{créer Intervention + Segment}{orm}{objets persistés}
+\begin{call}{orm}{INSERT (horodatage serveur)}{db}{contrainte d'unicité vérifiée}
+\end{call}
+\end{call}
+\end{call}
+\end{call}
+\end{sequencediagram}}
+\caption{Diagramme de séquence boîte blanche --- Démarrage d'une réparation}
+\label{fig:seqbb-start}
+\end{figure}
+
+\descriptionfig{L'horodatage n'est jamais transmis par le client : il est posé
+par le serveur au moment de l'écriture. La contrainte d'unicité partielle
+(« au plus un tronçon ouvert par technicien ») est appliquée par la base
+elle-même, de sorte que deux requêtes concurrentes ne peuvent pas ouvrir deux
+réparations simultanées pour le même technicien.}
+
+\begin{figure}[H]
+\centering
+{\sffamily\scriptsize
+\begin{sequencediagram}
+\newthread{a}{:Administrateur}
+\newinst[0.9]{ui}{:TableauDeBord}
+\newinst[1.0]{rt}{:Routeur KPI}
+\newinst[1.0]{k}{:ModuleKPI (pur)}
+\newinst[1.0]{db}{:PostgreSQL}
+
+\begin{call}{a}{choisir période et périmètre}{ui}{tableau + graphiques}
+\begin{call}{ui}{GET /api/kpi/summary}{rt}{lignes de KPI}
+\begin{call}{rt}{agréger les interventions}{db}{durées, comptages}
+\end{call}
+\begin{call}{rt}{calculer les indicateurs}{k}{MTTR, MTBF, dispo., taux}
+\end{call}
+\begin{call}{rt}{résoudre l'objectif applicable}{db}{objectif le plus spécifique}
+\end{call}
+\end{call}
+\end{call}
+\end{sequencediagram}}
+\caption{Diagramme de séquence boîte blanche --- Calcul et restitution des indicateurs}
+\label{fig:seqbb-kpi}
+\end{figure}
+
+\descriptionfig{Le routeur agrège en base --- une seule requête, jamais une
+boucle sur les interventions --- puis délègue le calcul au module pur, qui ne
+connaît ni la base ni le protocole. C'est cette séparation qui permet de couvrir
+les formules par des tests unitaires sans infrastructure.}
+
+\subsubsection{Diagramme de classes de conception}
+
+Le diagramme de la figure~\ref{fig:classes} présente le modèle du domaine. Trois
+décisions de conception y sont visibles et méritent d'être soulignées.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\tiny]
+
+%---- catalogue (haut)
+\node[umlcls] (proj) at (0,0)
+  {\textbf{Project}
+   \nodepart{two} - id : int\\ - name : string \textit{(unique)}
+   \nodepart{three} + lines : Line[*]};
+
+\node[umlcls] (line) at (5.0,0)
+  {\textbf{Line}
+   \nodepart{two} - id : int\\ - name : string\\ - project\_id : FK
+   \nodepart{three} \textit{unique(project\_id, name)}};
+
+\node[umlcls] (eq) at (10.0,-0.6)
+  {\textbf{Equipment}
+   \nodepart{two} - id : int\\ - name : string\\ - line\_id : FK\\ - n\_shift : int\\ - h\_shift : decimal\\ - serial\_no : string \textit{(unique)}\\ - manufacturer / model / notes\\ - is\_active : bool
+   \nodepart{three} \textit{unique(line\_id, name)}\\ \textit{suppression logique}};
+
+%---- acteurs / referentiels (gauche)
+\node[umlcls] (user) at (0,-5.4)
+  {\textbf{User}
+   \nodepart{two} - id : int\\ - full\_name : string\\ - matricule : string \textit{(unique)}\\ - email : string \textit{(unique)}\\ - phone : string\\ - password\_hash : string\\ - role : UserRole\\ - is\_active : bool\\ - photo : bytes
+   \nodepart{three} + has\_photo() : bool};
+
+\node[umlcls2] (ft) at (0,-9.6)
+  {\textbf{FailureType}
+   \nodepart{two} - id : int\\ - name : string \textit{(unique)}\\ - is\_active : bool};
+
+\node[umlcls] (tgt) at (0,-12.6)
+  {\textbf{KpiTarget}
+   \nodepart{two} - id : int\\ - scope\_type : TargetScope\\ - scope\_id : int?\\ - availability\_target\\ - mttr\_target\_minutes\\ - mtbf\_target\_hours\\ - downtime\_rate\_target
+   \nodepart{three} \textit{portée la plus spécifique :}\\ \textit{équipement > ligne >}\\ \textit{projet > global}};
+
+%---- coeur du domaine (centre)
+\node[umlcls] (iv) at (5.0,-6.6)
+  {\textbf{Intervention}
+   \nodepart{two} - id : int\\ - equipment\_id : FK\\ - technician\_id : FK \textit{(ouvrant)}\\ - active\_technician\_id : FK?\\ - date : date\\ - cw : int \textit{(semaine ISO)}\\ - stop\_time : datetime\\ - start\_time : datetime?\\ - end\_time : datetime?\\ - status : InterventionStatus\\ - kind : InterventionKind\\ - problem\_description : text\\ - action\_taken : text\\ - failure\_type : string
+   \nodepart{three} \textbf{\textit{/ downtime\_seconds}}\\ \textbf{\textit{/ repair\_time\_seconds}}\\ \textbf{\textit{/ pause\_seconds}}\\ \textit{propriétés calculées,}\\ \textit{jamais stockées}};
+
+\node[umlcls] (aud) at (5.0,-12.8)
+  {\textbf{InterventionAudit}
+   \nodepart{two} - id : int\\ - intervention\_id : FK\\ - changed\_by : FK\\ - changed\_at : datetime\\ - field\_changed : string\\ - old\_value : text\\ - new\_value : text
+   \nodepart{three} \textit{piste d'audit intégrale}};
+
+%---- detail intervention (droite)
+\node[umlcls] (seg) at (10.0,-5.6)
+  {\textbf{InterventionSegment}
+   \nodepart{two} - id : int\\ - intervention\_id : FK\\ - technician\_id : FK\\ - started\_at : datetime\\ - ended\_at : datetime?
+   \nodepart{three} + seconds() : float\\ \textit{index unique partiel :}\\ \textit{un seul tronçon ouvert}\\ \textit{par technicien}};
+
+\node[umlcls2] (part) at (10.0,-9.4)
+  {\textbf{InterventionPart}
+   \nodepart{two} - id : int\\ - intervention\_id : FK\\ - part\_name : string\\ - quantity : decimal\\ \textit{journal de consommation,}\\ \textit{pas une gestion de stock}};
+
+\node[umlcls2] (op) at (10.0,-12.6)
+  {\textbf{DataOperation}
+   \nodepart{two} - id : int\\ - action : string\\ - category : string\\ - filename : string\\ - summary : text\\ - user\_id : FK?\\ - created\_at : datetime};
+
+%---- relations
+\draw[umllink] (proj.east) -- node[umlmult,above,pos=0.1]{1} node[umlmult,above,pos=0.9]{0..*} (line.west);
+\draw[umllink] (line.east) -- node[umlmult,above,pos=0.1]{1} node[umlmult,above,pos=0.9]{0..*} (eq.west);
+\draw[umllink] (eq.south) -- ++(0,-1.5) -| node[umlmult,above,pos=0.06]{1} node[umlmult,left,pos=0.94]{0..*} (iv.north);
+\draw[umllink] (user.east) -- node[umlmult,above,pos=0.08]{1} node[umlmult,above,pos=0.9]{0..*} (iv.west);
+\draw[umllink] (iv.east) -- node[umlmult,above,pos=0.08]{1} node[umlmult,above,pos=0.9]{1..*} (seg.west);
+\draw[umllink] (iv.east) -- node[umlmult,below,pos=0.08]{1} node[umlmult,below,pos=0.9]{0..*} (part.west);
+\draw[umllink] (iv.south) -- node[umlmult,right,pos=0.2]{1} node[umlmult,right,pos=0.8]{0..*} (aud.north);
+\draw[umllink,dashed] (ft.east) -- node[umlmult,above,sloped,pos=0.68]{$\ll$référencé par nom$\gg$} (iv.south west);
+
+\node[align=left,font=\sffamily\scriptsize,color=inksoft,text width=6.4cm,
+      draw=rule,line width=0.5pt,inner sep=5pt] at (7.6,-16.0)
+  {\textbf{Énumérations}\\[2pt]
+   \texttt{UserRole} = \{technician, admin\}\\
+   \texttt{InterventionStatus} = \{in\_progress, finished\}\\
+   \texttt{InterventionKind} = \{corrective, preventive\}\\
+   \texttt{TargetScope} = \{global, project, line, equipment\}};
+\end{tikzpicture}
+\caption{Diagramme de classes de conception du \emph{Release}~1}
+\label{fig:classes}
+\end{figure}
+
+\vspace{0.3em}
+\sloppy
+\textbf{Décision 1 --- les durées sont des propriétés calculées, jamais des
+colonnes.} La classe \texttt{Intervention} expose \texttt{downtime\_seconds},
+\texttt{repair\_time\_seconds} et \texttt{pause\_seconds} comme des propriétés
+dérivées des horodatages. Aucune de ces valeurs n'est stockée. Il devient
+structurellement impossible qu'une durée soit incohérente avec les heures dont
+elle découle.
+
+\vspace{0.3em}
+\textbf{Décision 2 --- le tronçon de travail (\texttt{InterventionSegment}) est
+une classe à part entière.} C'est la traduction directe de la règle métier de la
+passation de poste. Le temps de réparation est la somme des tronçons ; le temps
+de pause est la somme des écarts entre eux ; et la panne, elle, reste unique.
+Un \textbf{index unique partiel} sur les tronçons dont la date de fin est nulle
+garantit, au niveau de la base et non de l'application, qu'un technicien ne peut
+jamais travailler sur deux réparations à la fois.
+
+\vspace{0.3em}
+\textbf{Décision 3 --- les références sont des identifiants, jamais des noms.}
+Une intervention pointe vers un \texttt{equipment\_id}. Renommer une machine, une
+ligne ou un projet ne casse donc aucun historique : le changement se propage
+automatiquement partout. Seul le type de panne est stocké par son nom, pour des
+raisons de groupement analytique ; c'est pourquoi le renommage d'un type est
+explicitement propagé aux interventions existantes, et qu'un type déjà utilisé
+est désactivé plutôt que supprimé.
+
+\subsubsection{Modèle physique de données}
+
+Le modèle physique reprend le diagramme de classes en y ajoutant les index
+nécessaires aux performances des tableaux de bord.
+
+\begin{table}[H]
+\centering
+\caption{Principales tables, contraintes et index}
+\label{tab:mpd}
+\small
+\begin{tabularx}{\textwidth}{L{4.15cm} X}
+\toprule
+\thead{Table} & \thead{Contraintes et index déterminants} \\
+\midrule
+\texttt{users} & unicité de \texttt{email} et de \texttt{matricule} ; \texttt{password\_hash} jamais exposé par l'API. \\
+\texttt{projects} & unicité de \texttt{name}. \\
+\texttt{lines} & unicité de (\texttt{project\_id}, \texttt{name}). \\
+\texttt{equipment} & unicité de (\texttt{line\_id}, \texttt{name}) --- une même désignation sur deux lignes désigne deux machines distinctes ; unicité globale de \texttt{serial\_no} ; suppression logique par \texttt{is\_active}. \\
+\texttt{interventions} & index sur \texttt{equipment\_id}, \texttt{date}, \texttt{cw}, \texttt{technician\_id}, \texttt{active\_technician\_id}, \texttt{status} et \texttt{kind} --- ce sont exactement les axes de filtrage des tableaux de bord. \\
+\texttt{intervention\_segments} & index sur \texttt{intervention\_id} ; \textbf{index unique partiel} sur \texttt{technician\_id} restreint aux tronçons dont \texttt{ended\_at} est nul. \\
+\texttt{intervention\_parts} & index sur \texttt{intervention\_id} ; suppression en cascade avec l'intervention. \\
+\texttt{intervention\_audit} & index sur \texttt{intervention\_id} ; table en écriture seule du point de vue applicatif. \\
+\texttt{kpi\_targets} & unicité de (\texttt{scope\_type}, \texttt{scope\_id}). \\
+\texttt{failure\_types} & unicité de \texttt{name}. \\
+\texttt{data\_operations} & index sur \texttt{created\_at}. \\
+\texttt{kpi\_weekly} & \textbf{vue matérialisée} des agrégats hebdomadaires, dotée d'un index unique permettant un rafraîchissement concurrent sans bloquer la lecture. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{remarque}
+Le rafraîchissement de la vue matérialisée s'effectue en mode \emph{concurrent} :
+les tableaux de bord restent interrogeables pendant le recalcul. En cas d'échec,
+la boucle de rafraîchissement journalise l'erreur et poursuit ; l'application
+sert alors des agrégats légèrement datés plutôt que de tomber en panne. La table
+des interventions demeure en toutes circonstances la source de vérité.
+\end{remarque}
+
+\subsubsection{Règles de calcul des indicateurs}
+
+Le module de calcul est une fonction pure, sans accès à la base, dont voici le
+comportement :
+
+\begin{align}
+T_{\text{fonct}} &= N_{\text{shift}} \times H_{\text{shift}} \times J \\[2pt]
+\text{MTTR} &= \frac{\sum_{i} t^{\text{rép}}_{i}}{n} \\[2pt]
+\text{MTBF} &= \frac{T_{\text{fonct}}}{n} \\[2pt]
+\text{Disponibilité} &= \frac{\text{MTBF}}{\text{MTBF} + \text{MTTR}} \times 100 \\[2pt]
+\text{Taux d'arrêt} &= \frac{\sum_{i} t^{\text{arrêt}}_{i}}{T_{\text{fonct}}} \times 100
+\end{align}
+
+où $n$ est le nombre d'interventions de la période, $J$ le nombre de jours, et
+$t^{\text{rép}}_i$ le temps de réparation de l'intervention $i$, c'est-à-dire la
+\emph{somme de ses tronçons de travail}.
+
+Deux cas limites sont traités explicitement, car ils sont fréquents en pratique
+et produisent des divisions par zéro s'ils sont ignorés :
+
+\begin{itemize}
+  \item \textbf{Aucune défaillance sur la période.} Le MTBF est non borné, la
+    disponibilité vaut 100~\% et le MTTR n'est pas défini. La ligne est affichée
+    comme telle et non comme une valeur nulle.
+  \item \textbf{Temps de fonctionnement nul} (machine mal configurée ou hors
+    production). Seule la MTTR conserve un sens ; les indicateurs rapportés au
+    temps planifié ne sont pas produits.
+\end{itemize}
+
+Ces règles sont couvertes par des tests unitaires dédiés, de sorte qu'une
+régression sur une formule est détectée avant d'atteindre un tableau de bord.
+
+\subsection{Technologies utilisées}
+
+\subsubsection*{a --- \emph{Backend}}
+
+\begin{itemize}
+  \item \textbf{Python 3.11} --- langage retenu pour la continuité entre le
+    service web et le module d'analyse de données : les mêmes structures
+    circulent du routeur au modèle statistique, sans passerelle ni
+    ré-implémentation.
+  \item \textbf{FastAPI} --- \emph{framework} web à hautes performances,
+    fondé sur les annotations de types. Deux bénéfices décisifs : la
+    \textbf{validation automatique} des entrées et sorties, et la
+    \textbf{documentation d'API générée} (\texttt{/api/docs}), disponible sans
+    aucun effort de rédaction.
+  \item \textbf{Pydantic} --- définition des schémas d'échange ; garantit qu'un
+    champ absent ou mal typé est rejeté avant d'atteindre la couche métier.
+  \item \textbf{PyJWT} et \textbf{Passlib/bcrypt} --- jetons signés et hachage
+    des mots de passe.
+  \item \textbf{openpyxl} --- lecture du classeur historique et production des
+    exports Excel.
+  \item \textbf{ReportLab} --- composition des PDF côté serveur, sans navigateur
+    sans interface graphique dans l'image, ce qui rend la sortie déterministe.
+\end{itemize}
+
+\subsubsection*{b --- \emph{Frontend}}
+
+\begin{itemize}
+  \item \textbf{React 18} et \textbf{TypeScript} --- interface par composants et
+    typage statique ; le typage a évité une classe entière d'erreurs sur les
+    champs numériques pouvant valoir \emph{néant} (MTBF indéterminé, par
+    exemple).
+  \item \textbf{Vite} --- outil de construction, pour un temps de recompilation
+    quasi instantané en développement.
+  \item \textbf{React Router} --- routage côté client, avec des routes distinctes
+    selon le rôle.
+  \item \textbf{Recharts} --- bibliothèque de graphiques légère, suffisante pour
+    les histogrammes, les courbes de tendance et les Pareto.
+  \item \textbf{Internationalisation maison} --- contexte de langue et
+    dictionnaire de messages, permettant de basculer l'interface entre le
+    \textbf{français} et l'\textbf{anglais} sans rechargement.
+\end{itemize}
+
+\subsubsection*{c --- Base de données}
+
+\begin{itemize}
+  \item \textbf{PostgreSQL 16} --- système relationnel retenu pour l'intégrité
+    référentielle, la richesse de son moteur d'agrégation, ses
+    \textbf{index partiels} (essentiels à la règle « un seul tronçon ouvert par
+    technicien ») et ses \textbf{vues matérialisées} rafraîchissables en mode
+    concurrent.
+  \item \textbf{SQLAlchemy 2} --- correspondance objet-relationnel avec
+    annotations de types.
+  \item \textbf{Alembic} --- migrations versionnées ; le schéma évolue par
+    incréments traçables plutôt que par modifications manuelles.
+\end{itemize}
+
+\begin{remarque}
+Aucune base NoSQL ni outillage « \emph{big data} » n'a été retenu : le volume
+(de l'ordre de $10^4$ enregistrements par an) et la nature fortement
+relationnelle des données ne le justifient pas, et l'auraient payé en complexité
+d'exploitation.
+\end{remarque}
+
+\subsubsection*{d --- Outils de gestion de versions}
+
+\begin{itemize}
+  \item \textbf{Git} pour la gestion de version, avec des messages de
+    \emph{commit} décrivant l'intention métier et non le détail technique ;
+  \item \textbf{GitHub} comme dépôt distant, servant également de sauvegarde du
+    code et de support de revue.
+\end{itemize}
+
+\subsubsection*{e --- Outils de documentation et de développement}
+
+\begin{itemize}
+  \item \textbf{Docker} et \textbf{Docker Compose} --- construction en plusieurs
+    étapes (compilation du \emph{frontend} avec Node, puis image Python
+    d'exécution) et orchestration des trois services ;
+  \item \textbf{pytest} --- suite de \textbf{80 tests} exécutés sur une base
+    SQLite en mémoire, donc sans dépendance d'infrastructure ;
+  \item \textbf{Swagger UI} (intégré à FastAPI) --- documentation d'API
+    interactive ;
+  \item \textbf{Visual Studio Code} --- environnement de développement ;
+  \item \textbf{Markdown} et \textbf{\LaTeX} --- documentation du projet et
+    rédaction du présent rapport.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Synthèse des choix technologiques et de leur justification}
+\label{tab:techsynth}
+\small
+\begin{tabularx}{\textwidth}{L{3.0cm} L{3.2cm} X}
+\toprule
+\thead{Couche} & \thead{Technologie} & \thead{Motif du choix} \\
+\midrule
+API              & FastAPI (Python)       & Performances, typage fort, documentation générée. \\
+ORM / migrations & SQLAlchemy + Alembic   & Correspondance robuste et évolution de schéma versionnée. \\
+Base de données  & PostgreSQL 16          & Données très relationnelles ; index partiels et vues matérialisées. \\
+Authentification & JWT + contrôle par rôle & Authentification sans état, séparation nette des rôles. \\
+Interface        & React + TypeScript     & Interface maintenable et typée. \\
+Graphiques       & Recharts               & Bibliothèque légère, suffisante pour les besoins. \\
+Excel            & openpyxl               & Lecture du classeur du site et génération des exports. \\
+PDF              & ReportLab              & Composition serveur déterministe, sans navigateur. \\
+Conteneurisation & Docker Compose         & Déploiement identique et portable. \\
+Tests            & pytest                 & Non-régression des formules et des règles métier. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Réalisation}
+
+Cette section présente les interfaces produites. Chaque capture est suivie d'une
+description de la page et de sa finalité.
+
+\subsubsection{Interface d'authentification}
+
+\capture{login}{Page de connexion à la plateforme}{login}{7}
+
+\descriptionfig{\textbf{Objet de la page.} Point d'entrée unique de
+l'application. L'utilisateur saisit son adresse professionnelle et son mot de
+passe ; le serveur vérifie le condensat \emph{bcrypt} et retourne un jeton JWT
+signé, portant l'identifiant et le rôle. Ce jeton est ensuite joint à chaque
+requête. \textbf{Choix de conception.} La durée de validité du jeton est
+volontairement longue --- de l'ordre d'un poste complet --- afin qu'un technicien
+ne soit jamais déconnecté au milieu d'une réparation, situation qui l'obligerait
+à ressaisir des informations et le dissuaderait durablement d'utiliser l'outil.
+Un compte désactivé par l'administrateur est refusé même si son mot de passe est
+correct.}
+
+\subsubsection{Parcours technicien --- déclaration d'une panne}
+
+\capture{tech-step1}{Écran de déclaration : sélection de la machine et de l'heure d'arrêt}{techstep1}{8}
+
+\descriptionfig{\textbf{Objet de la page.} C'est l'écran le plus utilisé de la
+plateforme et celui dont dépend l'adhésion des équipes. Il est organisé en trois
+étapes numérotées. \textbf{Étape~1 --- la machine :} le technicien saisit
+quelques lettres du nom de la ligne, qui est filtrée à la frappe, puis choisit la
+machine dans une liste \emph{déjà restreinte} aux équipements de cette ligne. Ce
+double mécanisme remplace le défilement d'une longue liste déroulante et supprime
+toute saisie libre. \textbf{Étape~2 --- l'heure d'arrêt :} seule l'heure est
+saisie ; la date et la semaine calendaire sont déduites par le système.
+\textbf{Étape~3 --- la description :} le problème constaté peut être complété
+pendant la réparation. \textbf{Finalité.} Réduire la déclaration à quelques
+gestes, pour qu'elle soit faite \emph{pendant} l'intervention et non reconstituée
+en fin de poste.}
+
+\capture{tech-chrono}{Réparation en cours : chronomètre piloté par le serveur}{techchrono}{8}
+
+\descriptionfig{\textbf{Objet de la page.} Dès l'appui sur « Démarrer la
+réparation », l'horodatage est persisté côté serveur et l'intervention passe au
+statut \emph{en cours}. Le chronomètre affiché n'est pas un compteur local : il
+représente l'écart entre l'heure courante et l'horodatage enregistré.
+\textbf{Conséquence pratique.} Une déconnexion, un rechargement de page, une
+fermeture du navigateur ou une batterie déchargée n'ont aucun effet sur la
+mesure : à la reconnexion, l'application interroge le serveur, retrouve le
+tronçon de travail ouvert et reprend l'affichage exactement où il en était.
+Le technicien peut renseigner le problème, l'action et les pièces consommées
+sans interrompre le chronomètre. La clôture passe par une confirmation
+explicite, afin qu'un appui accidentel ne puisse jamais enregistrer une heure de
+fin erronée.}
+
+\capture{tech-handover}{Passation de poste et file des interventions en attente de reprise}{techhandover}{8}
+
+\descriptionfig{\textbf{Objet de la page.} Traduction à l'écran de la règle
+métier la plus structurante du projet. Lorsqu'un technicien termine son poste
+alors que la réparation n'est pas achevée, il appuie sur « Passer » : son tronçon
+de travail est clos, l'intervention reste ouverte et se retrouve
+\emph{sans intervenant actif}. Elle apparaît alors dans une bannière de
+notification, assortie d'un compteur, visible par l'ensemble des techniciens.
+Un collègue appuie sur « Reprendre » : un nouveau tronçon s'ouvre à son nom et le
+chronomètre repart à zéro \emph{pour lui}. \textbf{Effet sur les indicateurs.}
+La machine n'est à aucun moment déclarée réparée : il s'agit d'une seule panne
+continue, donc d'une \emph{seule} défaillance pour le MTBF. Le temps de
+réparation retenu pour le MTTR est la somme des tronçons ; l'écart entre eux
+constitue le temps de pause et est reporté séparément. C'est précisément le biais
+qui faussait les indicateurs dans le processus Excel.}
+
+\subsubsection{Saisie manuelle d'une intervention terminée}
+
+\capture{tech-manual}{Écran de saisie manuelle : plusieurs intervenants et leurs plages horaires}{techmanual}{9}
+
+\descriptionfig{\textbf{Objet de la page.} Toutes les interventions ne peuvent
+pas être déclarées en direct : une panne traitée pendant une coupure réseau, ou
+un rattrapage d'historique, doivent pouvoir être enregistrés a posteriori. Cet
+écran permet de saisir une intervention \emph{déjà terminée} : machine, date,
+heure d'arrêt, puis \emph{un ou plusieurs intervenants} avec, pour chacun, sa
+plage de travail individuelle, le type de panne, les textes et les pièces
+consommées. \textbf{Point clé.} Le système en dérive exactement les mêmes
+grandeurs que pour une intervention chronométrée --- temps d'arrêt, temps de
+réparation comme somme des plages, temps de pause entre elles, contribution
+individuelle de chaque technicien --- de sorte qu'une intervention saisie
+manuellement est strictement équivalente, du point de vue des indicateurs, à une
+intervention chronométrée. Un aperçu affiche ces valeurs calculées \emph{avant}
+enregistrement. Après validation, la machine et la date sont conservées, ce qui
+permet d'enchaîner rapidement plusieurs saisies de rattrapage.}
+
+\subsubsection{Historique et piste d'audit}
+
+\capture{log-list}{Journal des interventions : filtres et vue synthétique}{loglist}{8}
+
+\descriptionfig{\textbf{Objet de la page.} Vue consolidée de toutes les
+interventions, filtrable par période, par périmètre, par technicien, par type de
+panne et par nature (corrective ou préventive). Chaque ligne affiche la machine,
+les horodatages, les durées calculées, les pièces consommées et l'état.
+\textbf{Distinction importante.} La colonne de nature sépare les interventions
+\emph{correctives} --- des pannes, qui comptent dans le MTBF et alimentent le
+moteur prédictif --- des interventions \emph{préventives}, qui sont du travail
+planifié et ne constituent pas des défaillances. Cette distinction est un champ
+à part entière du modèle, et non une convention déduite d'un libellé de type de
+panne, ce qui la rend fiable.}
+
+\capture{log-detail}{Détail d'une intervention et sa piste d'audit}{logdetail}{8}
+
+\descriptionfig{\textbf{Objet de la page.} Fiche complète d'une intervention :
+horodatages, tronçons de travail avec le nom de chaque intervenant et sa durée,
+temps de pause, pièces consommées, textes de problème et d'action.
+\textbf{Piste d'audit.} La partie basse présente l'historique intégral des
+modifications : quel champ a été modifié, quelle était l'ancienne valeur, quelle
+est la nouvelle, par qui et à quel moment. \textbf{Finalité.} Répondre au
+quatrième dysfonctionnement identifié au chapitre~1. Une correction n'est plus un
+écrasement silencieux : c'est un événement daté et attribué. Cette transparence
+est ce qui rend un chiffre défendable en réunion de pilotage, et elle protège
+également les techniciens, dont les corrections légitimes cessent d'être
+suspectes.}
+
+\subsubsection{Tableaux de bord des indicateurs}
+
+\capture{board-performance}{Tableau de bord --- indicateurs de performance et comparaison aux objectifs}{boardperf}{9}
+
+\descriptionfig{\textbf{Objet de la page.} Console de pilotage de l'encadrement.
+Les quatre indicateurs --- disponibilité, MTTR, MTBF et taux d'arrêt --- sont
+affichés pour la période et le périmètre choisis, avec le nombre d'interventions
+et le temps d'arrêt cumulé. Chaque valeur est confrontée à son \textbf{objectif},
+résolu selon la portée la plus spécifique disponible (équipement, puis ligne,
+puis projet, puis global), et l'écart est signalé visuellement.
+\textbf{Filtrage.} Le sélecteur permet de choisir une semaine calendaire ou une
+plage de dates libre, et de restreindre le périmètre en cascade
+projet~$\rightarrow$~ligne~$\rightarrow$~machine. \textbf{Précision affichée.}
+La page rappelle explicitement que la disponibilité est calculée sur le temps de
+production \emph{planifié} et non sur un temps de marche mesuré : cette
+approximation, documentée au cahier des charges, est ainsi portée à la
+connaissance de tout lecteur du tableau de bord.}
+
+\capture{board-pareto}{Analyse de Pareto : machines les plus pénalisantes en temps d'arrêt}{boardpareto}{8}
+
+\descriptionfig{\textbf{Objet de la page.} Classement des machines par temps
+d'arrêt cumulé sur la période. \textbf{Finalité.} Répondre à la question
+d'arbitrage la plus fréquente de l'encadrement : « où faut-il agir en premier ? ».
+Conformément au principe de Pareto, une faible proportion des machines concentre
+généralement l'essentiel du temps perdu ; les identifier permet de concentrer les
+moyens de maintenance là où le gain est maximal, au lieu de les répartir
+uniformément.}
+
+\capture{board-failuretypes}{Répartition des interventions et du temps d'arrêt par type de panne}{boardft}{8}
+
+\descriptionfig{\textbf{Objet de la page.} Ventilation des interventions et des
+heures d'arrêt selon le catalogue des types de panne administré. \textbf{Lecture
+attendue.} Le nombre d'occurrences et le temps d'arrêt cumulé ne se classent pas
+nécessairement dans le même ordre : un type de panne fréquent mais rapidement
+résolu peut peser moins qu'un type rare mais long. Cette page permet de
+distinguer les deux et d'orienter, selon le cas, vers une action de fiabilisation
+ou vers une action sur la rapidité de remise en service.}
+
+\capture{board-parts}{Analyse de la consommation de pièces de rechange}{boardparts}{8}
+
+\descriptionfig{\textbf{Objet de la page.} Deux analyses complémentaires : les
+pièces les plus consommées (en quantité et en nombre d'interventions), et les
+machines qui consomment le plus de pièces, avec possibilité d'ouvrir le détail
+d'une machine. \textbf{Périmètre assumé.} Il s'agit d'un \emph{journal de
+consommation} et non d'une gestion de stock : les quantités en magasin, les
+seuils de réapprovisionnement et les coûts ne sont pas suivis, conformément au
+périmètre du cahier des charges. L'agrégation au niveau de la machine a été
+retenue parce que le nombre de désignations distinctes de pièces rend une liste
+brute illisible.}
+
+\capture{board-trend}{Tendance hebdomadaire des indicateurs}{boardtrend}{8}
+
+\descriptionfig{\textbf{Objet de la page.} Évolution des indicateurs semaine par
+semaine sur un nombre de semaines paramétrable. \textbf{Finalité.} Un indicateur
+isolé ne dit rien : c'est la tendance qui distingue un incident ponctuel d'une
+dégradation installée. \textbf{Mise en \oe{}uvre.} Cette page est servie par la
+\emph{vue matérialisée} hebdomadaire, rafraîchie périodiquement et après chaque
+import ; c'est ce qui permet de tracer plusieurs mois d'historique en restant
+sous la seconde, sans recalculer les agrégats à chaque affichage.}
+
+\subsubsection{Administration du parc et des utilisateurs}
+
+\capture{mgmt-plant}{Gestion du parc : arborescence projets / lignes / machines et inspecteur}{mgmtplant}{9}
+
+\descriptionfig{\textbf{Objet de la page.} Administration du catalogue, organisée
+en deux volets : à gauche, une arborescence en colonnes
+projet~$\rightarrow$~ligne~$\rightarrow$~machine qui reste lisible quelle que
+soit la taille du parc ; à droite, un inspecteur affichant et modifiant les
+propriétés de l'élément sélectionné. \textbf{Contenu de l'inspecteur.} Pour une
+machine : son identité (numéro de série globalement unique, fabricant, modèle,
+notes) et sa configuration de postes --- nombre de postes et durée d'un poste ---
+qui déterminent directement le temps de fonctionnement planifié, donc les
+indicateurs. \textbf{Renommage en place.} Comme les interventions référencent
+l'identifiant et non le nom, renommer un projet, une ligne ou une machine met à
+jour tout l'historique sans aucune migration de données. Une machine retirée du
+parc est désactivée et non supprimée, afin que son historique demeure
+exploitable.}
+
+\capture{mgmt-targets}{Définition des objectifs de KPI par portée}{mgmttargets}{7}
+
+\descriptionfig{\textbf{Objet de la page.} Saisie des valeurs cibles de
+disponibilité, de MTTR, de MTBF et de taux d'arrêt. \textbf{Mécanisme de
+portée.} Un objectif peut être défini à quatre niveaux --- global, projet, ligne
+ou équipement --- et c'est le \emph{plus spécifique} qui s'applique. Un objectif
+global de taux d'arrêt peut ainsi être affiné pour un projet particulièrement
+critique, puis pour une machine réputée fragile, sans dupliquer la règle sur
+toutes les autres.}
+
+\capture{mgmt-users}{Gestion des comptes et des rôles}{mgmtusers}{7}
+
+\descriptionfig{\textbf{Objet de la page.} Création des comptes, affectation du
+rôle (technicien ou administrateur), activation et désactivation.
+\textbf{Point de sécurité.} Le rôle n'est pas une simple préférence
+d'affichage : il est inscrit dans le jeton et vérifié \emph{côté serveur} sur
+chaque requête. Masquer un bouton dans l'interface ne protège rien ; c'est le
+service qui refuse l'opération. La désactivation d'un compte prend effet
+immédiatement, même si le jeton de l'utilisateur n'a pas encore expiré.}
+
+\subsubsection{Reprise et gestion des données}
+
+\capture{mgmt-data}{Import du classeur historique, trace des opérations et sauvegardes}{mgmtdata}{9}
+
+\descriptionfig{\textbf{Objet de la page.} Centre de gestion des données de
+l'administrateur, en trois volets. \textbf{Import :} chargement du classeur Excel
+historique (catalogue et interventions, colonnes de pièces comprises) ou d'un
+catalogue d'équipements au format CSV. Les projets et lignes absents sont créés
+automatiquement, les doublons sont ignorés et comptés, et les lignes invalides
+sont signalées avec leur numéro sans empêcher l'import des lignes valides ---
+c'est ce qui rend exploitable un fichier historique imparfait.
+\textbf{Trace :} journal daté et catégorisé de chaque import et de chaque export,
+avec son auteur et un résumé. \textbf{Sauvegardes :} liste des sauvegardes
+automatiques quotidiennes, avec téléchargement et suppression.
+\textbf{Choix assumé.} Les fichiers importés ne sont pas conservés dans la base :
+seule la trace de l'opération l'est. L'application reste ainsi légère et rapide,
+les fichiers volumineux demeurant sur le système de fichiers.}
+
+\capture{export-excel}{Export des interventions et des rapports de KPI}{exportxlsx}{7}
+
+\descriptionfig{\textbf{Objet de la page.} Génération de classeurs Excel
+reprenant les interventions et les tableaux de KPI de la période et du périmètre
+sélectionnés. \textbf{Finalité.} L'objectif du projet est de supprimer Excel
+comme \emph{outil de saisie et de calcul}, non d'interdire son usage comme format
+d'échange : un responsable doit pouvoir transmettre un tableau à sa hiérarchie ou
+le retravailler ponctuellement. La différence essentielle est que le classeur
+produit est désormais une \emph{sortie} du système, reproductible à l'identique,
+et non plus sa source de vérité.}
+
+\subsubsection{Profil utilisateur}
+
+\capture{profile}{Profil utilisateur et statistiques personnelles}{profile}{8}
+
+\descriptionfig{\textbf{Objet de la page.} Espace personnel de chaque
+utilisateur : nom affiché, téléphone, mot de passe et photo d'avatar, ainsi que
+ses statistiques individuelles --- nombre total d'interventions, MTTR personnel,
+temps d'arrêt cumulé et activité récente. \textbf{Intention.} Rendre l'outil
+utile à celui qui le nourrit. Un technicien qui ne voit jamais rien revenir de sa
+saisie finit par la considérer comme une contrainte administrative ; lui
+restituer sa propre activité est un levier d'adhésion simple et efficace. Ces
+statistiques sont strictement personnelles : un technicien ne voit que les
+siennes.}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Le \emph{Release}~1 livre un système complet et autonome. Les interventions sont
+désormais capturées à la source, dans une structure contrôlée, avec des
+horodatages posés par le serveur et des durées systématiquement calculées plutôt
+que saisies. La passation de poste, qui faussait jusqu'ici les indicateurs, est
+explicitement modélisée par la notion de tronçon de travail. Toute correction est
+tracée. Les indicateurs sont calculés automatiquement à trois niveaux
+d'agrégation et confrontés à des objectifs paramétrables, et l'historique Excel
+existant a pu être repris sans perte.
+
+Les six premiers dysfonctionnements identifiés au chapitre~1 sont ainsi traités.
+Le septième --- l'absence de toute capacité d'anticipation --- ne pouvait l'être
+avant que ce socle n'existe : il n'y a pas de prédiction sans historique fiable.
+C'est précisément parce que le \emph{Release}~1 produit désormais cet historique
+que le \emph{Release}~2, objet du chapitre suivant, devient possible.

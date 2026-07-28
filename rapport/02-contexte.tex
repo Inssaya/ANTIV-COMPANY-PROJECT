@@ -1,0 +1,733 @@
+%=======================================================================
+\chapter{Contexte général du projet}
+%=======================================================================
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+Aucun projet informatique industriel ne se comprend hors de son terrain. Ce
+premier chapitre a pour objet de poser ce terrain avec précision : qui est
+l'organisme d'accueil, comment fonctionne aujourd'hui le processus que le projet
+vient remplacer, quels dysfonctionnements concrets ce processus produit, et
+quelle problématique en découle.
+
+Nous présentons d'abord le groupe Aptiv et le site de Tanger, puis le département
+Maintenance dans lequel le stage s'est déroulé. Nous analysons ensuite le
+processus existant tel qu'il a été observé, depuis la constatation d'une panne
+sur ligne jusqu'à la publication hebdomadaire des indicateurs, en identifiant à
+chaque étape la nature exacte de la perte : perte de temps, perte d'information,
+ou perte de confiance. Cette analyse débouche sur la formulation de la
+problématique et sur les objectifs du projet. Un état de l'art des solutions
+existantes --- progiciels de GMAO du marché et approches de maintenance
+prédictive --- permet enfin de justifier le choix d'un développement spécifique,
+avant que le cahier des charges retenu ne vienne clore le chapitre.
+
+\section{Présentation de l'organisme d'accueil}
+
+\subsection{Organisme d'accueil}
+
+\subsubsection{Le groupe Aptiv}
+
+\textbf{Aptiv} est un équipementier technologique mondial du secteur de la
+mobilité. Né en décembre 2017 de la scission du groupe \emph{Delphi Automotive},
+qui a séparé les activités liées à la motorisation thermique de celles liées à
+l'architecture électrique et électronique du véhicule, Aptiv s'est positionné sur
+ce que l'industrie appelle le \emph{cerveau} et le \emph{système nerveux} de
+l'automobile : la distribution du signal et de l'énergie, les calculateurs, les
+logiciels embarqués et les systèmes d'aide à la conduite.
+
+Le groupe, dont le siège social est établi à Dublin (Irlande), opère à travers un
+réseau industriel et technique réparti sur plusieurs dizaines de pays, et
+structure son activité autour de deux grands domaines\footnote{Les données
+corporatives (effectifs, nombre de sites, chiffre d'affaires) évoluent d'un
+exercice à l'autre ; il convient de les actualiser à partir de la présentation
+institutionnelle en vigueur avant la remise définitive du rapport.} :
+
+\begin{itemize}
+  \item \textbf{Signal and Power Solutions} --- l'architecture électrique du
+    véhicule : faisceaux de câbles (\emph{wire harnesses}), connectique,
+    distribution de puissance, gestion des données à bord. C'est le domaine
+    auquel se rattache l'activité du site de Tanger.
+  \item \textbf{Advanced Safety and User Experience} --- les calculateurs, les
+    plateformes logicielles, les systèmes avancés d'aide à la conduite et
+    l'expérience utilisateur à bord.
+\end{itemize}
+
+\subsubsection{Aptiv au Maroc et le site de Tanger}
+
+Le Maroc constitue depuis plusieurs années l'une des bases industrielles
+majeures du groupe pour le marché européen. Aptiv y exploite plusieurs sites de
+production, dont ceux de la région de \textbf{Tanger}, implantés dans les zones
+industrielles dédiées à l'automobile qui se sont développées autour du port de
+Tanger Med.
+
+L'activité du site est la fabrication de \textbf{faisceaux électriques
+automobiles}. Un faisceau est l'ensemble des câbles, connecteurs et protections
+qui relient entre eux les organes électriques d'un véhicule. Sa production est
+une activité à très forte intensité de main-d'\oe{}uvre et d'outillage, dont le
+flux type est le suivant :
+
+\begin{enumerate}
+  \item \textbf{Coupe et sertissage} --- des machines automatiques (de type
+    \emph{Komax}, \emph{Schleuniger}, \emph{Crimpmatic}) coupent le fil à
+    longueur, dénudent ses extrémités et y sertissent les contacts ;
+  \item \textbf{Pré-assemblage} --- \emph{molding}, torsadage, soudure ultrasons,
+    montage de sous-ensembles ;
+  \item \textbf{Assemblage} --- montage du faisceau complet sur planches
+    d'assemblage ;
+  \item \textbf{Contrôle et test électrique} --- test de continuité, contrôle
+    d'étanchéité, vision, contrôle final avant expédition.
+\end{enumerate}
+
+Chacune de ces étapes repose sur un parc de machines dont l'indisponibilité
+bloque immédiatement le flux aval. L'organisation industrielle du site suit une
+hiérarchie que l'on retrouvera telle quelle dans le modèle de données du projet :
+un \textbf{projet} (programme client, par exemple \emph{VW270}, \emph{BMW~G60},
+\emph{HSCA}, \emph{SRS}, \emph{MOLDING}, \emph{ANTAYA}) regroupe plusieurs
+\textbf{lignes} de production, chaque ligne comportant un ensemble
+d'\textbf{équipements} identifiés.
+
+\subsubsection*{A. Valeurs de l'entreprise}
+
+Les valeurs mises en avant dans l'environnement de travail observé pendant le
+stage, et qui structurent concrètement le fonctionnement quotidien des équipes,
+sont les suivantes :
+
+\begin{itemize}
+  \item \textbf{La sécurité avant tout} --- aucune intervention, aucune
+    contrainte de production ne prime sur la sécurité des personnes. Toute
+    intervention sur machine obéit à des règles de consignation strictes.
+  \item \textbf{La qualité} --- dans un métier où une seule connexion défaillante
+    peut provoquer un rappel de véhicules, la qualité n'est pas un objectif
+    parmi d'autres, mais une condition d'existence.
+  \item \textbf{L'amélioration continue} --- démarche \emph{lean} appliquée aux
+    postes comme aux processus support ; c'est très exactement le cadre dans
+    lequel s'inscrit le présent projet.
+  \item \textbf{L'innovation} --- adoption des technologies qui apportent une
+    valeur mesurable, y compris dans les fonctions support.
+  \item \textbf{Le respect et l'inclusion} --- travail en équipes
+    multiculturelles et pluridisciplinaires.
+\end{itemize}
+
+\subsubsection*{B. Mission de l'entreprise}
+
+La mission du groupe peut se résumer ainsi : \emph{rendre la mobilité plus sûre,
+plus verte et plus connectée}. Déclinée au niveau d'un site de production comme
+celui de Tanger, cette mission devient un engagement industriel concret :
+livrer au constructeur, dans les délais et à un niveau de qualité irréprochable,
+des faisceaux électriques dont dépendent la sécurité et le fonctionnement du
+véhicule.
+
+Cet engagement se traduit par une exigence permanente de \textbf{disponibilité de
+l'outil de production}. C'est précisément l'objet de la fonction Maintenance, et
+c'est ce qui donne au présent projet sa raison d'être : on ne pilote pas une
+disponibilité que l'on ne mesure pas de façon fiable.
+
+\subsubsection*{C. Organisation du département Maintenance}
+
+Le stage s'est déroulé au sein du \textbf{département Maintenance}, dont
+l'organisation observée est présentée à la figure~\ref{fig:orgmaint}. Cette
+structure est importante pour la suite : chaque niveau hiérarchique correspond à
+un besoin d'information différent, et donc à un rôle différent dans
+l'application.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  box/.style={draw=ink,fill=white,line width=0.7pt,minimum height=0.95cm,
+              text width=3.3cm,align=center,inner sep=3pt},
+  boxg/.style={box,fill=band},
+  lien/.style={draw=inksoft,line width=0.6pt}
+]
+\node[boxg] (dir) at (0,0) {\textbf{Responsable\\Maintenance}};
+\node[box] (plan) at (-4.2,-1.9) {Planification \&\\Méthodes};
+\node[box] (prod) at (0,-1.9) {\textbf{Team Leaders}\\(chefs d'équipe)};
+\node[box] (mag)  at (4.2,-1.9) {Magasin\\pièces de rechange};
+
+\node[box,text width=2.6cm] (e1) at (-3.0,-4.0) {Équipe\\poste~A};
+\node[box,text width=2.6cm] (e2) at (0,-4.0)    {Équipe\\poste~B};
+\node[box,text width=2.6cm] (e3) at (3.0,-4.0)  {Équipe\\poste~C};
+
+\node[boxg,text width=9.0cm] (tech) at (0,-5.8)
+  {\textbf{Techniciens de maintenance}\\
+   \textit{(électromécaniciens, automaticiens --- exécution des interventions)}};
+
+\draw[lien] (dir) -- (0,-1.0) -- (-4.2,-1.0) -- (plan);
+\draw[lien] (dir) -- (prod);
+\draw[lien] (0,-1.0) -- (4.2,-1.0) -- (mag);
+\draw[lien] (prod) -- (0,-3.2) -- (-3.0,-3.2) -- (e1);
+\draw[lien] (prod) -- (e2);
+\draw[lien] (0,-3.2) -- (3.0,-3.2) -- (e3);
+\draw[lien] (e1) -- (-3.0,-5.1) -- (0,-5.1);
+\draw[lien] (e2) -- (0,-5.1);
+\draw[lien] (e3) -- (3.0,-5.1) -- (0,-5.1);
+\draw[lien] (0,-5.1) -- (tech);
+\end{tikzpicture}
+\caption{Organisation du département Maintenance telle qu'observée durant le stage}
+\label{fig:orgmaint}
+\end{figure}
+
+Les rôles se répartissent comme suit :
+
+\begin{itemize}
+  \item Le \textbf{responsable Maintenance} pilote la fonction : il rend compte
+    de la disponibilité du parc, arbitre les priorités et défend ses moyens.
+    Son besoin est un besoin de \emph{synthèse fiable et datée}.
+  \item Les \textbf{team leaders} (chefs d'équipe) encadrent les techniciens
+    d'un poste. Ils affectent les interventions, suivent les pannes en cours et
+    assurent la transmission au poste suivant. Leur besoin est un besoin de
+    \emph{vision temps réel}.
+  \item Les \textbf{techniciens} interviennent sur machine. Leur besoin est un
+    besoin de \emph{simplicité absolue de saisie} : tout ce qui les éloigne de la
+    machine est du temps d'arrêt supplémentaire.
+  \item Les fonctions \textbf{Planification / Méthodes} et \textbf{Magasin}
+    consomment l'historique pour préparer le préventif et gérer les pièces.
+\end{itemize}
+
+\begin{remarque}
+Cette hiérarchie des besoins se traduira directement, dans l'application, par
+deux rôles applicatifs (\emph{technicien} et \emph{administrateur}) et par deux
+expériences d'interface radicalement différentes : un parcours de saisie réduit
+au minimum pour le technicien, une console d'analyse pour l'encadrement.
+\end{remarque}
+
+\section{Contexte et problématique}
+
+\subsection{Le processus existant (\emph{AS-IS})}
+
+La première semaine du stage a été consacrée à l'observation du processus en
+place et à des entretiens avec les techniciens, les chefs d'équipe et le
+responsable du département. Le processus reconstitué est décrit à la
+figure~\ref{fig:asis}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  etape/.style={draw=ink,fill=white,line width=0.7pt,minimum height=1.15cm,
+                text width=2.55cm,align=center,inner sep=3pt},
+  doc/.style={etape,fill=band},
+  perte/.style={draw=inksoft,dashed,line width=0.6pt,fill=bandsoft,
+                text width=2.55cm,align=center,inner sep=3pt,font=\sffamily\tiny},
+  fl/.style={-{Latex[length=2.2mm]},draw=ink,line width=0.7pt}
+]
+% ligne principale
+\node[etape] (p1) at (0,0)    {\textbf{1.} Panne\\constatée sur ligne};
+\node[etape] (p2) at (3.6,0)  {\textbf{2.} Intervention\\du technicien};
+\node[doc]   (p3) at (7.2,0)  {\textbf{3.} Feuille\\d'intervention\\\textit{(papier)}};
+\node[doc]   (p4) at (10.8,0) {\textbf{4.} Recopie dans\\le classeur Excel};
+
+\node[etape] (p5) at (10.8,-3.0) {\textbf{5.} Nettoyage \&\\dédoublonnage\\manuel};
+\node[doc]   (p6) at (7.2,-3.0)  {\textbf{6.} Macros VBA\\d'agrégation};
+\node[doc]   (p7) at (3.6,-3.0)  {\textbf{7.} Tableau KPI\\hebdomadaire};
+\node[etape] (p8) at (0,-3.0)    {\textbf{8.} Réunion de\\pilotage};
+
+\draw[fl] (p1) -- (p2);
+\draw[fl] (p2) -- (p3);
+\draw[fl] (p3) -- (p4);
+\draw[fl] (p4) -- (p5);
+\draw[fl] (p5) -- (p6);
+\draw[fl] (p6) -- (p7);
+\draw[fl] (p7) -- (p8);
+
+% pertes
+\node[perte] (l1) at (7.2,1.75)  {\textbf{Perte :} écriture en fin de poste, de mémoire};
+\node[perte] (l2) at (10.8,1.75) {\textbf{Perte :} noms libres, dates hétérogènes};
+\node[perte] (l3) at (10.8,-4.9) {\textbf{Perte :} plusieurs heures d'encadrement / semaine};
+\node[perte] (l4) at (3.6,-4.9)  {\textbf{Perte :} chiffre disponible avec 5 à 7 jours de retard};
+
+\draw[draw=inksoft,dashed,line width=0.5pt] (p3) -- (l1);
+\draw[draw=inksoft,dashed,line width=0.5pt] (p4) -- (l2);
+\draw[draw=inksoft,dashed,line width=0.5pt] (p5) -- (l3);
+\draw[draw=inksoft,dashed,line width=0.5pt] (p7) -- (l4);
+\end{tikzpicture}
+\caption{Processus existant de saisie des interventions et de production des KPI, avec les pertes constatées à chaque étape}
+\label{fig:asis}
+\end{figure}
+
+Concrètement, le déroulement est le suivant. Lorsqu'une machine tombe en panne,
+l'opérateur alerte le technicien de maintenance du poste. Celui-ci intervient,
+répare, et remet la machine en production. À un moment ultérieur --- le plus
+souvent en fin de poste, parfois le lendemain --- il renseigne une
+\textbf{feuille d'intervention} papier : machine concernée, heure d'arrêt, heure
+de début et de fin de réparation, description du problème, action réalisée, pièces
+consommées.
+
+Ces feuilles sont ensuite recopiées dans un \textbf{classeur Excel}, enrichi de
+\textbf{macros VBA}, qui sert à la fois de base de données, d'outil de nettoyage
+et de moteur de calcul. Chaque semaine, les indicateurs sont reconstruits à
+partir de ce classeur, puis présentés en réunion de pilotage.
+
+\subsection{Analyse des dysfonctionnements}
+
+L'observation du processus et l'examen des classeurs existants font apparaître
+sept problèmes distincts, qu'il est important de ne pas confondre car ils
+n'appellent pas les mêmes réponses.
+
+\vspace{0.3em}
+\textbf{(1) La donnée est écrite après coup, donc reconstituée.}
+Le technicien ne remplit pas la feuille pendant l'intervention --- il a les mains
+dans la machine --- mais après, souvent en fin de poste. Les heures d'arrêt, de
+début et de fin de réparation sont donc \emph{estimées de mémoire}. Or ce sont
+exactement les trois grandeurs dont dépendent la totalité des indicateurs. Une
+approximation de dix minutes sur une intervention en fait une sur le MTTR de la
+semaine.
+
+\vspace{0.3em}
+\textbf{(2) La saisie est libre, donc incohérente.}
+Rien n'empêche d'écrire \texttt{CRIMPMATIC 07}, \texttt{Crimpmatic07} ou
+\texttt{crimp 7} pour la même machine. À l'agrégation, ces trois graphies
+deviennent trois machines différentes, et le calcul du MTBF de la machine réelle
+est faux. Le même problème touche les noms de lignes, de projets et de types de
+panne. Les classeurs examinés présentaient également des \emph{formats de dates
+mixtes}, des \emph{lignes vides ou corrompues} et des \emph{feuilles
+d'agrégation dupliquées}, vestiges de versions successives du fichier.
+
+\vspace{0.3em}
+\textbf{(3) La transmission entre postes n'est pas modélisée.}
+Lorsqu'une panne lourde n'est pas terminée à la fin d'un poste, le technicien
+suivant reprend la réparation. Sur le papier, cette réalité se traduit soit par
+\emph{deux} feuilles d'intervention --- et la machine compte alors pour
+\emph{deux} défaillances, ce qui dégrade artificiellement son MTBF --- soit par
+\emph{une seule} feuille couvrant les deux postes, et le temps de réparation
+inclut alors les heures pendant lesquelles \emph{personne} ne travaillait sur la
+machine, ce qui gonfle artificiellement le MTTR. Les deux traitements sont faux,
+et coexistent dans les données historiques.
+
+\vspace{0.3em}
+\textbf{(4) La correction d'une erreur n'est pas tracée.}
+Une valeur erronée est simplement écrasée dans le classeur. Il devient alors
+impossible de savoir qui a modifié quoi, quand et pourquoi. Cette absence de
+traçabilité est un obstacle direct à la confiance dans le chiffre publié.
+
+\vspace{0.3em}
+\textbf{(5) Le calcul hebdomadaire est un travail manuel coûteux et fragile.}
+La reconstruction des tableaux mobilise plusieurs heures d'encadrement chaque
+semaine. Ce travail est répétitif, non valorisant, et surtout \emph{non
+reproductible} : il dépend de la personne qui l'exécute et de la version du
+classeur utilisée.
+
+\vspace{0.3em}
+\textbf{(6) L'information arrive trop tard pour être actionnable.}
+Un indicateur qui décrit la semaine écoulée et qui n'est disponible qu'en milieu
+de semaine suivante ne permet plus de corriger quoi que ce soit : il ne sert
+qu'à constater. Le pilotage devient rétrospectif au lieu d'être réactif.
+
+\vspace{0.3em}
+\textbf{(7) La prévision des pannes repose sur l'intuition.}
+C'est le point le plus structurant. Faute d'historique exploitable, il n'existe
+aucun modèle permettant de dire \emph{quelle machine est la plus susceptible de
+tomber en panne la semaine prochaine}. La planification du préventif s'appuie donc
+sur l'expérience individuelle des techniciens les plus anciens --- une
+connaissance réelle et précieuse, mais non formalisée, non transmissible, et
+qui disparaît avec son détenteur. En pratique, une part de la stratégie de
+maintenance relève de la chance.
+
+\begin{table}[H]
+\centering
+\caption{Synthèse des dysfonctionnements et de leur impact}
+\label{tab:dysfonctionnements}
+\small
+\begin{tabularx}{\textwidth}{L{0.9cm} L{5.0cm} X}
+\toprule
+\thead{N\textsuperscript{o}} & \thead{Dysfonctionnement} & \thead{Impact principal} \\
+\midrule
+1 & Saisie différée, de mémoire            & Indicateurs faussés à la source \\
+2 & Saisie en texte libre                  & Agrégations erronées, historique inexploitable \\
+3 & Passation de poste non modélisée       & MTBF ou MTTR systématiquement biaisés \\
+4 & Corrections non tracées                & Perte de confiance dans le chiffre \\
+5 & Consolidation hebdomadaire manuelle    & Plusieurs heures d'encadrement par semaine \\
+6 & Latence de 5 à 7 jours                 & Pilotage rétrospectif, non réactif \\
+7 & Absence de modèle de fiabilité         & Préventif planifié à l'intuition \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Formulation de la problématique}
+
+L'ensemble de ces constats se ramène à une problématique unique, que l'on peut
+énoncer ainsi :
+
+\begin{remarque}
+\textbf{Comment remplacer un processus de suivi de maintenance fondé sur le
+papier et le tableur --- lent, incohérent et rétrospectif --- par un système
+d'information capable, d'une part, de capturer l'intervention à la source dans
+une structure de données fiable et auditable, et, d'autre part, d'exploiter
+l'historique ainsi constitué pour passer d'une maintenance \emph{subie} à une
+maintenance \emph{anticipée} ?}
+\end{remarque}
+
+Cette problématique se décompose en trois questions opérationnelles, qui
+structureront le reste du rapport :
+
+\begin{enumerate}
+  \item \textbf{Capturer} --- comment rendre la saisie d'une intervention
+    suffisamment rapide et contrainte pour qu'elle soit faite \emph{pendant}
+    l'intervention, sans ralentir le technicien, tout en supprimant la saisie
+    libre et en modélisant correctement la passation de poste ?
+  \item \textbf{Mesurer} --- comment calculer automatiquement, à partir de cette
+    donnée, des indicateurs identiques à ceux que l'équipe utilise déjà, à trois
+    niveaux d'agrégation, avec des temps de réponse compatibles avec un usage
+    quotidien ?
+  \item \textbf{Anticiper} --- comment exploiter cet historique pour estimer un
+    risque de défaillance par machine, et comment \emph{prouver} que cette
+    estimation vaut mieux que le hasard ?
+\end{enumerate}
+
+\section{Présentation du projet}
+
+\subsection{Objectifs du projet}
+
+Les objectifs assignés au projet découlent directement de l'analyse
+précédente. Ils sont présentés au tableau~\ref{tab:objectifs}, chacun étant
+rattaché au dysfonctionnement qu'il traite.
+
+\begin{table}[H]
+\centering
+\caption{Objectifs du projet et dysfonctionnements traités}
+\label{tab:objectifs}
+\small
+\begin{tabularx}{\textwidth}{L{1.1cm} X L{1.9cm}}
+\toprule
+\thead{N\textsuperscript{o}} & \thead{Objectif} & \thead{Traite} \\
+\midrule
+O1 & Centraliser l'enregistrement de toutes les interventions dans une application web unique, multi-utilisateurs, accessible depuis le réseau de l'usine. & 1, 2, 6 \\
+O2 & Remplacer la saisie libre par une saisie structurée sur un catalogue d'équipements contrôlé (projet $\rightarrow$ ligne $\rightarrow$ machine). & 2 \\
+O3 & Horodater les événements par le serveur au moment où ils se produisent (chronomètre), et interdire toute saisie manuelle des durées. & 1 \\
+O4 & Modéliser explicitement la passation d'une réparation entre techniciens, de sorte qu'une panne reste \emph{une} défaillance et que le temps d'attente n'entre pas dans le MTTR. & 3 \\
+O5 & Tracer intégralement toute modification (qui, quand, quel champ, ancienne et nouvelle valeur). & 4 \\
+O6 & Calculer automatiquement disponibilité, MTTR, MTBF et taux d'arrêt par machine, par ligne et par projet, et les comparer à des objectifs paramétrables. & 5, 6 \\
+O7 & Fournir aux responsables des tableaux de bord temps réel : filtres, Pareto, répartition par type de panne, consommation de pièces, tendance hebdomadaire, export. & 5, 6 \\
+O8 & Reprendre l'historique Excel existant par import, sans perte, afin que le système démarre avec de la donnée. & 2, 7 \\
+O9 & Estimer, pour chaque machine, une probabilité de défaillance sur un horizon glissant, à partir d'un modèle de fiabilité et d'un modèle d'apprentissage automatique. & 7 \\
+O10 & Démontrer la valeur de cette prédiction par un protocole d'évaluation honnête (\emph{backtesting} à origine glissante). & 7 \\
+O11 & Assister l'encadrement dans l'analyse des causes au moyen d'un assistant conversationnel adossé aux données de la plateforme. & 5, 7 \\
+O12 & Garantir la confidentialité et la maîtrise des données : déploiement conteneurisé sur infrastructure contrôlée par l'entreprise, sauvegardes automatiques. & --- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Prestations proposées}
+
+La prestation livrée à l'issue du stage comprend :
+
+\begin{itemize}
+  \item une \textbf{application web complète} (interface + services + base de
+    données), conteneurisée et prête à être déployée sur un serveur du site ;
+  \item un \textbf{module de maintenance prédictive} à deux niveaux
+    (statistique et apprentissage automatique), avec son ordonnanceur de calcul
+    nocturne et son protocole d'évaluation ;
+  \item un \textbf{assistant d'analyse} et un \textbf{générateur de rapport
+    hebdomadaire} exportable en PDF ;
+  \item les \textbf{outils de reprise de données} : import du classeur Excel
+    historique et du catalogue d'équipements, traçabilité des imports/exports,
+    gestion des sauvegardes ;
+  \item une \textbf{suite de 80 tests automatisés} garantissant la non-régression
+    des formules de KPI et des règles métier ;
+  \item la \textbf{documentation} : cahier des charges, guide d'exploitation,
+    guide de la maintenance prédictive et documentation d'API générée
+    automatiquement.
+\end{itemize}
+
+\section{État de l'art}
+
+Avant de développer une solution spécifique, il était nécessaire de vérifier
+qu'aucune solution existante ne répondait au besoin à un coût inférieur. Cette
+section examine successivement les progiciels de GMAO, les approches de
+maintenance prédictive, puis justifie le positionnement retenu.
+
+\subsection{Les progiciels de GMAO}
+
+La \textbf{Gestion de la Maintenance Assistée par Ordinateur} est un marché
+mature. Les solutions se répartissent en trois familles.
+
+\begin{table}[H]
+\centering
+\caption{Panorama des familles de solutions de GMAO}
+\label{tab:gmao}
+\small
+\begin{tabularx}{\textwidth}{L{3.0cm} X L{3.4cm}}
+\toprule
+\thead{Famille} & \thead{Exemples et caractéristiques} & \thead{Limite dans notre contexte} \\
+\midrule
+Modules de suites ERP &
+  \emph{SAP PM}, \emph{Oracle EAM}. Couverture fonctionnelle très large,
+  intégration native avec les achats et la comptabilité. &
+  Coût et durée de déploiement sans rapport avec un projet de six semaines ;
+  dépendance à la feuille de route du groupe. \\
+GMAO spécialisées &
+  \emph{IBM Maximo}, \emph{Fiix}, \emph{Mobility Work}, \emph{Carl Source}.
+  Riches et éprouvées ; certaines en mode \emph{SaaS}. &
+  Licences par utilisateur ; modèle de données générique nécessitant un
+  paramétrage lourd ; hébergement souvent externe. \\
+Solutions libres &
+  \emph{openMAINT}, \emph{GLPI} (avec extensions), \emph{Rani CMMS}. Gratuites
+  et auto-hébergeables. &
+  Ergonomie de saisie inadaptée à l'atelier ; aucune notion de passation de
+  poste ; aucun module prédictif. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trois écarts, communs à ces trois familles, se sont révélés rédhibitoires au
+regard de la problématique posée :
+
+\begin{enumerate}
+  \item \textbf{Le modèle de la passation de poste n'existe pas.} Aucune des
+    solutions examinées ne distingue la notion de \emph{tronçon de travail}
+    (\emph{segment}) au sein d'une même intervention. Or c'est exactement le
+    point qui fausse aujourd'hui les indicateurs du site.
+  \item \textbf{Les formules de KPI ne correspondent pas.} L'équipe utilise
+    depuis des années des formules précises, fondées sur un temps de
+    fonctionnement \emph{planifié} ($N_{\text{shift}} \times H_{\text{shift}}$).
+    Un progiciel impose ses propres définitions ; changer de définition
+    d'indicateur en même temps que d'outil rend toute comparaison avec
+    l'historique impossible et ruine l'adhésion des équipes.
+  \item \textbf{La confidentialité.} Les noms de projets correspondent à des
+    programmes clients OEM et constituent une donnée confidentielle ; les noms
+    des techniciens sont des données à caractère personnel. Une solution
+    \emph{SaaS} externe pose une question de résidence des données qui dépasse
+    le cadre du stage.
+\end{enumerate}
+
+\subsection{Maintenance prédictive et modèles de fiabilité}
+
+La littérature classe traditionnellement les stratégies de maintenance en
+quatre niveaux de maturité croissante :
+
+\begin{itemize}
+  \item la \textbf{maintenance corrective} --- réparer après la panne. C'est le
+    mode dominant observé sur le terrain ;
+  \item la \textbf{maintenance préventive systématique} --- intervenir à
+    intervalle fixe, indépendamment de l'état réel ; simple, mais coûteuse
+    (on remplace des organes encore sains) ;
+  \item la \textbf{maintenance conditionnelle} --- intervenir sur mesure d'un
+    paramètre physique (vibration, température, courant), ce qui suppose une
+    instrumentation des machines ;
+  \item la \textbf{maintenance prédictive} --- estimer la probabilité de
+    défaillance à venir et hiérarchiser les interventions en conséquence.
+\end{itemize}
+
+Deux grandes approches existent pour cette dernière. La première, dite
+\textbf{fondée sur les données capteurs}, exploite des signaux haute fréquence
+issus des automates ; elle est puissante mais suppose une intégration PLC hors
+du périmètre du stage. La seconde, dite \textbf{fondée sur l'historique des
+événements}, ne requiert que les dates de défaillance --- exactement ce que
+produit la plateforme. C'est le domaine de l'\textbf{analyse de fiabilité},
+dont l'outil central est la \textbf{loi de Weibull}.
+
+La loi de Weibull à deux paramètres, de forme $k$ et d'échelle $\lambda$, est
+l'outil standard de l'ingénierie de fiabilité parce que son paramètre de forme
+possède une interprétation physique directe :
+
+\begin{itemize}
+  \item $k < 1$ : taux de défaillance décroissant --- \emph{défaillances de
+    jeunesse} (rodage, montage défectueux) ;
+  \item $k \approx 1$ : taux de défaillance constant --- \emph{défaillances
+    aléatoires} ; la loi se réduit alors à une loi exponentielle sans mémoire ;
+  \item $k > 1$ : taux de défaillance croissant --- \emph{usure}, dégradation
+    progressive. C'est le régime dans lequel une action préventive a du sens.
+\end{itemize}
+
+C'est ce modèle qui a été retenu pour le premier niveau du moteur de risque du
+projet (chapitre~4). Le second niveau, fondé sur l'apprentissage automatique
+supervisé, vient enrichir cette base statistique en apprenant des combinaisons
+de variables que la seule loi de Weibull ne capture pas.
+
+\subsection{Positionnement de la solution}
+
+Le choix retenu est celui d'un \textbf{développement spécifique}, pour trois
+raisons :
+
+\begin{enumerate}
+  \item il permet d'implémenter \emph{exactement} les formules déjà utilisées et
+    validées par l'équipe, garantissant la continuité avec l'historique ;
+  \item il permet de modéliser la passation de poste, règle métier qu'aucun
+    progiciel ne couvre et qui est à l'origine d'un biais majeur ;
+  \item il permet de conserver l'intégralité des données sur une infrastructure
+    contrôlée par l'entreprise, et de construire par-dessus un module prédictif
+    et un assistant adaptés au métier.
+\end{enumerate}
+
+Le tableau~\ref{tab:positionnement} récapitule le positionnement.
+
+\begin{table}[H]
+\centering
+\caption{Positionnement de la solution développée}
+\label{tab:positionnement}
+\small
+\begin{tabularx}{\textwidth}{L{4.6cm} C{2.3cm} C{2.3cm} X}
+\toprule
+\thead{Critère} & \thead{ERP / GMAO} & \thead{GMAO libre} & \thead{Solution développée} \\
+\midrule
+Formules KPI du site           & Non       & Non       & Oui, à l'identique \\
+Passation de poste modélisée   & Non       & Non       & Oui (\emph{segments}) \\
+Chronomètre serveur            & Partiel   & Non       & Oui \\
+Piste d'audit intégrale        & Oui       & Partiel   & Oui \\
+Module prédictif               & Option payante & Non  & Oui (2 niveaux + \emph{backtest}) \\
+Assistant d'analyse            & Non       & Non       & Oui \\
+Hébergement maîtrisé           & Variable  & Oui       & Oui (conteneurs) \\
+Coût de licence                & Élevé     & Nul       & Nul \\
+Délai de mise en \oe{}uvre     & Mois      & Semaines  & 6 semaines \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Cahier des charges}
+
+Le cahier des charges a été rédigé au cours de la première semaine, présenté au
+responsable Maintenance et validé par lui avant le début du développement. Il a
+ensuite évolué jusqu'à sa version~1.3 au fil des démonstrations de fin de sprint.
+Ses éléments essentiels sont résumés ci-dessous ; ils sont repris en détail dans
+les chapitres~3 et~4.
+
+\subsection{Périmètre}
+
+\textbf{Inclus dans le périmètre :} authentification et contrôle d'accès par
+rôle ; gestion du catalogue (projets, lignes, équipements) ; enregistrement,
+correction et consultation des interventions, en direct (chronomètre) ou par
+saisie manuelle ; passation entre techniciens ; journal des pièces consommées ;
+calcul automatique des KPI aux trois niveaux ; tableaux de bord avec filtres,
+Pareto, types de panne, pièces et tendance ; import de l'historique Excel ; trace
+des imports/exports et gestion des sauvegardes ; profils utilisateurs ;
+catalogue des types de panne ; module de maintenance prédictive ; assistant
+d'analyse et rapport hebdomadaire.
+
+\textbf{Exclus du périmètre (phases ultérieures) :} gestion de \emph{stock} de
+pièces de rechange et valorisation des coûts (la version actuelle \emph{journalise}
+la consommation sans gérer les quantités en magasin) ; acquisition automatique de
+données depuis les automates (PLC) ; intégration ERP/MES ; application mobile
+native (l'application web est responsive).
+
+\subsection{Acteurs et droits}
+
+\begin{table}[H]
+\centering
+\caption{Matrice des droits par rôle applicatif}
+\label{tab:droits}
+\small
+\begin{tabularx}{\textwidth}{X C{2.6cm} C{3.2cm}}
+\toprule
+\thead{Capacité} & \thead{Technicien} & \thead{Administrateur} \\
+\midrule
+Enregistrer une intervention (chronomètre)      & Oui & Oui \\
+Saisie manuelle d'une intervention terminée     & Oui & Oui \\
+Passer / reprendre une intervention en cours    & Oui & Oui \\
+Journaliser les pièces consommées               & Oui & Oui \\
+Consulter et corriger ses interventions         & Oui & Oui (toutes) \\
+Gérer son profil (nom, téléphone, mot de passe, photo) & Oui & Oui \\
+Gérer projets / lignes / équipements            & Non & Oui \\
+Gérer le catalogue des types de panne           & Non & Oui \\
+Gérer les comptes et les rôles                  & Non & Oui \\
+Définir les objectifs de KPI                    & Non & Oui \\
+Consulter les tableaux de bord                  & Statistiques personnelles & Complet \\
+Importer l'historique, consulter traces et sauvegardes & Non & Oui \\
+Exporter les rapports                           & Non & Oui \\
+Consulter le risque prédictif et l'assistant    & Non & Oui \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Spécification des indicateurs}
+
+Les formules ci-dessous ne sont pas une proposition : elles ont été
+\emph{rétro-conçues} à partir du classeur existant, puis vérifiées face aux
+chiffres produits par l'équipe. Les reproduire à l'identique est une condition de
+l'adhésion des utilisateurs.
+
+\begin{table}[H]
+\centering
+\caption{Indicateurs de maintenance et formules retenues}
+\label{tab:kpiformules}
+\small
+\begin{tabularx}{\textwidth}{L{3.4cm} L{4.6cm} X}
+\toprule
+\thead{Indicateur} & \thead{Formule} & \thead{Signification} \\
+\midrule
+Temps de fonctionnement &
+  $N_{\text{shift}} \times H_{\text{shift}} \times J$ &
+  Heures de production planifiées. $H_{\text{shift}}$ est configurable
+  (8~h, 7,67~h\dots) et ne doit jamais être codée en dur. \\
+MTTR &
+  $\dfrac{\sum \text{temps de réparation}}{\text{nombre d'interventions}}$ &
+  Durée moyenne de réparation effective. Plus faible est meilleur. \\
+MTBF &
+  $\dfrac{\text{temps de fonctionnement}}{\text{nombre de défaillances}}$ &
+  Durée moyenne de bon fonctionnement entre deux pannes. \\
+Disponibilité (\%) &
+  $\dfrac{\text{MTBF}}{\text{MTBF} + \text{MTTR}} \times 100$ &
+  Part du temps de production planifié réellement exploitée. \\
+Taux d'arrêt (\%) &
+  $\dfrac{\sum \text{temps d'arrêt}}{\text{temps de fonctionnement}} \times 100$ &
+  Fraction du temps planifié perdue en pannes ; comparée à un objectif. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Deux précisions méthodologiques ont été explicitement inscrites au cahier des
+charges, car elles conditionnent l'interprétation des résultats :
+
+\begin{itemize}
+  \item \textbf{Sur le temps de fonctionnement.} Il est fondé sur le nombre de
+    postes \emph{planifiés}, non sur un temps de marche mesuré. La disponibilité
+    obtenue est donc une \emph{disponibilité pendant la production planifiée},
+    c'est-à-dire une approximation. Mesurer le temps de marche réel exigerait des
+    capteurs machine, hors périmètre. Cette hypothèse est affichée dans
+    l'interface elle-même, afin qu'aucun lecteur du tableau de bord ne puisse
+    l'ignorer.
+  \item \textbf{Sur le temps de réparation en cas de passation.} Lorsqu'une panne
+    est traitée par plusieurs techniciens, le temps de réparation retenu pour le
+    MTTR est la \emph{somme des tronçons de travail effectifs}, à l'exclusion de
+    la pause entre techniciens. La panne compte pour \emph{une seule}
+    défaillance dans le MTBF, car la machine n'est tombée en panne qu'une fois.
+    Le temps de pause est reporté séparément.
+\end{itemize}
+
+\subsection{Exigences non fonctionnelles majeures}
+
+\begin{itemize}
+  \item \textbf{Sécurité} --- mots de passe stockés sous forme de condensats
+    (\emph{bcrypt}) ; contrôle d'accès par rôle appliqué côté serveur sur chaque
+    requête, jamais seulement dans l'interface.
+  \item \textbf{Confidentialité} --- données de projets et d'équipements traitées
+    comme données confidentielles ; noms des techniciens traités comme données
+    personnelles ; utilisation de données anonymisées pendant le développement.
+  \item \textbf{Performance} --- au volume attendu (de l'ordre de dix à quinze
+    mille interventions par an), les tableaux de bord répondent en moins d'une
+    seconde ; l'agrégation hebdomadaire est servie par une vue matérialisée
+    rafraîchie périodiquement.
+  \item \textbf{Fiabilité} --- sauvegardes automatiques quotidiennes de la base ;
+    intégrité garantie par les contraintes de clés étrangères ; évolutions de
+    schéma gérées par migrations versionnées.
+  \item \textbf{Portabilité} --- application entièrement conteneurisée,
+    fonctionnant à l'identique sur un poste de développement, un serveur du site
+    ou un environnement cloud d'entreprise, sans modification de code.
+  \item \textbf{Calcul} --- l'ensemble du module prédictif s'exécute sur
+    processeur (CPU) uniquement, sans carte graphique dédiée, afin de rester
+    déployable sur un serveur bureautique standard.
+\end{itemize}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Ce chapitre a établi le point de départ du projet. L'organisme d'accueil est un
+site de production de faisceaux électriques automobiles dont la performance
+dépend directement de la disponibilité de son parc machines. Le département
+Maintenance, chargé de cette disponibilité, la pilote aujourd'hui au moyen d'un
+processus papier-tableur dont l'analyse a révélé sept dysfonctionnements
+distincts, allant de la reconstitution de mémoire des horaires jusqu'à l'absence
+totale de modèle de fiabilité.
+
+De cette analyse découle une problématique en trois temps --- \emph{capturer},
+\emph{mesurer}, \emph{anticiper} --- et douze objectifs opérationnels. L'état de
+l'art a montré qu'aucune solution du marché ne couvrait simultanément les
+formules propres au site, la modélisation de la passation de poste et l'exigence
+de maîtrise des données, ce qui justifie le développement spécifique retenu. Le
+cahier des charges, validé par le responsable Maintenance, fixe enfin le
+périmètre, les acteurs, les formules et les exigences non fonctionnelles.
+
+Le chapitre suivant expose la manière dont ce travail a été organisé dans le
+temps : le choix méthodologique, son adaptation au contexte particulier d'un
+stage court mené par un développeur unique, et la planification des deux
+\emph{releases}.

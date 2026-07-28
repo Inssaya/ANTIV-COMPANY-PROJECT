@@ -1,0 +1,456 @@
+%=======================================================================
+\chapter{Planification du projet}
+%=======================================================================
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+Un stage de six semaines impose une contrainte de temps dont la conséquence est
+méthodologique avant d'être technique : il est impossible de spécifier
+intégralement un système avant de le construire, et il est tout aussi impossible
+de le construire sans revenir régulièrement vers ceux qui l'utiliseront. La
+question n'est donc pas de savoir \emph{si} le projet sera itératif, mais
+\emph{comment} organiser ces itérations pour qu'elles produisent, à la fin de
+chacune, quelque chose que l'équipe Maintenance puisse voir, essayer et
+critiquer.
+
+Ce chapitre expose ce choix méthodologique et sa justification, puis décrit
+l'adaptation de Scrum au contexte particulier d'un projet mené par un développeur
+unique au sein d'une équipe métier qui n'est pas une équipe projet. Il présente
+ensuite les intervenants, la vision produit, les \emph{personas} issus des
+entretiens de terrain, le \emph{Product Backlog} initial et le planning
+prévisionnel des deux \emph{releases}.
+
+\section{Processus de développement}
+
+\subsection{Justification du choix méthodologique}
+
+Trois familles de démarches ont été envisagées.
+
+\vspace{0.3em}
+\textbf{Le cycle en cascade} enchaîne des phases strictement séquentielles :
+analyse complète, conception complète, développement, tests, livraison. Il
+suppose que le besoin est connu et stable dès le départ. Ce n'était pas le cas
+ici : au début du stage, l'équipe savait qu'elle « perdait du temps avec Excel »,
+mais ni la règle de calcul du temps de réparation en cas de passation de poste, ni
+la nécessité d'une saisie manuelle rétroactive, ni la distinction entre
+intervention corrective et préventive n'avaient été formulées. Ces trois règles
+--- parmi les plus structurantes du système --- ont émergé lors des
+démonstrations intermédiaires. Une cascade les aurait découvertes trop tard.
+
+\vspace{0.3em}
+\textbf{Le cycle en V}, en associant à chaque phase de conception un niveau de
+test, corrige la faiblesse de la cascade sur la validation, mais conserve sa
+rigidité en amont : le besoin reste figé après la phase de spécification.
+
+\vspace{0.3em}
+\textbf{Les méthodes agiles}, et en particulier \textbf{Scrum}, reposent sur des
+itérations courtes produisant chacune un incrément fonctionnel démontrable, et
+sur la révision du reste à faire après chaque démonstration. Trois arguments ont
+emporté la décision :
+
+\begin{enumerate}
+  \item \textbf{Le besoin était partiellement inconnu.} Il ne pouvait être
+    découvert qu'en montrant régulièrement quelque chose de concret à des
+    utilisateurs qui, par ailleurs, ne sont pas des informaticiens : un
+    technicien ne critique pas un document de spécification, mais il critique
+    très bien un écran.
+  \item \textbf{Le risque devait être réduit tôt.} En six semaines, l'échec le
+    plus probable est de livrer un système inutilisable parce qu'il a été conçu
+    loin du terrain. Les revues de fin de sprint sont le mécanisme qui empêche
+    cette dérive.
+  \item \textbf{La valeur devait être livrée par paliers.} La séparation en deux
+    \emph{releases} garantit qu'à la fin du \emph{Release}~1 le site dispose
+    déjà d'un système complet et utile (traçabilité et KPI), même si le
+    \emph{Release}~2 (prédictif et IA) devait être écourté.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des démarches envisagées au regard du contexte du stage}
+\label{tab:methodo}
+\small
+\begin{tabularx}{\textwidth}{L{3.0cm} X X}
+\toprule
+\thead{Démarche} & \thead{Atouts} & \thead{Décision et motif} \\
+\midrule
+Cascade & Documentation exhaustive, jalons contractuels clairs. &
+  \emph{Rejetée} : suppose un besoin stable et connu ; découverte trop tardive
+  des règles métier. \\
+Cycle en V & Traçabilité exigences $\leftrightarrow$ tests. &
+  \emph{Rejetée} : rigidité amont identique à la cascade. \\
+Scrum & Itérations courtes, incrément démontrable, ajustement continu du reste
+  à faire. &
+  \textbf{Retenue} : adaptée à un besoin émergent, à un délai court et à un
+  retour utilisateur fréquent. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{L'adaptation de la méthodologie Scrum}
+
+Scrum est conçu pour une équipe de développement de plusieurs personnes. Le
+présent projet compte un développeur unique --- le stagiaire --- au sein d'une
+organisation dont les autres intervenants ont une activité de production à temps
+plein. Appliquer le cadre à la lettre aurait été un exercice formel sans valeur ;
+il a donc été adapté, en conservant ce qui produit de l'effet et en allégeant ce
+qui ne s'applique pas.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  bloc/.style={draw=ink,fill=white,line width=0.7pt,minimum height=1.0cm,
+               text width=2.5cm,align=center,inner sep=3pt},
+  blocg/.style={bloc,fill=band},
+  fl/.style={-{Latex[length=2.2mm]},draw=ink,line width=0.7pt}
+]
+\node[blocg] (pb)  at (0,0)   {\textbf{Product\\Backlog}};
+\node[bloc]  (sp)  at (3.6,0) {\textbf{Sprint\\Planning}};
+\node[blocg] (sb)  at (7.2,0) {\textbf{Sprint\\Backlog}};
+\node[bloc,text width=3.0cm,minimum height=2.4cm] (sprint) at (11.0,0)
+     {\textbf{SPRINT}\\ 1 semaine\\[3pt] \textit{journal de bord\\quotidien}};
+
+\node[bloc]  (rev) at (7.2,-3.4) {\textbf{Sprint Review}\\\textit{démonstration\\à l'équipe}};
+\node[bloc]  (ret) at (3.6,-3.4) {\textbf{Rétrospective}};
+\node[blocg] (inc) at (11.0,-3.4) {\textbf{Incrément}\\\textit{logiciel\\fonctionnel}};
+
+\draw[fl] (pb) -- (sp);
+\draw[fl] (sp) -- (sb);
+\draw[fl] (sb) -- (sprint);
+\draw[fl] (sprint) -- (inc);
+\draw[fl] (inc) -- (rev);
+\draw[fl] (rev) -- (ret);
+\draw[fl] (ret) -- (3.6,-2.0) -- (0,-2.0) -- (pb);
+\node[font=\sffamily\tiny,color=inksoft,align=center] at (1.8,-2.35)
+  {réajustement du reste à faire};
+\end{tikzpicture}
+\caption{Cycle Scrum tel qu'appliqué au projet : sprints hebdomadaires clos par une démonstration à l'équipe Maintenance}
+\label{fig:scrum}
+\end{figure}
+
+\subsubsection*{a) Les cérémonies de Scrum et leur adaptation}
+
+\begin{table}[H]
+\centering
+\caption{Cérémonies Scrum et adaptation retenue}
+\label{tab:ceremonies}
+\small
+\begin{tabularx}{\textwidth}{L{3.1cm} L{4.0cm} X}
+\toprule
+\thead{Cérémonie} & \thead{Objet théorique} & \thead{Adaptation dans le projet} \\
+\midrule
+\emph{Sprint Planning} &
+  Sélection des éléments du \emph{backlog} pour l'itération et découpage en
+  tâches. &
+  Séance du lundi matin avec l'encadrant industriel : choix des \emph{user
+  stories} de la semaine et validation des priorités. \\
+\emph{Daily Scrum} &
+  Point quotidien de synchronisation de l'équipe. &
+  Sans objet à un seul développeur ; remplacé par un \textbf{journal de bord
+  quotidien} (fait / en cours / obstacles) tenu par écrit, et par un passage
+  bref à l'atelier pour lever les questions métier. \\
+\emph{Sprint Review} &
+  Démonstration de l'incrément aux parties prenantes et recueil du retour. &
+  \textbf{Cérémonie la plus importante du projet.} Démonstration de fin de
+  semaine devant l'encadrant et, autant que possible, devant un ou deux
+  techniciens. C'est de ces séances que sont issues la règle du temps de
+  réparation en cas de passation, la saisie manuelle rétroactive et la
+  distinction correctif~/~préventif. \\
+\emph{Rétrospective} &
+  Amélioration du processus de travail. &
+  Conservée, sous forme courte et écrite : ce qui a été plus long que prévu, ce
+  qui doit changer la semaine suivante. \\
+\emph{Backlog Refinement} &
+  Affinage continu du reste à faire. &
+  Réalisé en fin de sprint, juste après la revue, tant que le retour est frais. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Adaptation de la méthodologie Scrum dans le projet}
+
+\subsection{Identification des intervenants}
+
+\begin{table}[H]
+\centering
+\caption{Intervenants du projet et rôles Scrum correspondants}
+\label{tab:intervenants}
+\small
+\begin{tabularx}{\textwidth}{L{3.5cm} L{3.0cm} X}
+\toprule
+\thead{Intervenant} & \thead{Rôle Scrum} & \thead{Responsabilité} \\
+\midrule
+Responsable Maintenance & \emph{Product Owner} &
+  Porte le besoin métier, arbitre les priorités du \emph{backlog}, valide
+  chaque incrément et signe le cahier des charges. \\
+Encadrant industriel & \emph{Product Owner} délégué / \emph{Scrum Master} &
+  Interlocuteur quotidien ; lève les obstacles d'accès (données, terrain,
+  interlocuteurs) ; anime les revues. \\
+Yassine SINIF (stagiaire) & \emph{Development Team} &
+  Analyse l'existant, conçoit le modèle de données et l'architecture, développe,
+  teste, documente et déploie. \\
+Team leaders et techniciens & Utilisateurs finaux &
+  Décrivent le processus réel, testent les interfaces, remontent les écarts
+  entre le logiciel et la réalité de l'atelier. \\
+Service IT / Sécurité & Partie prenante &
+  Décide de l'hébergement, fournit l'infrastructure, applique la politique de
+  sécurité et de protection des données. \\
+Encadrant pédagogique EMSI & Partie prenante &
+  Assure le suivi méthodologique et académique du travail. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Vision du produit}
+
+La vision produit a été formulée dès la fin de la première semaine, puis affichée
+comme critère d'arbitrage de toutes les décisions ultérieures :
+
+\begin{remarque}
+\textbf{Pour} le département Maintenance du site,
+\textbf{qui} enregistre aujourd'hui ses interventions sur papier puis sur tableur
+et reconstruit ses indicateurs à la main,
+\textbf{la plateforme} est une application web centralisée
+\textbf{qui} capture chaque intervention à la source, calcule automatiquement les
+indicateurs de maintenance et estime le risque de défaillance de chaque machine.
+\textbf{Contrairement} au processus Excel actuel, \textbf{elle} supprime la
+double saisie, rend les chiffres immédiats et auditables, et transforme
+l'historique en capacité d'anticipation.
+\end{remarque}
+
+De cette vision a été dérivé un principe de conception appliqué tout au long du
+projet : \emph{tout ce qui peut être calculé ne doit jamais être saisi}. Les
+durées d'arrêt, les temps de réparation et les temps de pause ne sont ni stockés
+ni tapés : ils sont dérivés des horodatages posés par le serveur. Ce principe, à
+lui seul, élimine une classe entière d'erreurs.
+
+\subsection{Liste des acteurs et \emph{personas}}
+
+Les \emph{personas} suivants ont été construits à partir des entretiens de
+terrain de la première semaine. Ils ne sont pas décoratifs : chacun a servi à
+trancher au moins un arbitrage d'interface.
+
+\begin{table}[H]
+\centering
+\caption{\emph{Personas} issus des entretiens de terrain}
+\label{tab:personas}
+\small
+\begin{tabularx}{\textwidth}{L{2.8cm} L{3.4cm} X}
+\toprule
+\thead{Persona} & \thead{Profil} & \thead{Besoin et arbitrage induit} \\
+\midrule
+\textbf{Karim}\newline Technicien de maintenance &
+  Électromécanicien, plusieurs années d'ancienneté. Travaille en poste, souvent
+  dans l'urgence, parfois avec des gants. &
+  « Je veux déclarer la panne en trois gestes et retourner à la machine. »
+  $\rightarrow$ parcours de saisie en trois étapes, recherche de ligne par
+  frappe, liste d'équipements pré-filtrée, aucune date à saisir. \\
+\textbf{Hafsa}\newline Technicienne, poste de nuit &
+  Reprend des réparations non terminées par l'équipe précédente. &
+  « Je dois savoir ce qui est en attente et reprendre sans que cela compte comme
+  une nouvelle panne. » $\rightarrow$ notification des interventions en attente,
+  mécanisme de \emph{passation~/~reprise}, chronomètre réinitialisé pour le
+  repreneur mais panne unique. \\
+\textbf{Youssef}\newline Team leader &
+  Encadre une équipe de techniciens sur un poste. &
+  « Je veux voir en temps réel ce qui est en cours, et corriger une erreur de
+  saisie sans qu'on m'accuse d'avoir maquillé un chiffre. » $\rightarrow$
+  journal des interventions filtrable et \textbf{piste d'audit} intégrale. \\
+\textbf{Mounir}\newline Responsable Maintenance &
+  Rend compte de la disponibilité du parc à sa hiérarchie. &
+  « Je veux le chiffre de la semaine sans attendre le mercredi suivant, et je
+  veux savoir \emph{pourquoi} il est mauvais. » $\rightarrow$ tableaux de bord
+  temps réel, comparaison aux objectifs, Pareto, assistant d'analyse. \\
+\textbf{Salma}\newline Planification / Méthodes &
+  Prépare le plan de maintenance préventive. &
+  « Je veux savoir quelle machine traiter en priorité la semaine prochaine. »
+  $\rightarrow$ classement prédictif du risque assorti de facteurs explicatifs. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{\emph{Product Backlog} initial}
+
+Le \emph{backlog} initial compte 34 \emph{user stories} réparties en huit
+épopées. La priorité suit la classification \textbf{MoSCoW}
+($M$~=~\emph{Must have}, $S$~=~\emph{Should have}, $C$~=~\emph{Could have}), et
+l'estimation est exprimée en \textbf{points de complexité} selon une suite de
+Fibonacci.
+
+{\small
+\begin{longtable}{L{1.35cm} L{2.2cm} L{8.0cm} C{0.8cm} C{0.8cm}}
+\caption{\emph{Product Backlog} initial du projet}
+\label{tab:backlog}\\
+\toprule
+\thead{ID} & \thead{Épopée} & \thead{\emph{User story}} & \thead{Pri.} & \thead{Pts} \\
+\midrule
+\endfirsthead
+\multicolumn{5}{l}{\itshape\footnotesize Tableau~\ref{tab:backlog} --- suite}\\
+\toprule
+\thead{ID} & \thead{Épopée} & \thead{\emph{User story}} & \thead{Pri.} & \thead{Pts} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+US-01 & Authentification & M'authentifier avec mes identifiants et accéder à l'application selon mon rôle. & M & 3 \\
+US-02 & Authentification & Activer ou désactiver un compte utilisateur à tout moment. & M & 2 \\
+US-03 & Authentification & Rester connecté pendant tout mon poste sans reconnexion. & M & 1 \\
+US-04 & Catalogue & Créer, renommer et désactiver projets, lignes et équipements. & M & 5 \\
+US-05 & Catalogue & Configurer le nombre et la durée des postes de chaque machine. & M & 2 \\
+US-06 & Catalogue & Renseigner l'identité d'une machine : numéro de série unique, fabricant, modèle, notes. & S & 3 \\
+US-07 & Catalogue & Gérer un catalogue de types de panne dont le renommage se propage à l'historique. & M & 3 \\
+US-08 & Intervention & Sélectionner la ligne par recherche textuelle, puis la machine dans une liste déjà filtrée. & M & 5 \\
+US-09 & Intervention & Saisir l'heure d'arrêt sans avoir à saisir la date. & M & 2 \\
+US-10 & Intervention & Démarrer un chronomètre serveur qui survit à une déconnexion ou à un rechargement. & M & 8 \\
+US-11 & Intervention & Confirmer avant de clôturer, pour ne jamais terminer par erreur. & M & 2 \\
+US-12 & Intervention & Journaliser les pièces de rechange consommées. & M & 3 \\
+US-13 & Intervention & Décrire le problème et l'action, et choisir un type de panne dans une liste. & M & 3 \\
+US-14 & Passation & Passer la réparation en cours en fin de poste sans clôturer la panne. & M & 8 \\
+US-15 & Passation & Être notifié des interventions en attente de reprise. & M & 5 \\
+US-16 & Passation & Garantir qu'une panne traitée par plusieurs techniciens compte pour une seule défaillance. & M & 5 \\
+US-17 & Saisie manuelle & Enregistrer a posteriori une intervention terminée, avec plusieurs intervenants et leurs plages horaires. & M & 8 \\
+US-18 & Historique & Consulter et filtrer l'historique des interventions. & M & 5 \\
+US-19 & Historique & Corriger une saisie erronée. & M & 3 \\
+US-20 & Historique & Consulter la piste d'audit de toute modification. & M & 5 \\
+US-21 & KPI & Consulter disponibilité, MTTR, MTBF et taux d'arrêt par machine, ligne et projet. & M & 8 \\
+US-22 & KPI & Filtrer par semaine calendaire ou plage de dates, et par périmètre. & M & 5 \\
+US-23 & KPI & Définir des objectifs à quatre niveaux de portée, le plus spécifique l'emportant. & S & 5 \\
+US-24 & KPI & Obtenir un Pareto des machines les plus pénalisantes en temps d'arrêt. & M & 3 \\
+US-25 & KPI & Obtenir la répartition par type de panne et l'analyse des pièces consommées. & S & 5 \\
+US-26 & KPI & Obtenir la tendance hebdomadaire sur un nombre de semaines paramétrable. & S & 5 \\
+US-27 & Données & Importer le classeur Excel historique et un catalogue d'équipements en CSV. & M & 8 \\
+US-28 & Données & Exporter les interventions et les KPI au format Excel. & M & 3 \\
+US-29 & Données & Consulter la trace des imports/exports et gérer les sauvegardes. & S & 3 \\
+US-30 & Prédictif & Obtenir un classement des machines par risque de défaillance sur un horizon glissant. & M & 13 \\
+US-31 & Prédictif & Connaître les facteurs qui expliquent chaque score de risque. & M & 5 \\
+US-32 & Prédictif & Disposer de la preuve chiffrée que le classement vaut mieux que le hasard. & M & 8 \\
+US-33 & IA & Interroger en langage naturel les données de maintenance et obtenir une réponse sourcée. & S & 13 \\
+US-34 & IA & Recevoir un rapport hebdomadaire automatique téléchargeable en PDF. & C & 8 \\
+\end{longtable}
+}
+
+\subsection{Planning prévisionnel des \emph{releases}}
+
+Le projet a été découpé en \textbf{deux \emph{releases}} et \textbf{six sprints
+d'une semaine}.
+
+\begin{itemize}
+  \item \textbf{\emph{Release}~1 --- Traçabilité et pilotage par les KPI}
+    (sprints~1 à~4). Objectif : un système complet, autonome et déployable, qui
+    résout à lui seul les six premiers dysfonctionnements identifiés. C'est le
+    palier de valeur minimal : même si le projet s'arrêtait là, le site aurait
+    remplacé son processus Excel.
+  \item \textbf{\emph{Release}~2 --- Intelligence : prédictif et assistance}
+    (sprints~5 et~6). Objectif : exploiter l'historique constitué pour traiter le
+    septième dysfonctionnement --- l'absence d'anticipation.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Découpage des sprints et objectifs}
+\label{tab:sprints}
+\small
+\begin{tabularx}{\textwidth}{L{1.3cm} L{2.1cm} X}
+\toprule
+\thead{Sprint} & \thead{\emph{Release}} & \thead{Objectif du sprint} \\
+\midrule
+S1 & Cadrage & Analyse de l'existant, entretiens, cahier des charges, modèle de données, mise en place du socle technique et de la chaîne de conteneurisation. \\
+S2 & \emph{Release}~1 & Authentification et rôles, catalogue projets/lignes/équipements, parcours technicien et chronomètre serveur. \\
+S3 & \emph{Release}~1 & Passation et reprise, pièces de rechange, saisie manuelle, historique, piste d'audit. \\
+S4 & \emph{Release}~1 & Moteur de calcul des KPI, vue hebdomadaire matérialisée, tableaux de bord, objectifs, import Excel et exports. \\
+S5 & \emph{Release}~2 & Module prédictif : ingénierie des variables, modèle de fiabilité de Weibull, moteur de score, \emph{backtesting}, modèle d'apprentissage automatique, ordonnancement nocturne. \\
+S6 & \emph{Release}~2 & Assistant conversationnel (recherche de cas similaires, regroupement des modes de défaillance, boucle agentique), rapport hebdomadaire et export PDF, internationalisation FR/EN, finalisation des tests et déploiement. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{ganttchart}[
+  hgrid,
+  vgrid,
+  x unit=0.55cm,
+  y unit title=0.6cm,
+  y unit chart=0.56cm,
+  title height=1,
+  title label font=\sffamily\scriptsize,
+  group label font=\sffamily\bfseries\scriptsize,
+  bar label font=\sffamily\scriptsize,
+  milestone label font=\sffamily\scriptsize\itshape,
+  group/.append style={draw=ink,fill=inksoft},
+  group left shift=0, group right shift=0,
+  group top shift=0.55, group height=0.3,
+  bar/.append style={draw=ink,fill=band},
+  bar height=0.45,
+  milestone/.append style={draw=ink,fill=ink},
+  progress label text={}
+]{1}{30}
+
+\gantttitle{Semaine 1}{5}
+\gantttitle{Semaine 2}{5}
+\gantttitle{Semaine 3}{5}
+\gantttitle{Semaine 4}{5}
+\gantttitle{Semaine 5}{5}
+\gantttitle{Semaine 6}{5} \\
+\gantttitlelist{1,...,30}{1} \\
+
+\ganttgroup{S1 --- Cadrage}{1}{5} \\
+\ganttbar{Observation du terrain, entretiens}{1}{2} \\
+\ganttbar{Analyse des classeurs existants}{2}{3} \\
+\ganttbar{Cahier des charges}{3}{4} \\
+\ganttbar{Modèle de données, socle Docker}{4}{5} \\
+
+\ganttgroup{S2 --- Socle applicatif}{6}{10} \\
+\ganttbar{Authentification JWT, rôles}{6}{7} \\
+\ganttbar{Catalogue projets / lignes / machines}{7}{8} \\
+\ganttbar{Parcours technicien, chronomètre serveur}{8}{10} \\
+
+\ganttgroup{S3 --- Réalité de l'atelier}{11}{15} \\
+\ganttbar{Passation / reprise (segments)}{11}{12} \\
+\ganttbar{Pièces de rechange, saisie manuelle}{12}{14} \\
+\ganttbar{Historique, correction, piste d'audit}{14}{15} \\
+
+\ganttgroup{S4 --- Mesure}{16}{20} \\
+\ganttbar{Moteur KPI, vue hebdomadaire}{16}{17} \\
+\ganttbar{Tableaux de bord, objectifs}{17}{19} \\
+\ganttbar{Import Excel, exports}{19}{20} \\
+\ganttmilestone{Release 1}{20} \\
+
+\ganttgroup{S5 --- Prédictif}{21}{25} \\
+\ganttbar{Variables, fiabilité (Weibull)}{21}{22} \\
+\ganttbar{Moteur de score, explicabilité}{22}{23} \\
+\ganttbar{Backtesting, modèle ML, ordonnanceur}{23}{25} \\
+
+\ganttgroup{S6 --- Assistance et clôture}{26}{30} \\
+\ganttbar{RAG, regroupement, agent}{26}{27} \\
+\ganttbar{Rapport hebdomadaire, PDF}{27}{28} \\
+\ganttbar{FR/EN, tests, déploiement, rapport}{28}{30} \\
+\ganttmilestone{Release 2}{30}
+
+\end{ganttchart}}
+\caption{Diagramme de Gantt prévisionnel du projet : six sprints hebdomadaires, deux \emph{releases}}
+\label{fig:gantt}
+\end{figure}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Ce chapitre a fixé le cadre de travail. Scrum a été retenu et adapté à un
+contexte mono-développeur : les cérémonies qui produisent de la valeur --- la
+planification hebdomadaire, et surtout la revue de fin de sprint devant l'équipe
+Maintenance --- ont été conservées, tandis que celles qui supposent une équipe
+ont été remplacées par des pratiques équivalentes. Les intervenants ont été
+identifiés, la vision produit énoncée, et cinq \emph{personas} issus du terrain
+ont servi de référence pour trancher les arbitrages d'interface.
+
+Le \emph{Product Backlog} initial compte 34 \emph{user stories} réparties en huit
+épopées, et le projet est découpé en deux \emph{releases} et six sprints
+hebdomadaires. Cette structure garantit qu'un système complet et utile est
+disponible dès la fin du \emph{Release}~1, la couche d'intelligence venant
+ensuite s'appuyer sur les données que ce premier palier aura commencé à
+produire.
+
+Les deux chapitres suivants détaillent successivement l'analyse, la conception et
+la réalisation de chacun de ces deux \emph{releases}.

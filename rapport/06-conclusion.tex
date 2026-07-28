@@ -1,0 +1,253 @@
+%=======================================================================
+%  CONCLUSION GENERALE ET ANNEXES
+%=======================================================================
+
+\liminaire{Conclusion générale}
+
+Ce stage de six semaines au sein du département Maintenance du site Aptiv de
+Tanger avait pour objet un problème simple à énoncer et difficile à résoudre :
+un département dont la mission est de garantir la disponibilité de l'outil de
+production ne disposait, pour la mesurer, que de feuilles d'intervention papier
+recopiées dans des classeurs Excel, et d'indicateurs reconstruits à la main
+chaque semaine.
+
+\subsection*{Ce qui a été réalisé}
+
+Le travail a commencé par le terrain et non par la technologie. La première
+semaine a été consacrée à l'observation du processus et à des entretiens avec les
+techniciens, les chefs d'équipe et le responsable du département. Cette phase a
+permis d'identifier \textbf{sept dysfonctionnements distincts}, depuis la
+reconstitution de mémoire des horaires en fin de poste jusqu'à l'absence totale
+de modèle de fiabilité --- et surtout de comprendre que ces problèmes n'étaient
+pas de même nature et n'appelaient pas les mêmes réponses.
+
+La solution livrée est une plateforme web complète, conteneurisée, organisée en
+deux paliers de valeur.
+
+Le \textbf{premier palier} remplace le processus existant. Les interventions sont
+capturées à la source au moyen d'un chronomètre piloté par le serveur, sur un
+catalogue d'équipements contrôlé qui supprime la saisie libre. Les durées ne sont
+jamais saisies : elles sont dérivées des horodatages. La passation de poste entre
+techniciens, qui faussait systématiquement soit le MTBF soit le MTTR, est
+explicitement modélisée par la notion de tronçon de travail. Toute correction est
+tracée. Les indicateurs --- disponibilité, MTTR, MTBF, taux d'arrêt --- sont
+calculés automatiquement à trois niveaux d'agrégation, selon les formules
+mêmes que l'équipe utilisait, et confrontés à des objectifs paramétrables. Enfin,
+l'historique Excel existant a pu être repris sans perte.
+
+Le \textbf{second palier} exploite l'historique ainsi constitué. Un moteur de
+risque estime, pour chaque machine, la probabilité de défaillance sur un horizon
+glissant, à partir d'une loi de Weibull ajustée sur son propre historique, puis
+d'un modèle d'apprentissage automatique promu par challenge. Aucun score n'est
+produit sans ses facteurs explicatifs. La valeur de ce classement n'est pas
+affirmée mais mesurée, par un \emph{backtesting} à origine glissante sans fuite
+temporelle, dont le critère d'acceptation avait été fixé avant tout
+développement. Un assistant d'analyse rend enfin l'historique interrogeable en
+langage naturel, sans jamais rompre le lien avec la donnée.
+
+L'ensemble est couvert par \textbf{80 tests automatisés} portant sur les formules
+de KPI, les transitions du chronomètre, la logique de passation, les fonctions de
+fiabilité et les points d'entrée prédictifs.
+
+\subsection*{Ce que le projet apporte}
+
+Les apports attendus se situent à trois niveaux.
+
+Sur le plan \textbf{opérationnel}, la double saisie disparaît : la donnée est
+enregistrée une fois, là où elle naît. Le temps d'encadrement consacré chaque
+semaine à reconstruire des tableaux est rendu à la maintenance elle-même.
+
+Sur le plan du \textbf{pilotage}, un indicateur cesse d'être un chiffre discuté
+pour devenir un chiffre vérifiable : il est daté, il est traçable jusqu'à
+l'intervention qui l'a produit, et toute correction figure dans la piste d'audit.
+La latence d'une semaine disparaît, ce qui transforme un pilotage rétrospectif en
+pilotage réactif.
+
+Sur le plan \textbf{stratégique}, enfin, le site dispose désormais d'un actif
+qu'il n'avait pas : un historique de maintenance structuré et exploitable. C'est
+cet actif, plus encore que le module prédictif lui-même, qui constitue le résultat
+durable du projet --- car il rend possibles des analyses qui n'ont pas encore été
+imaginées.
+
+\subsection*{Limites du travail}
+
+L'honnêteté impose d'énoncer clairement ce que ce travail ne fait pas.
+
+\begin{itemize}
+  \item \textbf{La disponibilité calculée est une approximation.} Elle est
+    rapportée au temps de production \emph{planifié} et non à un temps de marche
+    mesuré. Une mesure exacte exigerait une instrumentation des machines,
+    explicitement hors périmètre. Cette limite est affichée dans l'interface
+    elle-même, afin qu'elle ne puisse pas être oubliée.
+  \item \textbf{Le moteur prédictif ne connaît que des dates.} Il ignore la
+    charge, la température, la vibration et l'âge des organes. Il détecte un
+    rythme de défaillance, non une cause physique. C'est utile pour hiérarchiser
+    des priorités ; ce n'est pas un diagnostic.
+  \item \textbf{La validation repose sur des données synthétiques.} Le protocole
+    d'évaluation est correct et s'applique à l'identique aux données réelles,
+    mais les valeurs obtenues valident le \emph{mécanisme}, non la performance
+    qui sera constatée en production.
+  \item \textbf{La qualité des prédictions dépend de la qualité de la saisie.}
+    Si les interventions cessent d'être déclarées correctement, le module
+    prédictif se dégradera silencieusement. Le second palier repose entièrement
+    sur la discipline du premier.
+  \item \textbf{L'assistant soulève une question de confidentialité} si un
+    fournisseur d'IA en nuage est retenu, puisque le texte des interventions
+    quitterait alors le réseau de l'usine. L'implémentation est neutre
+    vis-à-vis du fournisseur, ce qui permet de basculer vers un modèle exécuté
+    localement par simple configuration ; la décision appartient au service
+    informatique.
+  \item \textbf{La durée du stage} a imposé des arbitrages. La gestion de stock
+    des pièces, le suivi des coûts, l'intégration aux automates et l'intégration
+    ERP/MES ont été délibérément écartés du périmètre plutôt que traités
+    superficiellement.
+\end{itemize}
+
+\subsection*{Perspectives}
+
+Plusieurs prolongements se dégagent naturellement, classés par rapport entre
+valeur attendue et effort requis.
+
+\begin{table}[H]
+\centering
+\caption{Perspectives d'évolution de la plateforme}
+\label{tab:perspectives}
+\small
+\begin{tabularx}{\textwidth}{L{4.4cm} X C{1.9cm}}
+\toprule
+\thead{Évolution} & \thead{Apport attendu} & \thead{Horizon} \\
+\midrule
+Mise en service sur données réelles et ré-exécution du \emph{backtest} &
+  Établir la performance effective du moteur sur l'historique du site ; ajuster
+  les seuils des bandes en conséquence. & Court terme \\
+Gestion de stock des pièces de rechange &
+  Relier le journal de consommation existant à un stock réel : seuils de
+  réapprovisionnement, valorisation des coûts d'intervention. & Court terme \\
+Notifications et affectation &
+  Alerter automatiquement le chef d'équipe lorsqu'une machine bascule en bande
+  rouge, et proposer une planification préventive. & Moyen terme \\
+Intégration des données d'automates &
+  Passer d'une disponibilité planifiée à une disponibilité \emph{mesurée}, et
+  enrichir le moteur de variables physiques (charge, température, vibration). &
+  Moyen terme \\
+Modèle de langage exécuté localement &
+  Supprimer entièrement la question de la sortie de données du réseau de
+  l'usine ; l'architecture le permet déjà par configuration. & Moyen terme \\
+Extension à d'autres sites &
+  La plateforme est conteneurisée et ne comporte aucune hypothèse propre à un
+  site ; un déploiement multi-sites relève d'une évolution du modèle de portée,
+  non d'une réécriture. & Long terme \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{Apport personnel}
+
+Sur le plan technique, ce stage m'a permis de conduire seul l'intégralité d'une
+chaîne de valeur logicielle : analyse d'un processus métier réel, conception d'un
+modèle de données, développement d'une API et d'une interface, mise en place
+d'une base de données et de ses migrations, écriture de tests automatisés,
+conteneurisation, puis développement d'un module d'analyse de données --- modèle
+de fiabilité, ingénierie des variables, apprentissage automatique, protocole
+d'évaluation --- et d'un module d'intelligence artificielle appliquée. Voir ces
+disciplines, enseignées séparément, converger dans un même système cohérent a été
+l'apport de formation le plus marquant.
+
+Mais l'enseignement le plus utile n'est pas technique. Il tient en une phrase :
+\textbf{la difficulté d'un projet industriel réside rarement dans le code}. Les
+décisions qui ont réellement déterminé la qualité de ce travail sont toutes
+issues de l'atelier, non de l'écran. Modéliser la passation de poste comme un
+tronçon de travail plutôt que comme deux interventions ; réduire la déclaration
+d'une panne à trois gestes parce qu'un technicien avec des gants n'en fera pas
+davantage ; refuser qu'un score de risque puisse s'afficher sans son
+explication ; fixer le critère d'acceptation du \emph{backtest} avant d'écrire le
+moteur, pour ne pas être tenté de l'adapter au résultat. Aucune de ces décisions
+n'est une décision de programmation. Toutes ont été prises en écoutant les
+personnes qui font le travail, puis en les traduisant en contraintes de
+conception.
+
+C'est probablement là la véritable compétence que ce stage m'a permis d'exercer :
+transformer un problème vécu en une solution qui tient, et accepter que la
+mesure du succès ne soit pas l'élégance du système, mais le fait qu'une équipe
+s'en serve.
+
+\clearpage
+
+%-------------------------------------------------- WEBOGRAPHIE
+\liminaire{Webographie et références}
+
+\subsection*{Documentation technique}
+
+\begin{enumerate}[label={[\arabic*]}]
+  \item \textbf{FastAPI} --- documentation officielle du \emph{framework} web.
+        \url{https://fastapi.tiangolo.com}
+  \item \textbf{SQLAlchemy 2.0} --- documentation de l'ORM et du langage
+        d'expression SQL. \url{https://docs.sqlalchemy.org}
+  \item \textbf{Alembic} --- gestion des migrations de schéma.
+        \url{https://alembic.sqlalchemy.org}
+  \item \textbf{PostgreSQL 16} --- manuel officiel, en particulier les chapitres
+        relatifs aux index partiels et aux vues matérialisées.
+        \url{https://www.postgresql.org/docs/16/}
+  \item \textbf{Pydantic} --- validation de données et gestion de la
+        configuration. \url{https://docs.pydantic.dev}
+  \item \textbf{React} --- documentation officielle.
+        \url{https://react.dev}
+  \item \textbf{TypeScript} --- manuel du langage.
+        \url{https://www.typescriptlang.org/docs/}
+  \item \textbf{Vite} --- outil de construction pour applications web modernes.
+        \url{https://vitejs.dev}
+  \item \textbf{Recharts} --- bibliothèque de graphiques pour React.
+        \url{https://recharts.org}
+  \item \textbf{Docker} et \textbf{Docker Compose} --- documentation de la
+        conteneurisation et de l'orchestration.
+        \url{https://docs.docker.com}
+\end{enumerate}
+
+\subsection*{Analyse de données, fiabilité et apprentissage automatique}
+
+\begin{enumerate}[label={[\arabic*]},start=11]
+  \item \textbf{scikit-learn} --- guide utilisateur : classification, validation
+        croisée, mesures d'évaluation, vectorisation TF-IDF, $k$-moyennes.
+        \url{https://scikit-learn.org/stable/user\_guide.html}
+  \item \textbf{SciPy} --- module \texttt{scipy.stats}, ajustement de la loi de
+        Weibull (\texttt{weibull\_min}).
+        \url{https://docs.scipy.org/doc/scipy/reference/stats.html}
+  \item \textbf{NumPy} et \textbf{pandas} --- calcul numérique et manipulation
+        de données tabulaires.
+        \url{https://numpy.org/doc/} \textbar\ \url{https://pandas.pydata.org/docs/}
+  \item \textbf{joblib} --- sérialisation des modèles entraînés.
+        \url{https://joblib.readthedocs.io}
+  \item \textbf{APScheduler} --- ordonnancement de tâches en Python.
+        \url{https://apscheduler.readthedocs.io}
+  \item \textbf{ReportLab} --- composition de documents PDF côté serveur.
+        \url{https://docs.reportlab.com}
+  \item \textbf{openpyxl} --- lecture et écriture de classeurs Excel.
+        \url{https://openpyxl.readthedocs.io}
+\end{enumerate}
+
+\subsection*{Maintenance industrielle et méthodologie}
+
+\begin{enumerate}[label={[\arabic*]},start=18]
+  \item \textbf{NF EN 13306} --- \emph{Maintenance --- Terminologie de la
+        maintenance}. Norme de référence pour les définitions de maintenance
+        corrective, préventive, conditionnelle et prévisionnelle.
+  \item \textbf{ISO 13374} --- \emph{Condition monitoring and diagnostics of
+        machines}. Cadre de référence des systèmes de surveillance et de
+        diagnostic.
+  \item \textbf{ISO 14224} --- \emph{Collection and exchange of reliability and
+        maintenance data for equipment}. Référence pour la structuration des
+        données de fiabilité et de maintenance.
+  \item \textbf{The Scrum Guide} --- K.~Schwaber et J.~Ward, guide de référence
+        du cadre Scrum. \url{https://scrumguides.org}
+  \item \textbf{Aptiv PLC} --- site institutionnel du groupe : présentation,
+        domaines d'activité, implantations. \url{https://www.aptiv.com}
+\end{enumerate}
+
+\begin{remarque}
+Les ressources en ligne ci-dessus ont toutes été consultées durant la période du
+stage. Les documents internes au site --- classeurs de suivi des interventions,
+tableaux de KPI hebdomadaires, feuilles d'intervention --- ont servi de source
+principale à l'analyse de l'existant et à la rétro-ingénierie des formules ;
+ils ne sont pas reproduits ici, s'agissant de données confidentielles de
+l'entreprise.
+\end{remarque}
