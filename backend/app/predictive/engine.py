@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..models import Equipment, Intervention, InterventionKind, InterventionStatus, Line
 from .features import FailureEvent, MachineFeatures, build_features
@@ -80,6 +80,9 @@ def load_failures_by_machine(db: Session, equipment_ids: list[int] | None = None
     """
     query = (
         select(Intervention)
+        # repair_time_seconds (below) walks the lazy `segments` relationship;
+        # without this eager load it is one SELECT per intervention.
+        .options(selectinload(Intervention.segments))
         .where(Intervention.status == InterventionStatus.finished)
         .where(Intervention.kind == InterventionKind.corrective)
     )

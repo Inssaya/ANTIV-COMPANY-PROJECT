@@ -23,7 +23,7 @@ from dataclasses import dataclass
 import joblib
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..config import get_settings
 from ..models import Equipment, Intervention, InterventionStatus, Line
@@ -210,7 +210,11 @@ def find_similar(
         iv.id: iv
         for iv in db.scalars(
             select(Intervention)
-            .options(joinedload(Intervention.equipment).joinedload(Equipment.line).joinedload(Line.project))
+            .options(
+                joinedload(Intervention.equipment).joinedload(Equipment.line).joinedload(Line.project),
+                # repair_minutes below reads repair_time_seconds → walks `segments`.
+                selectinload(Intervention.segments),
+            )
             .where(Intervention.id.in_([iv_id for _, iv_id, _ in top]))
         )
     }

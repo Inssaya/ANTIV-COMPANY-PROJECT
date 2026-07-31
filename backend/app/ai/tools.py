@@ -192,7 +192,8 @@ def get_machine_profile(db: Session, **args) -> dict:
     ivs = list(
         db.scalars(
             select(Intervention)
-            .options(selectinload(Intervention.parts))
+            # segments: repair_time_seconds is aggregated below.
+            .options(selectinload(Intervention.parts), selectinload(Intervention.segments))
             .where(Intervention.equipment_id == eq.id, Intervention.status == InterventionStatus.finished)
             .order_by(Intervention.date.desc())
         )
@@ -239,6 +240,8 @@ def list_interventions_tool(db: Session, **args) -> dict:
             joinedload(Intervention.equipment).joinedload(Equipment.line).joinedload(Line.project),
             joinedload(Intervention.technician),
             selectinload(Intervention.parts),
+            # _row() reads repair_time_seconds → walks the lazy `segments`.
+            selectinload(Intervention.segments),
         )
         .join(Intervention.equipment)
         .join(Equipment.line)
@@ -329,7 +332,11 @@ def get_technician_stats(db: Session, **args) -> dict:
     ivs = list(
         db.scalars(
             select(Intervention)
-            .options(joinedload(Intervention.equipment).joinedload(Equipment.line))
+            .options(
+                joinedload(Intervention.equipment).joinedload(Equipment.line),
+                # segments: repair_time_seconds is aggregated below.
+                selectinload(Intervention.segments),
+            )
             .where(
                 Intervention.technician_id == user.id,
                 Intervention.status == InterventionStatus.finished,

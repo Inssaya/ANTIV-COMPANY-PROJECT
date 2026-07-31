@@ -16,7 +16,7 @@ from __future__ import annotations
 from sklearn.cluster import KMeans
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..models import Equipment, Intervention, InterventionStatus, Line
 
@@ -31,7 +31,12 @@ STOPWORDS = {
 def _corpus(db: Session, equipment_id=None, line_id=None, project_id=None, limit: int = 2000):
     query = (
         select(Intervention)
-        .options(joinedload(Intervention.equipment).joinedload(Equipment.line).joinedload(Line.project))
+        .options(
+            joinedload(Intervention.equipment).joinedload(Equipment.line).joinedload(Line.project),
+            # repair_time_seconds is read per member below — eager-load the
+            # segments it walks, or this is one SELECT per intervention.
+            selectinload(Intervention.segments),
+        )
         .join(Intervention.equipment)
         .join(Equipment.line)
         .where(Intervention.status == InterventionStatus.finished)

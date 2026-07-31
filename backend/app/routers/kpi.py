@@ -8,7 +8,7 @@ from datetime import date as date_type, datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select, text
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from ..deps import AdminUser, DbSession
 from ..kpi import compute_kpis, operating_hours
@@ -86,7 +86,19 @@ def _apply_target(row: KpiRow, target: KpiTarget | None) -> KpiRow:
 
 
 # ---------- Shared query helpers ----------
-def _finished_interventions(db, start: date_type, end: date_type, project_id, line_id, equipment_id):
+def _finished_interventions(
+    db, start: date_type, end: date_type, project_id, line_id, equipment_id, *, with_segments: bool = False
+):
+    """Finished interventions in a period, scoped.
+
+    `with_segments` is NOT cosmetic: `Intervention.repair_time_seconds` walks
+    `iv.segments`, which is a lazy relationship. Touching it on a list loaded
+    without this flag fires one SELECT per intervention — the classic N+1. It
+    cost 8.5 s on a 69-row dashboard (one ~123 ms round trip per row) while
+    /pareto, which reads only the already-loaded timestamps, returned the same
+    rows in 995 ms. Pass it only where repair time is actually read, so the
+    endpoints that don't need segments don't pay for the extra query.
+    """
     query = (
         select(Intervention)
         .options(joinedload(Intervention.equipment).joinedload(Equipment.line).joinedload(Line.project))
@@ -98,6 +110,8 @@ def _finished_interventions(db, start: date_type, end: date_type, project_id, li
             Intervention.date <= end,
         )
     )
+    if with_segments:
+        query = query.options(selectinload(Intervention.segments))
     if equipment_id is not None:
         query = query.where(Intervention.equipment_id == equipment_id)
     if line_id is not None:
@@ -141,7 +155,14 @@ def kpi_summary(
 
     start, end = _resolve_period(year, cw, date_from, date_to)
     days = (end - start).days + 1
-    interventions = _finished_interventions(db, start, end, project_id, line_id, equipment_id)
+    # with_segments: this endpoint reads repair_time_seconds below (see the helper).
+    # TODO(scale): this still pulls every intervention into Python to sum it — fine
+    # at thousands of rows, not at hundreds of thousands. The permanent fix is to
+    # aggregate in SQL (SUM/COUNT grouped by scope), the way kpi_weekly already
+    # does for the trend endpoint. Revisit when a single period exceeds ~50k rows.
+    interventions = _finished_interventions(
+        db, start, end, project_id, line_id, equipment_id, with_segments=True
+    )
     machines = _scoped_equipment(db, project_id, line_id, equipment_id)
     targets = _load_targets(db)
 

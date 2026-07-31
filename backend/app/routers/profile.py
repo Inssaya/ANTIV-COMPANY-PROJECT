@@ -1,7 +1,7 @@
 """Own profile: identity, personal stats, self-service edits, avatar."""
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
 from sqlalchemy import func, select
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from ..deps import CurrentUser, DbSession
 from ..models import Equipment, Intervention, InterventionStatus, Line
@@ -68,7 +68,9 @@ def get_my_photo(user: CurrentUser) -> Response:
 def my_stats(user: CurrentUser, db: DbSession) -> ProfileStats:
     finished = list(
         db.scalars(
-            select(Intervention).where(
+            # selectinload: repair_time_seconds below walks the lazy `segments`
+            # relationship — without this it is one SELECT per intervention.
+            select(Intervention).options(selectinload(Intervention.segments)).where(
                 Intervention.technician_id == user.id,
                 Intervention.status == InterventionStatus.finished,
             )
