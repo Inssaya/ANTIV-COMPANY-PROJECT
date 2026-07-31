@@ -183,6 +183,26 @@ def test_pareto_does_not_pay_for_segments_it_never_reads(client, db_session, adm
     )
 
 
+def test_machine_risk_detail_query_count_does_not_grow(client, db_session, admin_headers):
+    """The risk-detail modal hung on "Loading…" forever because of this path.
+
+    /api/predictions/machine/{id} reads repair_time_seconds over 50 rows of
+    failure history AND calls load_failures_by_machine(db) unfiltered, which
+    walks the entire corrective corpus. Both were lazy-loading segments, so
+    opening one modal cost one round trip per intervention in the database.
+    """
+    _plant(db_session, 40)
+    machine = db_session.query(Equipment).one()
+
+    with _QueryCounter(db_session) as counter:
+        res = client.get(f"/api/predictions/machine/{machine.id}", headers=admin_headers)
+    assert res.status_code == 200, res.text
+    assert counter.count < 20, (
+        f"/api/predictions/machine/{{id}} issued {counter.count} queries for 40 interventions "
+        f"— segments are being lazy-loaded again: {counter.statements}"
+    )
+
+
 def test_profile_stats_query_count_does_not_grow(client, db_session):
     """Same N+1 lived in /api/profile/stats (it also reads repair_time_seconds)."""
     _plant(db_session, 25)

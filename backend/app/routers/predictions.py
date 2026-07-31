@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from ..deps import AdminUser, DbSession
 from ..models import (
@@ -153,6 +153,11 @@ def machine_detail(equipment_id: int, _: AdminUser, db: DbSession, history_runs:
 
     failures = load_failures_by_machine(db, [equipment_id]).get(equipment_id, [])
     # Park-median MTBF for a consistent cold-start fallback with the list view.
+    # TODO(scale): this loads the WHOLE corrective corpus on every modal open,
+    # just to take a median — O(all interventions) to render one machine. It is
+    # the reason this endpoint hung for minutes before segments were eager-loaded.
+    # The median changes only when the nightly scoring job runs; cache it on
+    # PredictionConfig (or compute it in that job) instead of recomputing here.
     all_feats = [
         build_features(evs, as_of=now, horizon_days=horizon)
         for evs in load_failures_by_machine(db).values()
@@ -180,6 +185,9 @@ def machine_detail(equipment_id: int, _: AdminUser, db: DbSession, history_runs:
     ivs = list(
         db.scalars(
             select(Intervention)
+            # repair_hours below reads repair_time_seconds, which walks the lazy
+            # `segments` relationship — without this, 50 extra round trips.
+            .options(selectinload(Intervention.segments))
             .where(Intervention.equipment_id == equipment_id, Intervention.status == InterventionStatus.finished)
             .order_by(Intervention.stop_time.desc())
             .limit(50)
