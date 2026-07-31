@@ -191,9 +191,11 @@ def seed() -> None:
         else:
             print("Seed: admin user already exists.")
 
-        # Test data
-        rng = Random(42)  # Deterministic
-        _seed_test_data(db, rng)
+        # Demo data — never on a real plant instance (SEED_TEST_DATA=true to opt in).
+        if settings.seed_test_data:
+            _seed_test_data(db, Random(42))  # deterministic
+        else:
+            print("Seed: test data disabled (set SEED_TEST_DATA=true to enable).")
 
 
 if __name__ == "__main__":

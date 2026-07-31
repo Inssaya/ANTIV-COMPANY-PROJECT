@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     admin_full_name: str = "Administrator"
     local_timezone: str = "UTC"
     kpi_refresh_minutes: int = 15
+    # Fill an EMPTY database with demo data (2 plants, 20 machines, ~1500
+    # interventions) on startup. Off by default: on a production instance this
+    # would silently mix fake interventions into the real KPIs. Set true only
+    # on a demo/dev deployment.
+    seed_test_data: bool = False
 
     # ---- Predictive Maintenance Module ----
     # Where serialized Level 2 models are stored (mounted volume in Docker).
