@@ -62,7 +62,7 @@ projectAntiv/
 │   │       ├── export.py          # Excel (.xlsx) exports
 │   │       ├── imports.py         # Excel/CSV import + full data wipe
 │   │       └── data.py            # import/export TRACE + backups listing
-│   └── tests/               # pytest (SQLite in-memory) — auth, chronometer, kpi, failure types
+│   └── tests/               # pytest (SQLite in-memory) — auth, chronometer, kpi, failure types, imports
 │
 └── frontend/                # the React side (TypeScript + Vite)
     ├── package.json         # JS deps + scripts (dev / build)
@@ -170,7 +170,12 @@ This split is deliberate and worth copying elsewhere:
 `routers/kpi.py::_resolve_period` accepts **either** `year`+`cw` (a single ISO week) **or** `date_from`+`date_to` (any range). This is why the dashboard's Week/Month/Custom selector is purely a frontend concern — the backend already speaks date ranges. Exports (`export.py`) accept the same params.
 
 ### 2.9 Import/export & the trace — `imports.py`, `export.py`, `data.py`
-- `imports.py` reads the site's Excel workbook: finds the `EQUIPEMENTS` and `GLOBAL` sheets by their headers, validates every row (dates, times, 24h cap), auto-creates technicians by matricule, dedupes, and (`wipe-data`) can factory-reset everything except the acting admin. It never trusts column order and ignores unknown columns.
+- `imports.py` reads **any** `.xlsx` or `.csv` the site actually keeps, and reports exactly what it understood. Two data shapes, found by their headers, in any sheet, in any column order:
+  - **catalogue** — needs `PROJECT` + a machine column (`Équipement`/`Machine`/`Ligne`); `Ligne`, `N.SHIFT`, `H.SHIFT` are optional (defaults 3 × 7.67 h).
+  - **history** — needs `Date` + machine + `Heure fin`; everything else (`PROJECT`, `CW`, `Type`, `Heure l'arrêt`, `Heure début`, description, action, matricule, spare part, qty) is optional.
+  - Tolerances that exist because real workbooks need them: the header is searched in the **first 15 rows** (title/logo rows above it are normal), header text is matched **unaccented and unpunctuated** (`_norm`: "Heure l'arrêt" == "HEURE D ARRET"), **merged cells are forward-filled** down a block, dates/times are read from cells, Excel serials or text (`8h30`, `0830`, `12/03/2025`), and CSV **delimiter + encoding are sniffed** (a French Excel `;`/CP1252 export works as-is). Format is decided by the file's magic bytes, not its extension.
+  - Nothing fails silently: every refused row produces a `RowProblem` (sheet, row number, column, offending value, reason), a row saved by a fallback is reported as `repaired`, and `ImportDiagnostics` lists **every sheet** with its detected header row, mapped columns, ignored columns and why it was skipped. `POST /api/import/check` runs the whole import in a transaction it then rolls back — the dry run an admin should press first.
+  - Also: auto-creates technicians by matricule, dedupes on (machine, stop instant), re-uploading a corrected catalogue **updates** the shift values, and (`wipe-data`) can factory-reset everything except the acting admin.
 - `export.py` builds `.xlsx` with openpyxl (interventions + KPI report).
 - `data.py` is the **trace**: `record_operation(...)` is called from imports/exports to log *what happened* (not the files). It also lists/downloads/deletes the nightly backups from the mounted `./backups`. Philosophy: **the app stores records, not files** — keeps it fast.
 
@@ -243,10 +248,12 @@ routers/kpi.py: _resolve_period → _finished_interventions (raw query) → grou
 
 **Admin imports the Excel:**
 ```
-Import.tsx (multipart) ──POST /api/import/workbook──▶ imports.py
-    finds EQUIPEMENTS + GLOBAL sheets → validates rows → creates projects/lines/equipment/technicians
+Import.tsx (multipart) ──POST /api/import/check──▶ imports.py   (dry run: same code, rolled back)
+Import.tsx (multipart) ──POST /api/import/file───▶ imports.py
+    sniffs xlsx|csv → scans each sheet's first 15 rows for a header → classifies catalogue / history
+    → validates rows (dates, times, 24h cap) → creates projects/lines/equipment/technicians
     → inserts interventions (dedup) → REFRESH kpi_weekly → record_operation() trace
-◀── WorkbookReport (created/skipped/errors) shown as a report
+◀── WorkbookReport: counts + per-row problems (sheet/row/column/value/reason) + diagnostics per sheet
 ```
 
 ---
