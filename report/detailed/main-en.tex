@@ -1,0 +1,2714 @@
+% =====================================================================
+%  Maintenance Intervention Tracking & KPI Platform
+%  DETAILED TECHNICAL REPORT — English
+%  Yassine Sinif
+%
+%  Build:  tectonic -X compile main-en.tex
+%  Layout lives in preamble.tex, shared with main-fr.tex.
+%  Figures in ./figures/ — a missing one degrades to a labelled frame.
+%
+%  This document is the full engineering reference: context, requirements,
+%  architecture, data model, every module, testing, deployment, operations
+%  and the reasoning behind the decisions. The companion "brief" (../brief)
+%  is the condensed overview; this is the document you read to change the
+%  system without breaking it.
+% =====================================================================
+\documentclass[11pt,a4paper,openany]{report}
+\usepackage[english]{babel}
+\input{preamble}
+\input{diagrams}
+
+\newcommand{\figmissing}{figure not yet supplied}
+
+\begin{document}
+
+% ===================================================================== cover
+\thispagestyle{empty}
+\coverbackdrop
+
+\vspace*{1.0cm}
+\noindent\aptivmark[22pt]
+
+\vspace{4.2cm}
+\noindent{\sffamily\bfseries\fontsize{30}{36}\selectfont\color{ink}
+Maintenance Intervention\\[2pt] Tracking \& KPI Platform\par}
+
+\vspace{0.8cm}
+\noindent\curverule[aptivorange]{7.2}
+
+\vspace{0.75cm}
+\noindent{\sffamily\LARGE\color{ink2}Detailed technical report\par}
+
+\vspace{0.4cm}
+\noindent{\sffamily\normalsize\color{ink3}
+Architecture, data model, modules, testing, deployment\\[3pt]
+and the reasoning behind the decisions\par}
+
+\vfill
+
+\noindent
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+  \inforow{Prepared by}{\textbf{Yassine Sinif}}
+  \inforow{Host team}{Maintenance --- APTIV}
+  \inforow{Supervised by}{Lahcen Bouhram, Responsable M\'ethode}
+  \inforow{Academic institution}{EMSI --- \'Ecole Marocaine des Sciences de l'Ing\'enieur}
+\end{tabularx}
+
+\vspace{0.8cm}
+\noindent\textcolor{rule}{\rule{\textwidth}{0.5pt}}
+\vspace{0.3cm}
+
+\noindent{\footnotesize\sffamily\color{ink3}
+A condensed overview of this project is available as a separate brief.\par}
+
+\clearpage
+
+% ============================================================== front matter
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\thispagestyle{plain}
+\noindent{\sffamily\Large\bfseries\color{ink}Contents\par}
+\vspace{0.2cm}
+\noindent\curverule[aptivorange!60]{4.5}\par
+\vspace{0.5cm}
+{\hypersetup{linkcolor=ink}\makeatletter\@starttoc{toc}\makeatother}
+
+\clearpage
+\thispagestyle{plain}
+\noindent{\sffamily\Large\bfseries\color{ink}Figures\par}
+\vspace{0.2cm}
+\noindent\curverule[aptivorange!60]{3.2}\par
+\vspace{0.5cm}
+{\hypersetup{linkcolor=ink}\makeatletter\@starttoc{lof}\makeatother}
+
+\clearpage
+\thispagestyle{plain}
+\noindent{\sffamily\Large\bfseries\color{ink}Tables\par}
+\vspace{0.2cm}
+\noindent\curverule[aptivorange!60]{3.2}\par
+\vspace{0.5cm}
+{\hypersetup{linkcolor=ink}\makeatletter\@starttoc{lot}\makeatother}
+
+\clearpage
+\thispagestyle{plain}
+\noindent{\sffamily\Large\bfseries\color{ink}Abbreviations\par}
+\vspace{0.2cm}
+\noindent\curverule[aptivorange!60]{3.8}\par
+\vspace{0.6cm}
+
+\noindent
+\begin{tabularx}{\textwidth}{@{}p{2.6cm}X@{}}
+  \toprule
+  \textbf{\sffamily Term} & \textbf{\sffamily Meaning} \\
+  \midrule
+  API      & Application Programming Interface --- the machine-readable entry points of the platform. \\
+  CDC      & \emph{Cahier des charges} --- the requirements specification this project was built against. \\
+  CW       & Calendar week (ISO 8601 week number). \\
+  JWT      & JSON Web Token --- the signed token carrying a user's identity on every request. \\
+  KPI      & Key Performance Indicator. \\
+  MTBF     & Mean Time Between Failures --- operating time divided by the number of failures. \\
+  MTTR     & Mean Time To Repair --- total repair time divided by the number of interventions. \\
+  N+1      & A query pattern that issues one database round trip per row instead of one for the set. \\
+  ORM      & Object-Relational Mapper --- here SQLAlchemy, which maps Python classes to tables. \\
+  RAG      & Retrieval-Augmented Generation --- answering from retrieved records rather than from model memory. \\
+  RBAC     & Role-Based Access Control. \\
+  ROC-AUC  & Area under the ROC curve --- the ranking quality of a classifier. \\
+  SPA      & Single-Page Application --- the React front end. \\
+  \bottomrule
+\end{tabularx}
+
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% =====================================================================
+\chapter{About this document}
+
+\section{Purpose}
+
+This is the engineering reference for the Maintenance Intervention Tracking \&
+KPI Platform. It documents what the system does, how it is built, and --- the
+part that matters most for anyone who inherits it --- \emph{why} each significant
+decision was made. A design whose reasoning is lost gets undone by the next
+person who finds it inconvenient.
+
+\medskip
+\noindent A separate \textbf{brief} presents the same project condensed to a
+dozen pages for readers who need the outcome rather than the mechanism. This
+document assumes the opposite: that you intend to modify, extend, operate or
+audit the system.
+
+\section{Who this is for}
+
+\begin{description}
+  \item[A developer taking over the codebase.] Read Chapters~\ref{ch:arch}
+    to~\ref{ch:frontend} in order. They give the mental model, the data model
+    and the two layers of the application. After that, use the rest as
+    reference.
+  \item[An engineer operating the deployment.] Chapter~\ref{ch:deploy} is
+    self-contained: install, configure, back up, restore, upgrade.
+  \item[A reviewer or auditor.] Chapter~\ref{ch:data} defines every stored
+    field and the invariants that protect it; Chapter~\ref{ch:security} covers
+    access control and confidentiality; Chapter~\ref{ch:testing} states exactly
+    what is verified automatically and what is not.
+  \item[A maintenance engineer assessing the predictive module.]
+    Chapter~\ref{ch:predictive} gives the full method, including how the claim
+    is validated and where its limits are.
+\end{description}
+
+\section{How to read the conventions}
+
+Two kinds of aside appear throughout. They are the load-bearing parts of this
+document --- if you read nothing else, read these.
+
+\begin{decision}{Design decision}
+Marks a choice that was made deliberately, with the alternative that was
+rejected and the reason. Changing something described in one of these boxes
+will have consequences elsewhere; the box tells you where to look.
+\end{decision}
+
+\begin{gotcha}{Trap}
+Marks something that has already caused a defect, or will if handled naively.
+These are written from incidents, not from imagination.
+\end{gotcha}
+
+\noindent File paths appear as \file{backend/app/models.py}, identifiers and
+commands as \code{get\_db()}. Chapter, section and figure references are live
+links in the PDF.
+
+\section{Document status}
+
+The system is complete against the scope agreed at the start of the internship
+and is ready for evaluation on real data. Where something is deliberately not
+implemented, this document says so and explains the reasoning rather than
+leaving a silent gap --- see Chapter~\ref{ch:limits}.
+
+% =====================================================================
+\chapter{Context and requirements}\label{ch:context}
+
+\section{The process before the platform}
+
+The maintenance department of a wire-harness plant records every machine
+breakdown and every repair by hand, in a shared Excel workbook. That workbook is
+simultaneously the operational log, the historical archive and the sole basis
+for the department's performance reporting.
+
+\medskip
+\noindent Three consequences follow, and they compound:
+
+\begin{description}
+  \item[Indicators are rebuilt by hand.] MTTR, MTBF, availability and downtime
+    rate are recomputed manually for each reporting period. The work is slow,
+    it is repeated every period, and its correctness cannot be checked by anyone
+    who did not do it.
+  \item[Data quality depends on individual discipline.] Times are typed after
+    the fact, from memory, with no validation at the point of entry. A duration
+    recorded as ``about an hour'' is indistinguishable from one that was
+    measured, and the indicators inherit that uncertainty without recording it.
+  \item[Nothing is available in real time.] A supervisor cannot see which
+    machine is stopped now, or which machine has failed three times this month,
+    without opening the file and reading it.
+\end{description}
+
+% Labels for the shared AS-IS diagram.
+\newcommand{\lblAsisFail}{A machine\\ stops}
+\newcommand{\lblAsisPaper}{Noted on\\ paper, or not}
+\newcommand{\lblAsisLater}{Typed up\\ later, from memory}
+\newcommand{\lblAsisWorkbook}{Shared Excel\\ workbook}
+\newcommand{\lblAsisManual}{Indicators\\ rebuilt by hand}
+\newcommand{\lblAsisNoteA}{the recorded time is remembered, not measured}
+\newcommand{\lblAsisNoteB}{one file, one editor at a time, no history of edits}
+
+\begin{figure}[htbp]\centering
+  \asisdiagram
+  \caption{The process before the platform. Every weakness of the current
+  situation is a property of this chain, not of the people following
+  it.}\label{fig:asis}
+\end{figure}
+
+\figslot{20-org-structure.png}{%
+  Where the maintenance department sits in the site organisation.}{0.26}
+
+\begin{decision}{Why not simply improve the workbook}
+A better-structured spreadsheet fixes none of the three. The first is a
+consequence of computation living in a document rather than in a system; the
+second of data being entered away from the event; the third of the file being a
+snapshot rather than a service. Each requires a different medium, not a better
+layout.
+\end{decision}
+
+\section{Objectives}
+
+\begin{enumerate}
+  \item \textbf{Record at the source.} A technician logs an intervention while
+    it happens, from the machine, on a device they already carry --- so the
+    recorded time is measured rather than remembered.
+  \item \textbf{Derive every indicator automatically.} No manual computation, no
+    parallel spreadsheet, one definition of each KPI applied everywhere.
+  \item \textbf{Make the present visible.} What is stopped, who is working on
+    it, and for how long --- available without asking anybody.
+  \item \textbf{Shift corrective work to preventive.} Rank machines by their
+    risk of failing so that intervention can be scheduled before the breakdown
+    rather than triggered by it. This is the objective that carries the
+    financial case; the rest is its prerequisite.
+  \item \textbf{Preserve the existing history.} The department's accumulated
+    workbook is imported rather than abandoned, so the platform starts with
+    context instead of starting empty.
+\end{enumerate}
+
+\section{Actors and rights}
+
+Two roles, deliberately asymmetric.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}XX@{}}
+  \toprule
+  \textbf{\sffamily Capability} & \textbf{\sffamily Technician} & \textbf{\sffamily Administrator} \\
+  \midrule
+  Record an intervention        & Yes (own)        & Yes \\
+  Hand over / take over         & Yes              & Yes \\
+  Correct a past intervention   & No               & Yes (audited) \\
+  Consult history               & Own work         & All \\
+  Dashboards and KPIs           & Personal stats   & All scopes \\
+  Machine catalogue             & Read             & Full control \\
+  User accounts                 & Own profile      & Full control \\
+  KPI targets                   & No               & Yes \\
+  Import / export / backups     & No               & Yes \\
+  Predictive module             & No               & Yes \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{Rights by role. Enforced centrally --- see
+Section~\ref{sec:auth}.}
+\end{center}
+
+\section{Functional requirements}
+
+The requirements below are the ones the system was built against. They are
+stated as capabilities rather than screens, because the screen that satisfies
+one may change.
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{1.6cm}p{4.1cm}X@{}}
+  \toprule
+  \textbf{\sffamily Ref} & \textbf{\sffamily Requirement} & \textbf{\sffamily Notes} \\
+  \midrule
+  \endhead
+  FR-01 & Live intervention logging & Server-authoritative timing; the client
+          displays, it does not count. \\
+  FR-02 & Shift hand-over and take-over & One breakdown remains one record
+          across several technicians. \\
+  FR-03 & Manual and retrospective entry & For work recorded after the fact,
+          with the same validation. \\
+  FR-04 & Automatic KPI computation & MTTR, MTBF, availability, downtime rate,
+          Pareto, weekly trend, per any scope and period. \\
+  FR-05 & KPI targets per scope & Most specific applicable target wins:
+          machine $>$ line $>$ project $>$ global. \\
+  FR-06 & Failure-risk scoring & Per machine, nightly, with the contributing
+          factors exposed and the model version recorded. \\
+  FR-07 & Machine risk detail & Score, factors, failure history, score trend. \\
+  FR-08 & Historical import & The existing workbook, tolerated as it is
+          actually kept. \\
+  FR-09 & Export & Interventions and KPI reports to Excel. \\
+  FR-10 & Champion/challenger model selection & A learned model is promoted
+          only if it measurably beats the statistical baseline. \\
+  FR-11 & Audit trail on corrections & Every correction attributed and
+          retained. \\
+  FR-12 & Spare-part usage log & Free-text part and quantity per intervention,
+          for analysis. \\
+  FR-13 & Natural-language assistant & Answers restricted to recorded data. \\
+  FR-14 & Weekly report & Generated by the platform, downloadable as PDF. \\
+  FR-15 & Bilingual interface & French and English, per user. \\
+  \bottomrule
+  \caption{Functional requirements.}
+\end{xltabular}
+\end{center}
+
+\section{Non-functional requirements}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{1.6cm}p{4.1cm}X@{}}
+  \toprule
+  \textbf{\sffamily Ref} & \textbf{\sffamily Requirement} & \textbf{\sffamily How it is met} \\
+  \midrule
+  \endhead
+  NFR-01 & Usable from the shop floor & Mobile-first layout, 44\,px touch
+           targets, 16\,px inputs so mobile browsers do not zoom. \\
+  NFR-02 & Data stays on site & On-premise deployment; no external dependency
+           in the production topology (Chapter~\ref{ch:deploy}). \\
+  NFR-03 & Predictive read path under 500\,ms & The ranked list reads persisted
+           scores; nothing is recomputed per request. \\
+  NFR-04 & Timing cannot be falsified by the client & Durations derived from
+           server timestamps only. \\
+  NFR-05 & Reproducibility & Seeded synthetic generation; versioned schema
+           migrations. \\
+  NFR-06 & Auditability & Corrections recorded with author and timestamp;
+           model version stored per prediction. \\
+  NFR-07 & Single-command deployment & One container image serving both API and
+           interface, plus database and backup. \\
+  NFR-08 & CPU-only & No GPU required anywhere in the predictive pipeline. \\
+  \bottomrule
+  \caption{Non-functional requirements.}
+\end{xltabular}
+\end{center}
+
+% =====================================================================
+\chapter{Architecture}\label{ch:arch}
+
+\section{The mental model}
+
+The whole system is three containers and one origin.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[
+  box/.style={draw=ink!30,line width=0.6pt,rounded corners=4pt,fill=white,
+              inner sep=7pt,align=center,font=\small\sffamily},
+  lbl/.style={font=\scriptsize\itshape,color=ink3},
+  arr/.style={-{Stealth[length=4.5pt]},draw=ink!50,line width=0.7pt},
+]
+  \node[box,text width=2.6cm] (client) {Browser\\ or phone\\[2pt]
+        {\scriptsize\normalfont React SPA}};
+  \node[box,text width=3.5cm,right=2.1cm of client,draw=aptivorange!60] (app)
+        {\textbf{app} container\\[2pt]
+         {\scriptsize\normalfont FastAPI --- serves the API\\ \emph{and} the built interface}};
+  \node[box,text width=2.7cm,right=2.1cm of app] (db)
+        {\textbf{db} container\\[2pt] {\scriptsize\normalfont PostgreSQL 16}};
+  \node[box,text width=2.7cm,below=1.3cm of db] (bk)
+        {\textbf{backup} container\\[2pt] {\scriptsize\normalfont nightly pg\_dump}};
+
+  \draw[arr] (client) -- node[lbl,above]{HTTPS} node[lbl,below]{one origin} (app);
+  \draw[arr] (app) -- node[lbl,above]{SQLAlchemy} (db);
+  \draw[arr] (db) -- (bk);
+  \node[lbl,below=1mm of bk,text width=3.4cm,align=center] {retained on a mounted
+        host folder};
+\end{tikzpicture}
+\caption{The deployment in full. There is no separate web server: the same
+process serves \code{/api/*} and the interface, which is why the browser only
+ever talks to one place.}\label{fig:arch}
+\end{figure}
+
+\begin{decision}{One origin, not two services}
+The React application is built to static files and served by the \emph{same}
+FastAPI process that serves the API. The alternative --- a separate web server
+or CDN for the front end --- would introduce cross-origin configuration, a second
+deployable unit, and a class of production-only failures where the two halves
+disagree about their versions. Serving both from one process removes all of it:
+API lives under \code{/api/*}, and every other path returns the SPA's
+\code{index.html} so client-side routing survives a refresh.
+\end{decision}
+
+\section{Request lifecycle}
+
+A request travels top to bottom through clearly separated layers. The value of
+the separation is that each layer can be reasoned about --- and tested --- alone.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[
+  lyr/.style={draw=ink!25,line width=0.6pt,rounded corners=4pt,fill=white,
+              inner sep=6pt,align=left,font=\small\sffamily,text width=4.2cm},
+  note/.style={font=\scriptsize,color=ink2,align=left,text width=7.6cm},
+  arr/.style={-{Stealth[length=4pt]},draw=aptivorange!70,line width=0.7pt},
+]
+  \node[lyr] (r) {\file{routers/*.py}};
+  \node[note,right=5mm of r] {URL and verb, parse query/body, call helpers,
+        return a schema.};
+  \node[lyr,below=6mm of r] (d) {\file{deps.py}};
+  \node[note,right=5mm of d] {Inject the database session, the current user
+        from the JWT, and the admin guard.};
+  \node[lyr,below=6mm of d] (m) {\file{models.py}};
+  \node[note,right=5mm of m] {SQLAlchemy ORM against PostgreSQL.};
+  \node[lyr,below=6mm of m] (s) {\file{schemas.py}};
+  \node[note,right=5mm of s] {Pydantic converts ORM objects to JSON and filters
+        what leaves the system.};
+  \foreach \a/\b in {r/d,d/m,m/s}{\draw[arr] (\a)--(\b);}
+\end{tikzpicture}
+\caption{The backend layers. A router never touches serialization, and a schema
+never touches the database.}\label{fig:layers}
+\end{figure}
+
+\section{Technology choices and why}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{3.3cm}p{2.6cm}X@{}}
+  \toprule
+  \textbf{\sffamily Concern} & \textbf{\sffamily Choice} & \textbf{\sffamily Reasoning} \\
+  \midrule
+  \endhead
+  API framework & FastAPI & Type hints become validation and an OpenAPI
+    document with no extra work, which is what makes
+    Section~\ref{sec:integration-api} possible at zero cost. \\
+  ORM & SQLAlchemy 2 & Typed models; explicit control over query loading
+    strategy, which turned out to matter (Chapter~\ref{ch:perf}). \\
+  Database & PostgreSQL 16 & Needed for the materialized view, partial unique
+    indexes and timezone-aware timestamps the design depends on. \\
+  Migrations & Alembic & Schema versioned with the code and applied at startup,
+    so a deployment cannot drift from what the code expects. \\
+  Front end & React 18 + TypeScript + Vite & The type contract mirrors the
+    backend schemas; Vite keeps the build a single fast step. \\
+  Charts & Recharts & Declarative, and small enough not to dominate the bundle. \\
+  Styling & Plain CSS with custom properties & No framework: the entire design
+    system is roughly one file of tokens and component classes, which a single
+    maintainer can hold in their head. \\
+  Auth & JWT, signed & Stateless: no session store to operate or scale. \\
+  Predictive & scipy, scikit-learn, joblib & CPU-only (NFR-08), and the
+    statistical layer needs nothing beyond scipy. \\
+  Packaging & Docker Compose & Three services, one command, reproducible on any
+    host with a container runtime. \\
+  \bottomrule
+  \caption{Technology choices and the reasoning behind each.}
+\end{xltabular}
+\end{center}
+
+\begin{decision}{No state-management or data-fetching library on the front end}
+The application has a small number of screens, each of which loads its own data
+and owns it. Introducing a store or a fetching/caching library would add a
+dependency, a set of conventions and a caching model to reason about, for a
+problem the application does not have yet. The cost of this choice is visible
+and documented: Chapter~\ref{ch:perf} shows where the absence of a cache
+becomes measurable, and states the condition under which the decision should be
+revisited.
+\end{decision}
+
+\section{Repository layout}
+
+\begin{lstlisting}[language=bash]
+projectAntiv/
+|- docker-compose.yml      # three services, volumes, backup loop
+|- Dockerfile              # 2-stage: build React, then Python image serving it
+|- .env / .env.example     # all configuration and secrets (real .env never committed)
+|- backups/                # nightly dumps land here (mounted from the host)
+|
+|- backend/
+|  |- requirements.txt     # pinned Python dependencies
+|  |- alembic/             # schema migrations; versions/ holds the schema itself
+|  |- app/
+|  |  |- main.py           # FastAPI entrypoint: routers, static files, refresh loop
+|  |  |- config.py         # settings from environment (pydantic-settings)
+|  |  |- database.py       # engine, session factory, get_db() dependency
+|  |  |- models.py         # ORM tables — the single source of truth for structure
+|  |  |- schemas.py        # Pydantic request/response shapes — the API contract
+|  |  |- deps.py           # dependency injection: session, current user, admin guard
+|  |  |- security.py       # password hashing and JWT encode/decode
+|  |  |- seed.py           # first admin on startup; optional demo data
+|  |  |- kpi.py            # PURE KPI mathematics, no database
+|  |  |- audit.py          # records intervention corrections
+|  |  |- routers/          # one file per feature area = the HTTP surface
+|  |  |- predictive/       # failure-risk module (Chapter 7)
+|  |  |- ai/               # assistant and weekly report (Chapter 8)
+|  |- tests/               # pytest against in-memory SQLite
+|
+|- frontend/
+   |- vite.config.ts       # dev server proxies /api to the backend
+   |- src/
+      |- App.tsx           # router and role-based shell
+      |- api.ts            # the only network layer
+      |- auth.tsx          # who is logged in
+      |- i18n.tsx          # the French/English dictionary
+      |- types.ts          # TypeScript mirror of schemas.py
+      |- ui/               # the design system
+      |- components/       # reusable pieces
+      |- pages/            # one component per screen; pages/admin/* are admin-only
+\end{lstlisting}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{4.4cm}X@{}}
+  \toprule
+  \textbf{\sffamily To change\ldots} & \textbf{\sffamily Touch} \\
+  \midrule
+  A stored field & \file{models.py} $\rightarrow$ migration $\rightarrow$
+    \file{schemas.py} $\rightarrow$ \file{types.ts} $\rightarrow$ the page \\
+  An API endpoint & a file in \file{routers/} $\rightarrow$ register it in
+    \file{main.py} $\rightarrow$ call it through \file{api.ts} \\
+  A screen & a file in \file{pages/} $\rightarrow$ a route in \file{App.tsx} \\
+  Look and feel & \file{ui/} and the design tokens at the top of
+    \file{styles.css} \\
+  Wording & \file{i18n.tsx} --- both languages, one file \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{Where to make a given change. This table is the fastest route
+into the codebase.}
+\end{center}
+
+\begin{gotcha}{A new router file does nothing until it is registered}
+Adding a file under \file{routers/} has no effect until \code{app.include\_router(...)}
+is added in \file{main.py}. The endpoint will simply 404, with no error at
+startup to indicate why.
+\end{gotcha}
+
+% =====================================================================
+\chapter{Data model}\label{ch:data}
+
+\section{The entity graph}
+
+\begin{lstlisting}
+Project 1--* Line 1--* Equipment 1--* Intervention *--1 User  (opening technician)
+                                            |         *--1 User  (active technician, nullable)
+                                            |--* InterventionSegment *--1 User
+                                            |--* InterventionPart
+                                            |--* InterventionAudit
+
+FailureType    category names; interventions store the NAME, not a foreign key
+KpiTarget      targets per scope: global / project / line / equipment
+DataOperation  trace of every import and export
+Prediction / ModelVersion / PredictionConfig    the predictive module (Chapter 7)
+\end{lstlisting}
+
+\figslot{15-class-diagram.png}{%
+  Design class diagram. Reproduced from the project's design artefacts.}{0.44}
+
+\section{The decisions that shape everything else}
+
+Five choices in this model determine how the rest of the system behaves. Each is
+stated here with what it buys and what it costs.
+
+\begin{decision}{Durations are never stored --- only derived}
+Downtime and repair time are Python properties computed from timestamps on every
+read:
+\begin{itemize}
+  \item \code{downtime = end\_time - stop\_time} --- one continuous breakdown,
+        which is what counts as one failure for MTBF.
+  \item \code{repair = $\Sigma$ segment durations} --- real hands-on time,
+        \emph{excluding} the waiting gaps of a hand-over.
+  \item \code{pause = gaps between segments} --- the machine waiting for a
+        technician.
+\end{itemize}
+Storing them would create a second source of truth that can silently disagree
+with the timestamps after any correction. The cost is that every read computes
+them --- and that cost has teeth: see Chapter~\ref{ch:perf}, where reading one
+of these properties without loading its segments produced a nine-second page.
+\end{decision}
+
+\begin{decision}{A hand-over splits the work, not the breakdown}
+An intervention owns one or more \code{InterventionSegment}s, each a single
+technician's continuous stretch of work. Handing over closes the open segment
+and sets \code{active\_technician\_id} to NULL, which is what puts the
+intervention in the ``waiting to be taken over'' queue. Taking over opens a new
+segment.
+
+\smallskip
+The alternative --- closing the intervention and opening a second one --- would
+double-count the failure in MTBF and destroy the meaning of downtime for a
+breakdown that spanned a shift change. Keeping one intervention with several
+segments preserves both: one failure, one downtime window, and an accurate
+hands-on time.
+\end{decision}
+
+\begin{decision}{Interventions store the failure category by name, not by key}
+\code{FailureType} is an admin-managed table, but an intervention stores the
+category \emph{name} as text. Renaming a category therefore cascades explicitly
+(the rename updates the interventions that use it) rather than implicitly
+through a foreign key. Categories in use are deactivated, never hard-deleted, so
+historical grouping never loses rows to a deletion.
+\end{decision}
+
+\begin{decision}{Equipment is scoped to its line, and retired rather than deleted}
+\code{unique(line\_id, name)}: the same machine name under two lines is two
+distinct machines, which matches how a plant actually names equipment. Machines
+carry \code{is\_active} and are retired rather than deleted, so historical
+interventions never point at a missing row. A globally unique \code{serial\_no}
+is the identity of the physical asset when one exists.
+\end{decision}
+
+\begin{decision}{One open segment per technician, enforced by the database}
+A partial unique index (\code{uq\_segments\_one\_open\_per\_tech}, \code{WHERE
+ended\_at IS NULL}) makes it impossible for a technician to have two open
+segments. This is a database constraint, not an application check, because two
+concurrent requests can both pass an application check and both write. The rule
+survives concurrency only because the database enforces it.
+\end{decision}
+
+\begin{gotcha}{Do not remove the partial index thinking the application check suffices}
+The application check exists to give a friendly error message. The index exists
+to make the rule true. Removing it reintroduces a race that is invisible in
+testing and appears under real shop-floor concurrency.
+\end{gotcha}
+
+\section{Field reference}
+
+\subsection{Intervention}
+
+The central entity. Every KPI in the system is an aggregation over these rows.
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{4.0cm}p{2.4cm}X@{}}
+  \toprule
+  \textbf{\sffamily Field} & \textbf{\sffamily Type} & \textbf{\sffamily Meaning} \\
+  \midrule
+  \endhead
+  \code{id} & integer & Primary key. \\
+  \code{equipment\_id} & FK & The machine that failed. \\
+  \code{technician\_id} & FK & Who opened the intervention (first responder);
+    kept for ownership and history. \\
+  \code{active\_technician\_id} & FK, nullable & Who is working it right now.
+    NULL while in progress means handed over and not yet taken --- this is what
+    drives the take-over notification. \\
+  \code{cw} & integer & ISO calendar week of \code{date}, stored for fast
+    weekly grouping. \\
+  \code{date} & date & The day the breakdown belongs to. \\
+  \code{stop\_time} & timestamptz & When the machine stopped. Start of downtime. \\
+  \code{start\_time} & timestamptz, nullable & When repair actually began. \\
+  \code{end\_time} & timestamptz, nullable & When the machine was released.
+    NULL means still in progress. \\
+  \code{status} & enum & \code{in\_progress} or \code{finished}. \\
+  \code{kind} & enum & \code{corrective} (unplanned breakdown --- a real
+    failure) or \code{preventive} (planned work). Only corrective rows count as
+    failures in Chapter~\ref{ch:predictive}. \\
+  \code{failure\_type} & text & The category name (see above). \\
+  \code{problem\_description} & text & Free text: the cause as observed. \\
+  \code{action\_taken} & text & Free text: what fixed it. Both feed the
+    assistant's retrieval (Chapter~\ref{ch:ai}). \\
+  \bottomrule
+  \caption{The \code{interventions} table.}
+\end{xltabular}
+\end{center}
+
+\begin{decision}{\code{kind} is a first-class field, not an inference}
+Earlier the system inferred ``planned'' from \code{failure\_type == 'Preventive'}
+--- a convention that broke the moment somebody renamed a category. \code{kind}
+is now an explicit column chosen on the entry form, independent of the category.
+Migration~0003 backfilled it. The predictive module counts only
+\code{corrective} interventions as failures: servicing a machine on schedule is
+not evidence that it was about to break, and counting it corrupts MTBF, the
+Weibull fit and the backtest simultaneously.
+\end{decision}
+
+\section{Migrations}
+
+The schema is one consolidated migration (\code{0001\_initial\_schema.py})
+creating every table, the \code{kpi\_weekly} materialized view and the default
+failure types, plus incremental migrations for later changes
+(\code{0002} predictive tables, \code{0003} the \code{kind} column and its
+backfill).
+
+\medskip
+\noindent \code{alembic/env.py} reads \code{Base.metadata} from the models and
+the database URL from settings, and \code{alembic upgrade head} runs
+automatically at container start. A running deployment therefore always has the
+schema its code expects.
+
+\begin{gotcha}{Changing \file{models.py} without a migration}
+The ORM will describe a column the database does not have, and the failure
+appears at query time rather than at startup --- often on one endpoint only.
+Every model change needs a matching migration.
+\end{gotcha}
+
+% =====================================================================
+\chapter{The backend}\label{ch:backend}
+
+\section{Entry point --- \file{main.py}}
+
+\file{main.py} does four things and nothing else:
+
+\begin{enumerate}
+  \item Creates the \code{FastAPI()} application, with the interactive
+        documentation at \code{/api/docs} and the machine-readable schema at
+        \code{/api/openapi.json}.
+  \item Calls \code{app.include\_router(...)} once per file in \file{routers/}.
+        This is what turns those files into live endpoints.
+  \item Mounts the built front end: \code{/assets} serves the JavaScript and
+        CSS bundles, and a catch-all \code{GET /\{full\_path\}} returns the
+        SPA's \code{index.html} for any non-API path, so client-side routing
+        survives a page refresh. \code{index.html} is served with
+        \code{Cache-Control: no-cache}, so a redeploy is never masked by a
+        stale cached shell.
+  \item Starts two background tasks in the application lifespan: the
+        \code{kpi\_weekly} refresh loop and the nightly predictive scoring job.
+\end{enumerate}
+
+\begin{gotcha}{The catch-all route must be registered last}
+Because any unmatched path returns \code{index.html}, a router registered
+\emph{after} the catch-all can never be reached: the catch-all answers first
+and the API endpoint silently returns HTML. Order in \file{main.py} is
+load-bearing.
+\end{gotcha}
+
+\section{Configuration --- \file{config.py} and \file{.env}}
+
+\code{Settings} (pydantic-settings) reads every tunable from the environment;
+\code{get\_settings()} is \code{@lru\_cache}d so the file is parsed once per
+process. \textbf{Nothing behavioural is hard-coded} --- changing how the system
+runs is an \file{.env} change, never a code change. Appendix~\ref{app:env}
+lists every variable.
+
+\section{Database access --- \file{database.py} and \file{deps.py}}\label{sec:auth}
+
+\file{database.py} builds the SQLAlchemy engine (a connection pool) and
+\code{SessionLocal}. \code{get\_db()} yields one session per request and closes
+it afterwards, so a session never leaks between requests.
+
+\begin{lstlisting}[language=Python]
+engine = create_engine(get_settings().database_url,
+                       pool_pre_ping=True, pool_size=10, max_overflow=20)
+\end{lstlisting}
+
+\begin{decision}{\code{pool\_pre\_ping} is kept despite costing a round trip}
+Pre-ping issues a cheap \code{SELECT 1} when a connection is checked out of the
+pool, to detect one the server has already closed. It costs one round trip per
+request. Removing it was considered during the performance work of
+Chapter~\ref{ch:perf} and rejected: a pooled database drops idle connections,
+and without pre-ping the symptom is intermittent \code{server closed the
+connection unexpectedly} errors --- the hardest class of fault to diagnose. One
+cheap round trip is the correct price for that.
+\end{decision}
+
+\subsection{The authorization model in three lines}
+
+\file{deps.py} is the entire access-control surface:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{2.9cm}X@{}}
+  \toprule
+  \textbf{\sffamily Dependency} & \textbf{\sffamily Effect} \\
+  \midrule
+  \code{DbSession}   & Injects the request-scoped database session. \\
+  \code{CurrentUser} & Decodes the \code{Authorization: Bearer} JWT, loads the
+    \code{User}, rejects if the token is missing, expired or invalid, or if the
+    account is inactive. \\
+  \code{AdminUser}   & Everything \code{CurrentUser} does, then returns 403 for
+    non-administrators. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{The dependency-injection layer. An endpoint's signature
+\emph{is} its access policy.}
+\end{center}
+
+\begin{decision}{Authorization by signature, not by check}
+An endpoint that takes \code{admin: AdminUser} is admin-only; one that takes
+\code{user: CurrentUser} is for any authenticated user. There is no per-handler
+permission code to forget. The failure mode of the usual alternative --- an
+\code{if user.role != admin} at the top of each handler --- is that a new
+endpoint simply omits it and ships unprotected, which nothing detects. Here,
+omitting the dependency means the handler has no user at all, which is
+immediately visible.
+\end{decision}
+
+\begin{decision}{The user is re-loaded from the database on every request}
+The JWT already carries the user id and role, so the lookup could be skipped.
+It is not, because a token stays valid until it expires (12 hours): without the
+lookup, an account deactivated at 09:00 would keep working until 21:00. The
+lookup costs one indexed primary-key read and is what makes deactivation take
+effect immediately.
+\end{decision}
+
+\section{The HTTP surface}
+
+Twelve router files, one per feature area. Appendix~\ref{app:api} is the full
+endpoint reference; the table below is the map.
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{3.2cm}p{2.6cm}X@{}}
+  \toprule
+  \textbf{\sffamily File} & \textbf{\sffamily Prefix} & \textbf{\sffamily Responsibility} \\
+  \midrule
+  \endhead
+  \file{auth.py} & \code{/api/auth} & Login, and ``who am I''. \\
+  \file{users.py} & \code{/api/users} & Administrator CRUD over accounts, and
+    serving user photos. \\
+  \file{profile.py} & \code{/api/profile} & A user's own profile, personal
+    statistics, self-service edits, avatar upload. \\
+  \file{catalogue.py} & \code{/api/catalogue} & Projects, lines and equipment. \\
+  \file{interventions.py} & \code{/api/interventions} & The core: start,
+    hand over, take over, finish, manual entry, list, correct, audit. \\
+  \file{failure\_types.py} & \code{/api/failure-types} & The admin-managed
+    category list. \\
+  \file{kpi.py} & \code{/api/kpi} & Summary, Pareto, trend, failure types,
+    parts, and KPI targets. \\
+  \file{export.py} & \code{/api/export} & Excel extracts. \\
+  \file{imports.py} & \code{/api/import} & Workbook and CSV import, dry-run
+    check, and the guarded data wipe. \\
+  \file{data.py} & \code{/api/data} & The import/export trace and the backup
+    listing. \\
+  \file{predictions.py} & \code{/api/predictions} & The predictive module
+    (Chapter~\ref{ch:predictive}). \\
+  \file{assistant.py} & \code{/api/assistant} & The analysis assistant
+    (Chapter~\ref{ch:ai}). \\
+  \file{reports.py} & \code{/api/reports} & Weekly reports and their PDFs. \\
+  \bottomrule
+  \caption{Router files and what each owns.}
+\end{xltabular}
+\end{center}
+
+\section{Intervention lifecycle}
+
+This is the heart of the system, and the part whose invariants matter most.
+
+% Labels for the shared state diagram.
+\newcommand{\lblStStart}{start}
+\newcommand{\lblStProgress}{in\_progress\\[1pt]{\scriptsize\normalfont active technician set}}
+\newcommand{\lblStWaiting}{in\_progress\\[1pt]{\scriptsize\normalfont waiting --- no active technician}}
+\newcommand{\lblStFinished}{finished}
+\newcommand{\lblStOpen}{start / manual}
+\newcommand{\lblStFinish}{finish}
+\newcommand{\lblStHandover}{hand over}
+\newcommand{\lblStTakeover}{take over}
+\newcommand{\lblStNote}{The breakdown stays one record throughout. Only the
+open work segment changes hands, which is why downtime and failure count are
+unaffected by a shift change.}
+
+\begin{figure}[htbp]\centering
+  \statediagram
+  \caption{Intervention states. ``Waiting'' is not a separate status --- it is
+  \code{in\_progress} with \code{active\_technician\_id} NULL, which is exactly
+  what the take-over queue selects on.}\label{fig:states}
+\end{figure}
+
+\figpair{24-seq-record-intervention.png}{25-seq-handover.png}{%
+  System sequence diagrams: recording an intervention, and the hand-over /
+  take-over exchange.}
+
+\figslot{26-seq-whitebox-start.png}{%
+  White-box sequence for starting an intervention: the client sends an intent,
+  and the server decides the time.}{0.26}
+
+\begin{decision}{The server owns the clock}
+The client never sends a duration and never sends ``now''. It sends the intent
+(``start'', ``finish''), and the server stamps the time. The chronometer in the
+interface renders \code{now $-$ start\_time} and counts nothing itself.
+A reload, a crash, a flat battery or a deliberately altered device clock
+therefore cannot change a recorded duration --- which is what makes the KPIs
+defensible (NFR-04).
+\end{decision}
+
+\section{The KPI engine}
+
+The split between \file{app/kpi.py} and \file{routers/kpi.py} is deliberate and
+worth copying elsewhere in the codebase.
+
+\subsection{Pure mathematics --- \file{app/kpi.py}}
+
+No database, no ORM, no framework. One function:
+
+\begin{lstlisting}[language=Python]
+compute_kpis(n, repair_seconds, downtime_seconds, operating_hours) -> KpiResult
+\end{lstlisting}
+
+\noindent Because it is pure, it is exhaustively unit-tested and cannot break
+silently.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{3.3cm}p{4.6cm}X@{}}
+  \toprule
+  \textbf{\sffamily Indicator} & \textbf{\sffamily Formula} & \textbf{\sffamily Reading} \\
+  \midrule
+  MTTR & $\Sigma\,\text{repair} / n$ & Mean time to repair one failure. \\
+  MTBF & $\text{operating} / n$ & Mean operating time between failures. \\
+  Availability & $\text{MTBF} / (\text{MTBF} + \text{MTTR})$ & Share of planned
+    time the machine was available. \\
+  Downtime rate & $\Sigma\,\text{downtime} / \text{operating}$ & Share of
+    planned time lost. \\
+  Operating hours & $n_{\text{shift}} \times h_{\text{shift}} \times
+    \text{days}$ & Planned production time for the scope. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{The KPI definitions, implemented once in \file{app/kpi.py}.}
+\end{center}
+
+\begin{decision}{Availability is measured against \emph{planned} time}
+Operating hours come from the machine's configured shift pattern
+($n_{\text{shift}} \times h_{\text{shift}} \times \text{days}$), not from
+sensor-measured runtime, because the plant has no machine-level runtime
+telemetry. This is an approximation and it is flagged as such in the interface.
+The consequence to understand: a machine whose shift pattern is recorded
+incorrectly will show a wrong availability while its downtime figures stay
+correct --- so shift configuration is data quality, not cosmetics.
+\end{decision}
+
+\subsection{The data layer --- \file{routers/kpi.py}}
+
+Pulls the interventions for a period and scope, groups them, calls
+\code{compute\_kpis}, then resolves targets. Target resolution walks from most
+to least specific --- equipment, then line, then project, then global --- and the
+first match wins.
+
+\figslot{27-seq-whitebox-kpi.png}{%
+  White-box sequence for a dashboard request: resolve the period, load the
+  scoped interventions, group, compute, apply targets.}{0.28}
+
+\subsection{Period handling}
+
+\code{\_resolve\_period} accepts \emph{either} \code{year}+\code{cw} (one ISO
+week) \emph{or} \code{date\_from}+\code{date\_to} (any range), defaulting to the
+current ISO week. This is why the dashboard's Week/Month/Custom selector is
+purely a front-end concern: the backend already speaks date ranges, and the
+exports accept the same parameters.
+
+\subsection{The \code{kpi\_weekly} materialized view}
+
+A materialized view defined in the initial migration precomputes weekly
+per-equipment aggregates. \textbf{Only the trend endpoint reads it.} Everything
+else queries raw interventions so that an arbitrary \code{date\_from}/%
+\code{date\_to} range is always exact.
+
+\begin{decision}{Precompute only what is genuinely expensive}
+Weekly trends over a long horizon aggregate a lot of rows and are requested on
+every dashboard load, so they are precomputed. Everything else is fast enough
+against raw data and stays live. Precomputing more would introduce staleness
+into figures that users expect to be current --- the view is refreshed on a timer
+and after each import, so anything reading it can lag by minutes.
+\end{decision}
+
+% =====================================================================
+\chapter{The front end}\label{ch:frontend}
+
+Plain React 18 with TypeScript and Vite. No CSS framework, no state-management
+library, no data-fetching library --- kept deliberately small so one maintainer
+can hold it entirely in their head.
+
+\section{Boot and routing}
+
+\file{main.tsx} mounts \code{<App/>} and imports the global stylesheet.
+\file{App.tsx} wraps everything in the authentication and language providers,
+then builds \textbf{a different route table per role}: an administrator has no
+``record an intervention'' page, and a technician has no administration pages.
+Old URLs redirect to their current homes.
+
+\begin{decision}{Different route tables, not hidden links}
+Hiding a navigation link leaves the route reachable by typing the URL. Building
+a different route table per role means the page does not exist for that
+session at all. The server enforces the same rule independently
+(Section~\ref{sec:auth}) --- the front end decides what to render, never what is
+permitted.
+\end{decision}
+
+\section{The network layer --- \file{api.ts}}
+
+A thin typed \code{fetch} wrapper, and the only place the application talks to
+the server. It attaches the bearer token, clears it and raises an
+\code{auth-expired} event on a 401, and exposes \code{get/post/patch/put/delete}
+plus a \code{download()} helper for Excel and PDF blobs.
+
+\begin{gotcha}{An image behind authentication cannot use a plain \code{<img src>}}
+A browser image request carries no \code{Authorization} header, so protected
+photos 401. \file{AuthImage.tsx} exists for this: it fetches the blob with the
+token and renders it through an object URL.
+\end{gotcha}
+
+\section{Screens and components}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{3.6cm}p{1.9cm}X@{}}
+  \toprule
+  \textbf{\sffamily Screen} & \textbf{\sffamily Role} & \textbf{\sffamily Purpose} \\
+  \midrule
+  \endhead
+  \file{Login.tsx} & all & The only screen shown before identity is known. \\
+  \file{Intervention.tsx} & technician & Record and run a live repair. \\
+  \file{ManualEntry.tsx} & technician & Retrospective entry, several
+    technicians and their time ranges. \\
+  \file{History.tsx} & both & The intervention journal, filtered. \\
+  \file{Profile.tsx} & both & Own profile and personal statistics. \\
+  \file{admin/Dashboard.tsx} & admin & KPIs and the failure-risk tab. \\
+  \file{admin/Predictions.tsx} & admin & Risk ranking, thresholds, models. \\
+  \file{admin/Assistant.tsx} & admin & The analysis assistant. \\
+  \file{admin/Management.tsx} & admin & Tabbed shell hosting plant, users,
+    data and reports --- keeps the navigation at four items. \\
+  \file{admin/Import.tsx} & admin & Import, dry-run check, diagnostics. \\
+  \file{admin/Users.tsx} & admin & Accounts and roles. \\
+  \file{admin/Files.tsx} & admin & The operation trace and backups. \\
+  \file{admin/Reports.tsx} & admin & Weekly reports. \\
+  \bottomrule
+  \caption{Screens, and which role sees each.}
+\end{xltabular}
+\end{center}
+
+\subsection{The components that carry design decisions}
+
+\begin{description}
+  \item[\file{Chronometer.tsx}] Renders \code{now $-$ start\_time}. Counts
+    nothing. See the decision box in Section~\ref{ch:backend}.
+  \item[\file{CascadeFilter.tsx}] The Project~$\rightarrow$~Line~$\rightarrow$~%
+    Equipment trio plus the week picker, shared by the dashboard and the
+    history so the two cannot filter differently.
+  \item[\file{TakeoverBanner.tsx}] Surfaces interventions waiting to be taken
+    over --- the visible half of the hand-over model.
+  \item[\file{PartsEditor.tsx}] Spare parts consumed, as free text plus
+    quantity.
+  \item[\file{MachineRiskDetail.tsx}] The risk modal: score, factors, failure
+    history, score trend.
+\end{description}
+
+\section{The design system --- \file{ui/}}
+
+Nineteen components and one stylesheet. Design tokens are CSS custom properties
+at the top of \file{styles.css}, so the palette, radius and shadow change in one
+place. Light and dark appearance are the same tokens with different values,
+applied before first paint by a small inline script so there is no flash of the
+wrong theme.
+
+\medskip
+\noindent Mobile-first throughout: 44\,px touch targets, 16\,px inputs (below
+that, mobile browsers zoom on focus), and tables that scroll inside their card
+rather than widening the page.
+
+\section{Internationalization --- \file{i18n.tsx}}
+
+A plain dictionary keyed by a stable identifier, with English as the source of
+truth and French alongside it. A missing French key falls back to English, so a
+half-finished translation degrades to English rather than showing a raw key to a
+supervisor.
+
+\begin{decision}{A dictionary file, not a translation library}
+One file a reviewer can read end to end, no runtime parsing, no bundle weight,
+and no build step. The cost is that the two languages must be edited together;
+the benefit is that a plant supervisor never sees \code{nav.board} on screen.
+\end{decision}
+
+\begin{gotcha}{The API contract is duplicated by design}
+\file{schemas.py} (Python) and \file{types.ts} (TypeScript) describe the same
+contract in two languages. They are not generated from one another. Changing one
+without the other produces a type error at build time in the best case, and a
+silently missing field in the worst.
+\end{gotcha}
+
+% =====================================================================
+\chapter{The predictive module}\label{ch:predictive}
+
+\section{What it is for}
+
+Every other part of the platform describes the past. This module is the only
+one that acts on the future, and it is where the economic case for the project
+sits: moving work from corrective to preventive. A corrective intervention
+happens at a moment the machine chooses; a preventive one happens at a moment
+the department chooses.
+
+\medskip
+\noindent Ranking machines by risk is what makes preventive work selective. The
+alternative --- servicing everything on a calendar --- spends most of its effort
+on machines that were not going to fail.
+
+\figslot{30-predictive-pipeline.png}{%
+  The predictive chain, from the intervention journal to the ranked list.}{0.22}
+
+\section{What counts as a failure}
+
+Only \code{kind = corrective} interventions. Preventive work is excluded
+everywhere: MTBF, the Weibull fit, the features and the backtest.
+
+\begin{decision}{Servicing a machine is not evidence it was about to break}
+Counting preventive work as failures would inflate the failure count of exactly
+the machines being looked after best, and the model would learn that
+well-maintained machines fail often. The exclusion is applied at the single
+point where failures are loaded, so no downstream consumer can forget it.
+\end{decision}
+
+\section{Features}
+
+Computed in \file{predictive/features.py} so that Level 1, the machine-learning
+model and the backtest \textbf{always see the same inputs} and can never
+disagree about what a machine looked like on a given date.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{4.3cm}X@{}}
+  \toprule
+  \textbf{\sffamily Feature} & \textbf{\sffamily Meaning} \\
+  \midrule
+  \code{mtbf\_days} & Mean gap between failures. \\
+  \code{days\_since\_last\_failure} & How long the machine has survived so far. \\
+  \code{failures\_30d / 90d / 180d} & Recent failure counts at three horizons. \\
+  \code{weibull\_shape} & The wear-out indicator (see below). \\
+  \code{hazard\_ratio} & Current hazard divided by the machine's own average;
+    above 1 means ``overdue now''. \\
+  \code{trend\_ratio} & Failures in the last 90 days over the 90 before; above
+    1 means degrading. \\
+  \code{l1\_score} & The Level~1 probability itself, also fed to the learned
+    model as an input. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{The seven features, shared by every level of the engine.}
+\end{center}
+
+\begin{decision}{No future leakage, enforced at the source}
+When scoring ``as of'' a date, only failures strictly \emph{before} that date
+are visible. This is what makes the backtest honest: without it, the model would
+be scored on information it could not have had, and the resulting lift figure
+would be meaningless. The rule lives in the feature builder rather than in each
+caller, so it cannot be bypassed by a new consumer.
+\end{decision}
+
+\section{Level 1 --- reliability statistics}
+
+Classical reliability engineering, and a complete product on its own.
+
+\begin{enumerate}
+  \item Take the gaps between consecutive failures, in days.
+  \item Fit a \textbf{Weibull} distribution to those gaps
+        (\code{scipy.stats.weibull\_min}), giving two parameters:
+        \begin{itemize}
+          \item \textbf{shape $k$}: $k \approx 1$ means random failures at a
+                constant rate; $k > 1$ means \textbf{wear-out} --- risk rises
+                with age, which is the case worth acting on.
+          \item \textbf{scale $\lambda$}: the characteristic life.
+        \end{itemize}
+  \item Compute the conditional probability of failing within the horizon,
+        given how long the machine has \emph{already} survived:
+        \[
+          P(\text{fail within } h \mid \text{survived } t) \;=\;
+          1 - \frac{S(t + h)}{S(t)}, \qquad
+          S(x) = \exp\!\left(-\left(\tfrac{x}{\lambda}\right)^{k}\right)
+        \]
+        That number, between 0 and 1, \textbf{is the risk score}.
+\end{enumerate}
+
+% Labels for the Weibull figure.
+\newcommand{\lblWbX}{days since the last failure}
+\newcommand{\lblWbY}{survival $S(t)$}
+\newcommand{\lblWbWear}{$k = 2.2$ --- wear-out}
+\newcommand{\lblWbRandom}{$k = 1$ --- random}
+
+\begin{figure}[htbp]\centering
+  \weibulldiagram
+  \caption{Why the shape parameter matters. With wear-out ($k>1$) survival
+  falls away steeply once a machine passes its characteristic life, so the
+  conditional probability of failing in the next seven days climbs sharply.
+  With $k=1$ the risk is the same every day, and knowing the machine's age
+  tells you nothing. Illustrative curves, not a fit to plant
+  data.}\label{fig:weibull}
+\end{figure}
+
+\begin{decision}{The cold-start fallback}
+A machine with too little history cannot support a Weibull fit. Rather than
+returning a broken score or no score, those machines fall back to an
+exponential model built from the fleet's median MTBF. A new machine therefore
+gets a sensible baseline instead of a gap in the ranking.
+\end{decision}
+
+\section{Level 2 --- machine learning}
+
+\begin{enumerate}
+  \item Build a weekly training table: one row per machine per week, with the
+        features as-of that week and a label answering \emph{did it fail in the
+        next seven days?} Twenty-four months of data yields roughly 4{,}000 to
+        5{,}000 rows.
+  \item Train a \textbf{logistic regression} and a \textbf{random forest}, both
+        with balanced class weights --- failures are rare, and without this the
+        models learn to predict ``no failure'' always.
+  \item Keep whichever scores better by cross-validated ROC-AUC, serialize it
+        with joblib to the mounted models volume, and register a row in
+        \code{model\_versions}.
+\end{enumerate}
+
+\figslot{31-training-window.png}{%
+  Construction of the training set by sliding window, with no leakage: each row
+  sees only what was known at its own date.}{0.16}
+
+\section{Champion and challenger}
+
+\begin{decision}{A learned model must earn production}
+Both levels are replayed through the \emph{same} backtest. The machine-learning
+model becomes champion --- the one that scores nightly --- \textbf{only if its
+lift beats Level 1's}. Otherwise Level 1 stays. This is automatic, reversible,
+and recorded per prediction in \code{model\_version}, so any past score can be
+attributed to the model that produced it. The module therefore ships working on
+day one with no machine learning at all, and machine learning is an improvement
+rather than a dependency.
+\end{decision}
+
+\section{Validation --- the backtest and the lift}
+
+\file{predictive/backtest.py} runs a rolling-origin simulation:
+
+\begin{lstlisting}
+for each month D across the whole history:
+    build features using ONLY failures before D     # no cheating
+    score every machine
+    flag the top-K
+    reveal the truth: did each machine fail in [D, D+horizon)?
+\end{lstlisting}
+
+\figslot{32-rolling-backtest.png}{%
+  The rolling-origin principle: the evaluation point moves forward, and each
+  evaluation sees only its own past.}{0.10}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{3.1cm}X@{}}
+  \toprule
+  \textbf{\sffamily Metric} & \textbf{\sffamily Definition} \\
+  \midrule
+  \code{base\_rate} & Fraction of all (machine, week) cases that failed. \\
+  \code{precision@K} & Of the flagged machines, the share that actually failed. \\
+  \code{recall} & Of the real failures, the share that was flagged. \\
+  \textbf{lift} & $\text{precision@K} / \text{base\_rate}$ --- how many times
+    better than choosing machines at random. \textbf{Target $\geq 2\times$.} \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{Backtest metrics. Lift is the headline because it is the one
+a maintenance manager can act on.}
+\end{center}
+
+\begin{gotcha}{The published lift figures come from simulated data}
+On the 24-month validation set, Level~1 reaches $\approx 2.18\times$ and
+Level~2 $\approx 2.36\times$. That dataset is \emph{generated}, not measured
+--- see Section~\ref{sec:generator}. The figures demonstrate that the method
+and the measurement apparatus work. They are not a prediction of the result on
+this plant's machines, and quoting them as such would be wrong. Lift depends
+heavily on the structure of the history; on a short or messy one it is lower.
+Thresholds must be recalibrated on real data before a pilot.
+\end{gotcha}
+
+\section{Thresholds and the nightly job}
+
+\code{prediction\_config} holds the horizon (default 7 days) and two thresholds
+(default: red $\geq 0.66$, orange $\geq 0.33$). All three are editable through
+the API, so the team can trade alert volume against precision after the pilot
+without a code change.
+
+\medskip
+\noindent APScheduler runs the scoring job nightly at 02:00 local time, started
+in the application lifespan next to the KPI refresh loop and wrapped so that a
+failure is logged but never crashes the application.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}X@{}}
+  \toprule
+  \textbf{\sffamily Table} & \textbf{\sffamily Contents} \\
+  \midrule
+  \code{predictions} & One row per machine per run: score, level, the
+    reliability figures \emph{snapshotted at scoring time}, and the top factors
+    as JSON. \\
+  \code{model\_versions} & Every registered model, which is champion, and its
+    metrics --- the audit trail. \\
+  \code{prediction\_config} & Single row: thresholds, horizon, champion
+    pointer. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{The three tables added by the predictive module.}
+\end{center}
+
+\begin{decision}{The ranked list is a pure read of a snapshot}
+Nothing is recomputed when the list is requested: every displayed figure was
+written at scoring time. This is what keeps the read path inside the 500\,ms
+budget (NFR-03), and it also means the list a supervisor sees in the morning is
+exactly the list the job produced, not a recomputation that might differ.
+\end{decision}
+
+\section{The synthetic generator}\label{sec:generator}
+
+\file{predictive/generator.py} writes a reproducible 24-month history directly
+into the production schema, so that every downstream module runs unchanged when
+real data eventually replaces it.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{4.3cm}X@{}}
+  \toprule
+  \textbf{\sffamily Property} & \textbf{\sffamily Structure baked in} \\
+  \midrule
+  Fleet & 40--60 machines across several lines and families. \\
+  Inter-failure times & Per-machine Weibull: MTBF 10--45 days, shape 1.2--2.5. \\
+  Repair times & Lognormal, roughly 0.5--8\,h, varying by failure type. \\
+  Failure taxonomy & Realistic frequency ratios. \\
+  Pareto structure & About 20\,\% of machines produce about 80\,\% of failures. \\
+  Learnable signal & A degrading subset whose failure rate rises over time. \\
+  Reproducibility & A single seeded generator: the same (seed, months) pair
+    always yields identical data (NFR-05). \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{What the generator simulates, and why each property is there.}
+\end{center}
+
+\begin{decision}{Synthetic-first, for confidentiality}
+The specification calls for building and demonstrating the entire pipeline
+without production maintenance data ever leaving the plant. Generating a
+statistically realistic history satisfies that, and has a second benefit: the
+data has known structure, so a model that fails to find it is definitely broken.
+The cost is the one stated in the trap above --- the resulting metrics describe
+the simulation, not the plant.
+\end{decision}
+
+% =====================================================================
+\chapter{The assistant and weekly reporting}\label{ch:ai}
+
+\section{The problem with a language model over a database}
+
+A language model asked about maintenance will answer fluently whether or not it
+knows anything. The design here removes the opportunity: the model never sees
+the database and cannot query it freely. It may only call a fixed set of tools,
+and it may only answer from what those tools return.
+
+\figslot{33-assistant-architecture.png}{%
+  Assistant architecture: the language model never touches the database
+  directly.}{0.30}
+
+\section{The tools}
+
+Fifteen tools, each a normal Python function over the same ORM the rest of the
+application uses.
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{4.4cm}X@{}}
+  \toprule
+  \textbf{\sffamily Tool} & \textbf{\sffamily Returns} \\
+  \midrule
+  \endhead
+  \code{get\_kpi\_summary} & MTTR, MTBF, availability and downtime rate per
+    project, line or machine --- the same figures as the dashboard. \\
+  \code{get\_weekly\_trend} & Those KPIs week by week over the last N weeks. \\
+  \code{compare\_periods} & Two date ranges side by side --- ``why is this week
+    worse than last''. \\
+  \code{get\_pareto} & Machines ranked by total downtime. \\
+  \code{get\_failure\_type\_breakdown} & Interventions and downtime per
+    category. \\
+  \code{get\_parts\_usage} & Spare parts consumed. \\
+  \code{get\_parts\_by\_equipment} & Which machines consume the most parts. \\
+  \code{find\_equipment} & Machine lookup by partial name or serial. \\
+  \code{get\_machine\_profile} & One machine: identity, shifts, lifetime
+    statistics, top failure types and parts. \\
+  \code{list\_interventions} & Recent interventions with problem and action
+    text. \\
+  \code{get\_intervention\_detail} & One intervention in full, including
+    segments and pause time. \\
+  \code{find\_similar\_cases} & \textbf{The main diagnostic tool.} Past cases
+    resembling a described problem, each with the action that fixed it. \\
+  \code{cluster\_failure\_modes} & Recurring failure modes of a scope: ``what
+    usually goes wrong with X''. \\
+  \code{get\_current\_risks} & The predictive ranking with its why-factors. \\
+  \code{get\_technician\_stats} & A technician's interventions, average repair
+    time, machines worked on. \\
+  \bottomrule
+  \caption{The assistant's complete tool surface. There is no sixteenth path to
+  the data.}
+\end{xltabular}
+\end{center}
+
+\begin{decision}{Retrieval returns the fix, not just the case}
+\code{find\_similar\_cases} returns each past case \emph{together with the
+action that resolved it}. A technician facing a jam does not primarily need to
+know that the machine jammed before --- they need to know what worked last time.
+This is the single most useful thing the accumulated free-text history contains,
+and it only becomes reachable once the text is in a database rather than in a
+spreadsheet cell.
+\end{decision}
+
+\begin{decision}{Provider-neutral by configuration}
+Any OpenAI-compatible chat-completions endpoint works --- a cloud provider or a
+locally hosted model --- because the base URL, key and model name are settings.
+Switching vendor, or moving to a model running inside the plant, is an
+\file{.env} change. An empty key disables the assistant gracefully: it reports
+that it is not configured, and weekly reports still generate with all their data
+and charts, just without narrative.
+\end{decision}
+
+\begin{gotcha}{With a cloud provider, intervention text leaves the plant}
+The tools return real problem descriptions and actions. If the configured
+endpoint is external, that text is sent to it. This is a decision for IT, not a
+technical detail --- and it is the reason the provider is configurable rather
+than fixed.
+\end{gotcha}
+
+\section{Weekly reporting}
+
+The weekly report is generated by the platform: the figures are computed by the
+same KPI code as the dashboard, the charts are rendered server-side, and the
+narrative --- if a model is configured --- is written from those figures rather
+than from the database.
+
+\figslot{34-weekly-report-flow.png}{%
+  Weekly report generation. The numbers never pass through the language model
+  to be computed; they are computed first and described afterwards.}{0.24}
+
+\begin{decision}{The PDF is laid out server-side, without a browser}
+Reports are built with ReportLab rather than by rendering HTML in a headless
+browser. A headless browser would roughly triple the image size and add a
+process that fails in ways unrelated to the report's content. The cost is
+hand-laid-out pages; the benefit is that report generation has no moving parts
+beyond Python.
+\end{decision}
+
+% =====================================================================
+\chapter{Import and export}\label{ch:import}
+
+\section{Why the importer is written the way it is}
+
+The department's history lives in a workbook that was never designed to be
+parsed. Column headings vary in spelling and accent, the header is not always
+the first row, a project written once for a block of rows is a merged cell, and
+a CSV exported from a French Excel uses semicolons and Windows-1252.
+
+\medskip
+\noindent An importer that demands a clean file simply relocates the work: the
+admin must clean the workbook before every import, and any mistake in cleaning
+becomes a silent data error. This importer instead accepts the file as it is
+actually kept, and reports precisely what it understood.
+
+\begin{gotcha}{This was rebuilt after real failures}
+The first version required exactly five CSV columns, in one spelling, with the
+header on row 1, comma-separated and UTF-8 encoded. Every one of those
+assumptions failed against real files, and the only feedback was
+\emph{``Import failed''} with no indication of which cell was at fault. The
+tolerances below each exist because a real upload was rejected by their absence.
+\end{gotcha}
+
+\section{What a file must contain}
+
+Two data shapes, found by their headers, in any sheet and any column order.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}p{4.4cm}X@{}}
+  \toprule
+  \textbf{\sffamily Shape} & \textbf{\sffamily Required} & \textbf{\sffamily Optional} \\
+  \midrule
+  Machine catalogue & \code{PROJECT} + a machine column
+    (\code{Équipement} / \code{Machine} / \code{Ligne}) &
+    \code{Ligne} (defaults to the machine name), \code{N.SHIFT} (default 3),
+    \code{H.SHIFT} (default 7.67) \\
+  Interventions history & \code{Date} + machine + \code{Heure fin} &
+    \code{PROJECT}, \code{CW}, \code{Type}, \code{Heure l'arrêt},
+    \code{Heure début}, description, action, technician matricule, spare part,
+    quantity \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{The import contract. Everything not listed is ignored rather
+than rejected.}
+\end{center}
+
+\section{The pipeline}
+
+% Labels for the shared import diagram.
+\newcommand{\lblImUpload}{Upload}
+\newcommand{\lblImSniff}{Detect format\\ by magic bytes}
+\newcommand{\lblImHeader}{Find the header\\ in the first 15 rows}
+\newcommand{\lblImClassify}{Classify each sheet\\ catalogue / history}
+\newcommand{\lblImRows}{Validate\\ row by row}
+\newcommand{\lblImCommit}{Commit\\ or roll back}
+\newcommand{\lblImReport}{Report\\ every problem}
+\newcommand{\lblImNote}{The dry-run endpoint runs this identical path and rolls
+back instead of committing.}
+
+\begin{figure}[htbp]\centering
+  \importdiagram
+  \caption{The import pipeline. Format is decided by the file's magic bytes,
+  not its extension, because files get renamed.}\label{fig:import}
+\end{figure}
+
+\subsection{Tolerances, and why each exists}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{4.5cm}X@{}}
+  \toprule
+  \textbf{\sffamily Tolerance} & \textbf{\sffamily Reason} \\
+  \midrule
+  \endhead
+  Header searched in the first 15 rows & Site workbooks open with a title, a
+    logo or a blank row. Requiring row 1 rejected the real file. \\
+  Headers matched unaccented and unpunctuated & \code{Heure l'arrêt},
+    \code{HEURE D ARRET} and \code{heure\_arret} are the same column to a human
+    and must be to the parser. \\
+  Merged cells forward-filled & A project or date written once for a block
+    reaches the parser as empty on every row but the first. Without this, most
+    of a real sheet is rejected as ``missing project''. \\
+  Dates from cells, Excel serials or text & Real files contain all three,
+    sometimes in one column. \\
+  Times as \code{8:30}, \code{8h30}, \code{0830}, or a day fraction & Same
+    reason. Excel stores a time as a fraction of a day; a person types
+    \code{8h30}. \\
+  CSV delimiter and encoding sniffed & A French Excel writes \code{;} and
+    CP1252. Demanding comma-separated UTF-8 rejects the export the admin
+    actually produced. \\
+  Only \code{PROJECT} + a machine column required & Shift values have sensible
+    defaults; refusing a whole catalogue because a shift count is missing is
+    disproportionate. \\
+  Format by magic bytes & A \code{.xlsx} renamed \code{.csv} is common, and a
+    legacy \code{.xls} deserves a message saying so rather than a parse error. \\
+  \bottomrule
+  \caption{Every tolerance in the importer, and the failure that motivated it.}
+\end{xltabular}
+\end{center}
+
+\section{Nothing fails silently}
+
+Every refused row produces a structured problem: sheet, row number, the column
+at fault, the value found and the reason. A row rescued by a fallback --- an
+unreadable shift count, an out-of-range week --- is imported and reported
+separately as \emph{repaired}, so the admin can see what was assumed on their
+behalf.
+
+\medskip
+\noindent Alongside the row problems, the importer returns diagnostics for
+\textbf{every sheet in the file}: the header row it found, which logical column
+each heading was mapped to, which headings it ignored, how many data rows it
+read, and --- for a sheet it did not use --- why.
+
+\begin{decision}{A dry run that executes the real import}
+\code{POST /api/import/check} runs the identical code path inside a transaction
+that is then rolled back. It is not a separate ``validation'' implementation
+that could drift from the real one: whatever the check reports is exactly what
+the import will do. This is the button an administrator should press first.
+\end{decision}
+
+\figpair{11-data-import.png}{06-correction-audit.png}{%
+  The import screen with its diagnostics, and the audit trail that records
+  every correction to an imported or entered intervention.}
+
+\section{Export and the operation trace}
+
+\file{export.py} builds \code{.xlsx} with openpyxl: the interventions extract
+and the KPI report, both accepting the same period and scope parameters as the
+dashboard.
+
+\medskip
+\noindent \file{data.py} is the trace. \code{record\_operation(...)} is called
+by imports and exports to log \emph{what happened} --- action, category,
+filename, a summary and the acting user --- not the files themselves.
+
+\begin{decision}{The application stores records, not files}
+Keeping every uploaded workbook and generated export would grow without bound
+and duplicate data that already exists in the database. The trace records that
+an import happened, by whom, and what it did. The database backup, not the file
+archive, is the recovery mechanism.
+\end{decision}
+
+% =====================================================================
+\chapter{Testing}\label{ch:testing}
+
+\section{Strategy}
+
+The suite runs against \textbf{in-memory SQLite}, with \code{conftest.py}
+overriding the \code{get\_db} dependency. There is no database to start, no
+fixture data to load from disk, and the whole suite finishes in about a minute
+--- which is what makes it get run.
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{4.4cm}p{1.5cm}X@{}}
+  \toprule
+  \textbf{\sffamily File} & \textbf{\sffamily Tests} & \textbf{\sffamily Covers} \\
+  \midrule
+  \endhead
+  \file{test\_kpi.py} & 5 & The pure formulas. The most important safety net in
+    the codebase: every dashboard figure depends on them. \\
+  \file{test\_chronometer.py} & 7 & Intervention state transitions: start,
+    finish, and the rules that guard them. \\
+  \file{test\_handover.py} & 10 & Hand-over and take-over, segments, pause
+    time, and the one-open-segment rule. \\
+  \file{test\_auth.py} & 4 & Login, token validation, inactive accounts. \\
+  \file{test\_catalogue.py} & 4 & Projects, lines, equipment identity, unique
+    serial numbers. \\
+  \file{test\_failure\_types.py} & 6 & Category management, rename cascade,
+    deactivation instead of deletion. \\
+  \file{test\_imports.py} & 21 & Every messy file shape: header not on row 1,
+    semicolon CSV, merged cells, time spellings, legacy \code{.xls}, the dry
+    run, and the diagnostics. \\
+  \file{test\_query\_counts.py} & 6 & N+1 guards --- see below. \\
+  \file{test\_features.py} & 10 & Feature computation, including the
+    no-leakage rule. \\
+  \file{test\_reliability.py} & 11 & The Weibull fit, the survival function and
+    the cold-start fallback. \\
+  \file{test\_predictions\_api.py} & 10 & The predictive endpoints, config
+    validation and thresholds. \\
+  \file{test\_generator.py} & 4 & The synthetic generator's reproducibility and
+    structure. \\
+  \file{test\_ai.py} & 9 & Tool dispatch and the assistant's data paths. \\
+  \bottomrule
+  \caption{The test suite: 110 tests. Run with \code{docker compose exec app pytest}.}
+\end{xltabular}
+\end{center}
+
+\section{Guarding against N+1 by counting queries}
+
+\begin{decision}{Assert query counts, not timings}
+The defect described in Chapter~\ref{ch:perf} is invisible locally: against
+in-memory SQLite a redundant round trip costs microseconds, so a timing
+assertion would pass on a laptop and fail only in production. What the fault
+\emph{does} have is a signature that shows everywhere --- the number of SQL
+statements grows with the number of rows. \file{test\_query\_counts.py} attaches
+a listener to the engine and asserts that the count stays constant as the row
+count grows tenfold.
+\end{decision}
+
+\begin{lstlisting}[language=Python]
+def test_summary_query_count_does_not_grow_with_interventions(...):
+    few  = _summary_queries(client, db_session, admin_headers, 3)
+    # ... wipe, refill with 10x the rows, same period ...
+    many = _summary_queries(client, db_session, admin_headers, 30)
+    assert many == few          # 7 vs 34 before the fix
+\end{lstlisting}
+
+\begin{gotcha}{A regression test that has never failed proves nothing}
+Each guard here was verified by temporarily reverting its fix and confirming the
+test fails: 7 queries for 3 interventions against 34 for 30 on the KPI summary,
+and 51 queries for 40 interventions on the machine-risk detail. A test written
+after a fix and never seen red may simply be asserting something that was always
+true.
+\end{gotcha}
+
+\section{What is not covered}
+
+Stated plainly, because a coverage claim without its gaps is misleading:
+
+\begin{itemize}
+  \item \textbf{No front-end unit tests.} The front end is verified by the
+        TypeScript build and by manual use. The type contract catches the
+        common class of error; behaviour is not automatically tested.
+  \item \textbf{PostgreSQL-specific behaviour is exercised only in production.}
+        The suite runs on SQLite, so the materialized view and the partial
+        unique index are not tested by it. Both are created by migrations and
+        exercised by the running system.
+  \item \textbf{No load testing.} The performance work of
+        Chapter~\ref{ch:perf} was driven by observed timings, not by a load
+        harness.
+\end{itemize}
+
+% =====================================================================
+\chapter{Deployment and operations}\label{ch:deploy}
+
+\section{The image}
+
+\file{Dockerfile} is a two-stage build:
+
+\begin{enumerate}
+  \item \textbf{Stage \code{frontend}} (node:20): \code{npm install}, then
+        \code{npm run build}, producing static assets.
+  \item \textbf{Stage 2} (python:3.11-slim): install the pinned Python
+        requirements, copy the backend, and copy the built assets into
+        \code{./static}.
+\end{enumerate}
+
+\noindent The final command is the whole operational contract:
+
+\begin{lstlisting}[language=bash]
+alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000
+\end{lstlisting}
+
+\begin{decision}{Migrate, seed, serve --- on every start}
+Every container start brings the schema to the version the code expects and
+ensures an administrator exists. A deployment therefore cannot drift out of step
+with its database, and a fresh environment becomes usable without a manual
+setup step. The cost is a few seconds at boot; the benefit is that ``did you run
+the migrations?'' stops being a question.
+\end{decision}
+
+\section{The three services}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{2.2cm}p{3.2cm}X@{}}
+  \toprule
+  \textbf{\sffamily Service} & \textbf{\sffamily Image} & \textbf{\sffamily Role} \\
+  \midrule
+  \code{db} & postgres:16 & The database, with a healthcheck; data lives in the
+    \code{pgdata} volume. \\
+  \code{app} & built here & API and interface, published on \code{APP\_PORT},
+    starts only once \code{db} is healthy, mounts \code{./backups}. \\
+  \code{backup} & postgres:16 & A loop: \code{pg\_dump}, sleep 24\,h, keeping
+    the last 14 dumps in \code{./backups}. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{\file{docker-compose.yml} in full.}
+\end{center}
+
+\begin{decision}{Stateless application, stateful database}
+The \code{app} container can be destroyed and rebuilt at any time; everything
+that matters is in the \code{pgdata} volume and the mounted backup folder. This
+is what makes an upgrade a rebuild rather than a migration exercise.
+\end{decision}
+
+\section{The two topologies}
+
+% Labels for the shared topology diagram.
+\newcommand{\lblTopoOnPrem}{On-premise --- proposed for production}
+\newcommand{\lblTopoApp}{Application}
+\newcommand{\lblTopoDb}{Database}
+\newcommand{\lblTopoFast}{$<1$\,ms}
+\newcommand{\lblTopoOnPremNote}{Same host. Data never leaves the plant network.}
+\newcommand{\lblTopoHosted}{Hosted copy --- review only}
+\newcommand{\lblTopoAppUS}{Application\\ (Oregon)}
+\newcommand{\lblTopoDbEU}{Database\\ (Ireland)}
+\newcommand{\lblTopoSlow}{$\approx$123\,ms}
+\newcommand{\lblTopoHostedNote}{Different continents --- every query crosses the
+Atlantic. See Chapter~\ref{ch:perf}.}
+
+\begin{figure}[htbp]\centering
+  \topologydiagram
+  \caption{The two deployments. The distance between application and database
+  is the single most important operational difference between
+  them.}\label{fig:topologies}
+\end{figure}
+
+\subsection{On-premise --- the production proposal}
+
+The application runs on a machine inside the plant network. No maintenance data
+leaves the site, access requires being on that network, and the database is
+dumped nightly to a mounted host folder. Application and database sit on the
+same host, so a query round trip is sub-millisecond.
+
+\subsection{Hosted copy --- for review only}
+
+A copy on a public platform so the project can be reviewed without access to the
+plant network. It exists for evaluation and is not proposed as production. Its
+characteristics --- a cold start after idling, and a transatlantic gap between
+application and database --- are documented in Chapter~\ref{ch:perf} rather than
+hidden.
+
+\section{First installation}
+
+\begin{lstlisting}[language=bash]
+cp .env.example .env      # then edit — see Appendix B
+docker compose up -d --build
+\end{lstlisting}
+
+\begin{gotcha}{Two \file{.env} rules that break deployments}
+\textbf{(1)} \code{POSTGRES\_PASSWORD} and the password embedded in
+\code{DATABASE\_URL} must be identical, or the application cannot reach its own
+database. \textbf{(2)} \code{ADMIN\_PASSWORD} only takes effect on the very
+first start against an empty database; afterwards the account exists and editing
+\file{.env} does nothing. Change it from the Users page instead.
+\end{gotcha}
+
+\section{Backup and restore}
+
+Backups are plain \code{pg\_dump} output in \code{./backups}, listed and
+downloadable from the administration interface. Restoring is the standard
+PostgreSQL path --- the dumps are not in a proprietary format and do not depend
+on this application to be readable.
+
+\section{Upgrading}
+
+\begin{lstlisting}[language=bash]
+git pull
+docker compose up -d --build     # migrations run automatically at start
+\end{lstlisting}
+
+\begin{gotcha}{Recreating the database volume destroys the data}
+\code{docker compose down -v} removes the \code{pgdata} volume. During early
+development this was the normal way to apply a schema change; on any deployment
+holding real interventions it is a data-loss operation. Export or dump first.
+\end{gotcha}
+
+% =====================================================================
+\chapter{Performance engineering}\label{ch:perf}
+
+This chapter is a case study rather than a specification. It documents a real
+defect, how it was diagnosed, what was fixed and what deliberately was not,
+because the method generalizes better than the fix.
+
+\section{The symptom}
+
+On the hosted review copy, the dashboard took \textbf{10.9 seconds} to load.
+The page shell arrived in 381\,ms; the rest was waiting on data.
+
+\section{The diagnosis}
+
+The network trace contained a controlled experiment. Two endpoints read the
+\emph{same} 69 interventions through the \emph{same} query helper, over the same
+period, against the same database:
+
+% Labels for the shared performance figure.
+\newcommand{\lblPfPareto}{\code{/kpi/pareto}}
+\newcommand{\lblPfBefore}{\code{/kpi/summary} before}
+\newcommand{\lblPfAfter}{\code{/kpi/summary} after}
+\newcommand{\lblPfNote}{Same query, same rows, same database. The difference was
+one lazily-loaded relationship.}
+
+\begin{figure}[htbp]\centering
+  \perfdiagram
+  \caption{The measurement that located the fault, and the result of fixing it.
+  \code{/pareto} reads only timestamps already in memory;
+  \code{/summary} additionally reads repair time.}\label{fig:perf}
+\end{figure}
+
+\noindent The difference between the two is a single line. \code{/summary}
+reads \code{Intervention.repair\_time\_seconds}, a property that walks
+\code{iv.segments} --- a \textbf{lazy} relationship the query did not eager-load.
+SQLAlchemy therefore issued one \code{SELECT} per intervention:
+
+\[
+  \frac{9490\,\text{ms} - 995\,\text{ms}}{69\ \text{rows}} \approx 123\,\text{ms per row}
+\]
+
+\noindent 123\,ms is one round trip from the application in Oregon to the
+database in Ireland. The query itself hits an index and costs well under a
+millisecond, so essentially all of it is network.
+
+\begin{decision}{Two compounding causes, not one}
+The N+1 is a defect in the application. The 123\,ms is a hosting topology
+issue. Neither alone explains the ten seconds: co-located, this same N+1 would
+have cost 138\,ms and nobody would ever have noticed it; without the N+1, the
+transatlantic gap costs a few hundred milliseconds. Attributing the whole
+problem to either one would have led to fixing the wrong thing.
+\end{decision}
+
+\section{The fix}
+
+\code{selectinload(Intervention.segments)} everywhere \code{repair\_time\_seconds}
+is read --- the KPI summary, profile statistics, the predictive engine, the two
+AI analysis paths and three assistant tools. It is a flag on the shared query
+helper rather than a blanket eager load, so \code{/pareto} and the failure-type
+breakdown, which never read segments, do not pay for a query they do not use.
+
+\begin{gotcha}{The same bug hid in a second place, and it looked like a hang}
+The machine-risk detail sat on ``Loading\ldots'' indefinitely. That endpoint has
+two lazy loads: a 50-row failure history, and a call that walks the
+\emph{entire} corrective corpus to compute a fleet median. At 1{,}500
+interventions and 123\,ms per row that is roughly three minutes for one modal
+--- long enough to read as broken rather than slow, especially as the component
+renders a spinner with no timeout.
+\end{gotcha}
+
+\section{What was deliberately not fixed}
+
+\begin{itemize}
+  \item \textbf{The summary still materializes every intervention in Python.}
+        Eager loading removed a $70\times$ multiplier; it did not change the
+        algorithm's shape. At thousands of rows this is fine; past roughly
+        50{,}000 in a single period the correct fix is aggregation in SQL, the
+        way \code{kpi\_weekly} already does for trends. Marked \code{TODO(scale)}
+        in the code.
+  \item \textbf{The fleet-median computation still reads the whole corpus on
+        every modal open.} It is $O(\text{all interventions})$ to render one
+        machine. The median only changes when the nightly job runs, so it
+        belongs on the configuration row, not in a request handler. Marked, not
+        done, because it is a behavioural change to the predictive module rather
+        than a performance patch.
+  \item \textbf{The hosting topology.} A configuration change on a
+        review-only environment; documented in Chapter~\ref{ch:deploy}.
+  \item \textbf{No client-side caching.} Static lookups --- projects, lines,
+        equipment, failure types --- are refetched on every page mount. Adding a
+        cache would introduce staleness: an administrator adds a machine and a
+        technician cannot select it until the cache expires. That is a new class
+        of defect traded for latency, and the trade is only worth making if the
+        per-request floor stays high after co-location.
+\end{itemize}
+
+\begin{decision}{Record the trigger, not just the intention}
+Each deferred item above is recorded with the condition that should reopen it
+--- a row count, a measured latency --- rather than as an open-ended ``improve
+later''. A deferral without a trigger is indistinguishable from an oversight
+when the next engineer reads it.
+\end{decision}
+
+% =====================================================================
+\chapter{Security}\label{ch:security}
+
+\section{Authentication}
+
+Passwords are hashed with bcrypt through passlib. Tokens are JWTs signed with
+\code{JWT\_SECRET}, carrying the user id and role, expiring after
+\code{JWT\_EXPIRE} minutes --- 720 by default, so a technician is not logged out
+mid-shift. There are no refresh tokens: long-lived tokens are a deliberate
+choice for a shop-floor device, balanced by the per-request account check
+described in Section~\ref{sec:auth}.
+
+\begin{gotcha}{Rotating \code{JWT\_SECRET} logs everybody out}
+Which is exactly what you want if a secret is suspected of having leaked. It is
+listed here so that the effect is expected rather than alarming.
+\end{gotcha}
+
+\section{Authorization}
+
+One line per endpoint, as described in Section~\ref{sec:auth}. The front end
+builds different route tables per role, but that is a rendering decision --- the
+server enforces the rule independently, so a crafted request gains nothing.
+
+\section{Data protection}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{3.7cm}X@{}}
+  \toprule
+  \textbf{\sffamily Concern} & \textbf{\sffamily Treatment} \\
+  \midrule
+  Secrets & Only in \file{.env}, which is git-ignored. \file{.env.example}
+    documents the shape without values. Verified: \file{.env} has never been
+    committed on any branch. \\
+  Maintenance data & Never leaves the site in the on-premise topology. \\
+  Free-text history & Sent to the language-model endpoint if one is configured
+    --- see the trap in Chapter~\ref{ch:ai}. \\
+  Photos & Stored in-row, never included in JSON; served by a dedicated
+    authenticated endpoint. \\
+  Deletion & Equipment and failure types are deactivated rather than deleted,
+    so history never dangles. \\
+  Destructive actions & The full data wipe is admin-only, behind a collapsed
+    disclosure and a modal confirmation, and cannot delete the account
+    performing it. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{Data-protection measures and where each is enforced.}
+\end{center}
+
+\section{Auditability}
+
+Corrections to an intervention are recorded with their author and timestamp.
+Every import and export is traced. Each prediction stores the model version that
+produced it. Together these answer the three questions an auditor asks: who
+changed this, where did this data come from, and what produced this number.
+
+% =====================================================================
+\chapter{Extending the system}\label{ch:extend}
+
+\section{The rhythm of a change}
+
+Almost every change in this codebase follows one seven-step shape. Learn it once
+and the whole system is predictable.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{0.7cm}p{4.0cm}X@{}}
+  \toprule
+  \textbf{\sffamily \#} & \textbf{\sffamily Step} & \textbf{\sffamily Why it is in the list} \\
+  \midrule
+  1 & \file{models.py} & The structure is defined once, here. \\
+  2 & A migration & Otherwise the ORM describes a column the database does not
+      have, and it fails at query time on one endpoint. \\
+  3 & \file{schemas.py} & The field does not leave the system until the schema
+      admits it. \\
+  4 & \file{types.ts} & The other half of the contract; not generated. \\
+  5 & The router & Accept and persist it; log it in the audit if it is
+      correctable. \\
+  6 & The page & Render it. \\
+  7 & \code{docker compose up -d --build} & Migrations run at start. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{Model $\rightarrow$ migration $\rightarrow$ schema
+$\rightarrow$ type $\rightarrow$ router $\rightarrow$ page $\rightarrow$
+rebuild.}
+\end{center}
+
+\section{Worked example --- adding a spare-part reference}
+
+\begin{lstlisting}[language=Python]
+# 1. models.py
+part_ref: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+# 2. alembic/versions/000X_add_part_ref.py
+op.add_column("interventions", sa.Column("part_ref", sa.String(80), nullable=True))
+
+# 3. schemas.py — add part_ref to InterventionOut and the input models
+# 4. types.ts  — part_ref: string | null
+# 5. routers/interventions.py — accept, persist, audit
+# 6. Intervention.tsx / History.tsx — an input and a column
+# 7. docker compose up -d --build
+\end{lstlisting}
+
+\section{Adding an endpoint}
+
+Create the file under \file{routers/}, then register it in \file{main.py}
+\emph{before} the catch-all route. Take \code{admin: AdminUser} or
+\code{user: CurrentUser} in the signature --- that is the access policy. Add a
+response model so the output is filtered.
+
+\section{Adding an assistant tool}
+
+Write the function over the ORM, add its specification to \code{TOOLS} and its
+implementation to the dispatch map. The tool returns plain data; the model may
+only speak from what it returns. Keep the return small --- it becomes part of the
+prompt.
+
+\section{Adding a language}
+
+Add the dictionary to \file{i18n.tsx}. A missing key falls back to English, so a
+partial translation is safe to ship.
+
+% =====================================================================
+\chapter{Limitations and future work}\label{ch:limits}
+
+Stated explicitly, because an undocumented limitation reads as an oversight.
+
+\section{Deliberate exclusions}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{4.3cm}X@{}}
+  \toprule
+  \textbf{\sffamily Not implemented} & \textbf{\sffamily Reasoning} \\
+  \midrule
+  \endhead
+  Spare-part stock management & The platform logs part \emph{usage} for
+    analysis. Stock levels, reordering and valuation belong to a stock system;
+    duplicating them would create a second source of truth for inventory. \\
+  Machine-level runtime telemetry & There is none in the plant. Availability is
+    therefore measured against planned shift time, and this is flagged in the
+    interface rather than presented as measured runtime. \\
+  Scheduled preventive maintenance plans & The module predicts risk; it does
+    not own a maintenance calendar. Adding one is a natural next step once the
+    risk scores are trusted. \\
+  Mobile application & The interface is mobile-first in a browser, which
+    removes app-store distribution and per-device installation from a plant
+    rollout. \\
+  Single sign-on & Accounts are local. SSO becomes worthwhile at a scale this
+    deployment has not reached. \\
+  \bottomrule
+  \caption{What was deliberately left out, and why.}
+\end{xltabular}
+\end{center}
+
+\section{Known limitations}
+
+\begin{itemize}
+  \item \textbf{The predictive figures are validated on simulated data.} The
+        method is sound and the measurement apparatus is in place; the numbers
+        describe the simulation. Recalibration on real history is required
+        before a pilot.
+  \item \textbf{Availability is an approximation} --- planned time, not measured
+        runtime.
+  \item \textbf{The KPI summary scales linearly} in Python; see
+        Chapter~\ref{ch:perf} for the trigger to change it.
+  \item \textbf{No front-end automated tests.}
+  \item \textbf{The assistant depends on an external endpoint} unless a local
+        model is configured.
+\end{itemize}
+
+\section{Recommended next steps}
+
+\begin{enumerate}
+  \item Import the department's full historical workbook, using the dry run
+        first.
+  \item Run a trial period with the maintenance team on the on-premise
+        deployment, with real interventions.
+  \item Recalibrate the risk thresholds and horizon on that real history, then
+        re-run the backtest to obtain a lift figure that describes this plant.
+  \item Set the KPI targets to the department's own objectives.
+  \item Review the deferred performance items against their recorded triggers.
+\end{enumerate}
+
+% =====================================================================
+% =====================================================================
+\chapter{Method and project management}\label{ch:method}
+
+\section{Why Scrum, adapted}
+
+The requirements were understood in outline but not in detail: what a technician
+would actually tolerate typing at a machine could only be discovered by showing
+them something. That argues for short cycles with a working product at the end
+of each, rather than a specification phase followed by a build phase.
+
+\medskip
+\noindent The framework is Scrum, adapted to a single-developer internship: the
+ceremonies that exist to coordinate a team were reduced, and the ones that exist
+to keep the product honest were kept.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}X@{}}
+  \toprule
+  \textbf{\sffamily Practice} & \textbf{\sffamily How it was adapted} \\
+  \midrule
+  Sprints & One week, closed by a demonstrable increment. \\
+  Product backlog & Maintained as the ordered list of capabilities in
+    Chapter~\ref{ch:context}. \\
+  Sprint review & With the supervisor, against the running application rather
+    than a document. \\
+  Daily stand-up & Dropped --- there is no team to synchronize. \\
+  Retrospective & Kept as a written note per sprint; this is where several of
+    the design decisions in this report originate. \\
+  Definition of done & Code, tests, and the documentation entry --- a feature
+    with no test and no explanation is not finished. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{Scrum as applied to a one-person project.}
+\end{center}
+
+\figslot{22-scrum-cycle.png}{%
+  The cycle as applied: weekly sprints, each closed by a working
+  increment.}{0.20}
+
+\section{Releases and planning}
+
+The work was split into two releases, and the split is not arbitrary: Release~1
+is a complete, useful product on its own. If the project had stopped there, the
+department would still have replaced its workbook.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{2.5cm}p{4.2cm}X@{}}
+  \toprule
+  \textbf{\sffamily Release} & \textbf{\sffamily Theme} & \textbf{\sffamily Content} \\
+  \midrule
+  Release 1 & Traceability and KPI steering & Intervention capture, hand-over,
+    the catalogue, roles, dashboards, targets, import/export, audit trail. \\
+  Release 2 & Prediction and analysis & The failure-risk module, the assistant,
+    weekly reporting, and the bilingual interface. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{The two releases. Release 1 stands alone; Release 2 builds on
+the history it accumulates.}
+\end{center}
+
+\begin{decision}{Prediction had to come second, and not for scheduling reasons}
+The predictive module consumes failure history. Building it before the capture
+mechanism existed would have meant training on the imported workbook alone ---
+data recorded from memory, with the quality problems described in
+Chapter~\ref{ch:context}. Release~1 first is a data-quality decision disguised
+as a planning one.
+\end{decision}
+
+\figslot{23-gantt.png}{%
+  Planned schedule across the two releases.}{0.34}
+
+\figslot{29-usecase-r2.png}{%
+  Release 2 use cases: the predictive and analysis capabilities added on top of
+  Release 1.}{0.40}
+
+% =====================================================================
+\chapter{Interface walkthrough}\label{ch:ui}
+
+This chapter documents every screen: what it is for, who sees it, and the design
+choice behind it where there is one. The interface offers a light and a dark
+appearance chosen per user, which is why backgrounds differ between figures.
+
+\section{Entry}
+
+\figslot{40-login.png}{%
+  The login screen --- the only view shown before identity is known, and
+  deliberately the one screen that is not translated: it appears before the
+  user's language preference is available.}{0.30}
+
+\section{The technician's screens}
+
+\figpair{01-repair-tech.jpeg}{41-during-repair.jpeg}{%
+  Declaring a stop, and a repair in progress. The elapsed time is rendered from
+  the server's start timestamp, not counted in the browser.}
+
+\figslot{42-manual-entry.png}{%
+  Manual entry, for work recorded after the fact: several technicians and their
+  time ranges can be entered, which is what keeps a retrospectively recorded
+  hand-over consistent with a live one.}{0.32}
+
+\figslot{02-mobile-profile.jpeg}{%
+  The same application on a phone. The mobile layout is not a reduced version
+  --- it is the primary target, and the desktop layout is the adaptation.}{0.34}
+
+\section{History and correction}
+
+\figslot{05-intervention-list.png}{%
+  The intervention journal, filterable by period, project, line, machine,
+  technician, status and kind.}{0.32}
+
+\figslot{06-correction-audit.png}{%
+  Correcting a recorded intervention. Every change is attributed to its author
+  and retained --- the record of what was changed is itself part of the
+  record.}{0.32}
+
+\section{The supervisor's dashboards}
+
+\figslot{03-dashboard-kpis.png}{%
+  Headline indicators for the selected period and scope, each compared against
+  its applicable target.}{0.32}
+
+\figslot{04-dashboard-charts.png}{%
+  Pareto of the machines costing the most downtime, the failure-category
+  breakdown, and the weekly trend.}{0.32}
+
+\section{Failure risk}
+
+\figpair{07-risk-list.png}{08-risk-detail.png}{%
+  The ranked risk list, and one machine in detail with its contributing
+  factors, failure history and score trend.}
+
+\section{Administration}
+
+\figslot{43-manage-plant.png}{%
+  The plant catalogue: the project $\rightarrow$ line $\rightarrow$ machine
+  tree.}{0.32}
+
+\figpair{44-edit-machine.png}{46-failure-types.png}{%
+  Machine identity and shift pattern --- which feeds the availability
+  denominator --- and the admin-managed failure categories.}
+
+\figslot{45-manage-users.png}{%
+  Accounts and roles.}{0.30}
+
+\figslot{11-data-import.png}{%
+  Data management: import with its dry-run check and per-sheet diagnostics, the
+  dated trace of every import and export, and the nightly backups.}{0.32}
+
+\section{Assistant and reporting}
+
+\figslot{09-assistant.png}{%
+  The assistant. Answers are built from tool results over the department's own
+  records.}{0.32}
+
+\figpair{47-weekly-reports-list.png}{48-report-web.png}{%
+  The generated weekly reports, and one report on screen.}
+
+\figslot{10-weekly-report-pdf.png}{%
+  The same report as a downloadable PDF, laid out server-side.}{0.32}
+
+% =====================================================================
+\appendix
+
+\chapter{API reference}\label{app:api}
+
+Every endpoint. \textbf{A} marks administrator-only, \textbf{U} any
+authenticated user.
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{0.6cm}p{6.6cm}X@{}}
+  \toprule
+  \textbf{\sffamily } & \textbf{\sffamily Endpoint} & \textbf{\sffamily Purpose} \\
+  \midrule
+  \endhead
+  \multicolumn{3}{@{}l}{\textbf{\sffamily Authentication} --- \code{/api/auth}} \\
+  \midrule
+  -- & \code{POST /login} & Exchange credentials for a token. \\
+  U & \code{GET /me} & The current user. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily Interventions} --- \code{/api/interventions}} \\
+  \midrule
+  U & \code{POST /start} & Open an intervention; the server stamps the time. \\
+  U & \code{POST /manual} & Retrospective entry with explicit times. \\
+  U & \code{GET /me/active} & The caller's open segment, for chronometer resume. \\
+  U & \code{GET /me/in-progress} & The caller's in-progress interventions. \\
+  U & \code{GET /waiting} & Handed over, awaiting a taker. \\
+  U & \code{POST /\{id\}/handover} & Close the open segment, release the work. \\
+  U & \code{POST /\{id\}/takeover} & Open a new segment for the caller. \\
+  U & \code{POST /\{id\}/finish} & Close the intervention. \\
+  U & \code{GET /} & List, filtered by period, scope, status and kind. \\
+  A & \code{PATCH /\{id\}} & Correct an intervention (audited). \\
+  A & \code{GET /\{id\}/audit} & The correction history. \\
+  A & \code{DELETE /\{id\}} & Remove an intervention. \\
+  U & \code{GET /failure-types} & Active categories for the entry form. \\
+  U & \code{GET /technicians} & Technicians, for manual entry. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily KPIs} --- \code{/api/kpi}} \\
+  \midrule
+  A & \code{GET /summary} & MTTR, MTBF, availability, downtime rate by scope. \\
+  A & \code{GET /pareto} & Machines by total downtime. \\
+  A & \code{GET /trend} & Weekly trend, from the materialized view. \\
+  A & \code{GET /failure-types} & Breakdown by category. \\
+  A & \code{GET /parts} & Spare-part consumption. \\
+  A & \code{GET /parts-by-equipment} & Consumption per machine. \\
+  A & \code{GET /targets} · \code{PUT /targets} · \code{DELETE /targets/\{id\}}
+    & KPI targets per scope. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily Catalogue} --- \code{/api/catalogue}} \\
+  \midrule
+  U & \code{GET /projects} · \code{/lines} · \code{/equipment} & Read the
+    plant structure. \\
+  A & \code{POST} · \code{PATCH} · \code{DELETE} on each & Maintain it. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily Predictions} --- \code{/api/predictions}} \\
+  \midrule
+  A & \code{GET /} & Ranked risk list from the latest run (pure read). \\
+  A & \code{GET /machine/\{id\}} & Score, factors, failure history, trend. \\
+  A & \code{POST /recompute} & Score now. \\
+  A & \code{GET /config} · \code{PUT /config} & Horizon and thresholds. \\
+  A & \code{POST /backtest} & Rolling backtest; returns the lift report. \\
+  A & \code{POST /train} & Train Level 2 and run champion/challenger. \\
+  A & \code{GET /models} & Registered models and their metrics. \\
+  A & \code{POST /generate-synthetic} & Generate a simulated history. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily Import and data} --- \code{/api/import}, \code{/api/data}} \\
+  \midrule
+  A & \code{POST /import/file} & Import an \code{.xlsx} or \code{.csv}. \\
+  A & \code{POST /import/check} & Dry run: identical path, rolled back. \\
+  A & \code{POST /import/wipe-data} & Full reset, except the acting admin. \\
+  A & \code{GET /data/operations} & The import/export trace. \\
+  A & \code{GET /data/backups} & List and download nightly dumps. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily Export, reports, assistant}} \\
+  \midrule
+  A & \code{GET /api/export/interventions.xlsx} & Interventions extract. \\
+  A & \code{GET /api/export/kpi.xlsx} & KPI report. \\
+  A & \code{GET /api/reports} · \code{/\{id\}} · \code{/\{id\}/pdf} & Weekly
+    reports. \\
+  A & \code{POST /api/reports/generate} & Generate for a week. \\
+  A & \code{GET /api/assistant/status} & Whether a model is configured. \\
+  A & \code{POST /api/assistant/chat} & Ask a question. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily Users and profile}} \\
+  \midrule
+  A & \code{GET /api/users} · \code{POST} · \code{PATCH} · \code{DELETE} &
+    Account management. \\
+  U & \code{GET /api/profile/me} · \code{PATCH} & Own profile. \\
+  U & \code{PUT/DELETE /api/profile/me/photo} & Own avatar. \\
+  U & \code{GET /api/profile/stats} & Personal statistics. \\
+  \bottomrule
+  \caption{Complete endpoint reference. The live version is generated by the
+  application at \code{/api/docs}.}
+\end{xltabular}
+\end{center}
+
+\chapter{Environment variables}\label{app:env}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{4.3cm}p{2.3cm}X@{}}
+  \toprule
+  \textbf{\sffamily Variable} & \textbf{\sffamily Default} & \textbf{\sffamily Purpose} \\
+  \midrule
+  \endhead
+  \code{POSTGRES\_USER} & maintenance & Internal only. \\
+  \code{POSTGRES\_PASSWORD} & --- & Invent one. \textbf{Must match the password
+    inside \code{DATABASE\_URL}.} \\
+  \code{POSTGRES\_DB} & maintenance & Internal only. \\
+  \code{DATABASE\_URL} & --- & Connection string used by the application. \\
+  \code{JWT\_SECRET} & --- & Signs login tokens. Long random hex. Rotating it
+    logs everyone out. \\
+  \code{JWT\_EXPIRE} & 720 & Token lifetime in minutes (12\,h). \\
+  \code{ADMIN\_EMAIL} & admin@local & First administrator login. \\
+  \code{ADMIN\_PASSWORD} & --- & Only applied on the first start against an
+    empty database. \\
+  \code{ADMIN\_FULL\_NAME} & Administrator & Display name. \\
+  \code{APP\_PORT} & 80 & Host port the application is published on. \\
+  \code{LOCAL\_TIMEZONE} & UTC & Local time for display hints, exports and the
+    nightly job. \\
+  \code{KPI\_REFRESH\_MINUTES} & 15 & Interval of the \code{kpi\_weekly}
+    refresh. \\
+  \code{SEED\_TEST\_DATA} & false & Fill an \emph{empty} database with demo
+    data. Leave false on a real plant instance. \\
+  \code{MODELS\_DIR} & /models & Where Level 2 models are serialized. \\
+  \code{PREDICTION\_RUN\_HOUR} & 2 & Hour of the nightly scoring job. \\
+  \code{PREDICTION\_SCHEDULER\_ENABLED} & true & Disable the job in dev. \\
+  \code{LLM\_API\_KEY} & empty & Empty disables the assistant gracefully. \\
+  \code{LLM\_BASE\_URL} & OpenAI & Any OpenAI-compatible endpoint, including a
+    local one. \\
+  \code{LLM\_MODEL} & gpt-4o-mini & Model name at that endpoint. \\
+  \code{AI\_REPORT\_ENABLED} & true & Weekly narrative generation. \\
+  \bottomrule
+  \caption{Every environment variable. Documented in \file{.env.example}.}
+\end{xltabular}
+\end{center}
+
+
+\chapter{Data dictionary}\label{app:data}
+
+Every table, every column. Types are the logical ones; the exact SQL types are
+in \file{backend/app/models.py} and the migrations.
+
+\section{Plant structure}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{3.5cm}p{2.2cm}X@{}}
+  \toprule
+  \textbf{\sffamily Column} & \textbf{\sffamily Type} & \textbf{\sffamily Meaning} \\
+  \midrule
+  \endhead
+  \multicolumn{3}{@{}l}{\textbf{\sffamily projects}} \\
+  \midrule
+  \code{id} & integer & Primary key. \\
+  \code{name} & text, unique & Project name as used on the shop floor. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily lines} --- unique on (\code{project\_id}, \code{name})} \\
+  \midrule
+  \code{id} & integer & Primary key. \\
+  \code{name} & text & Line name. \\
+  \code{project\_id} & FK & Owning project. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily equipment} --- unique on (\code{line\_id}, \code{name})} \\
+  \midrule
+  \code{id} & integer & Primary key. \\
+  \code{name} & text & Machine name. The same name under two lines is two
+    machines. \\
+  \code{line\_id} & FK & Owning line. \\
+  \code{n\_shift} & integer & Shifts per day. \\
+  \code{h\_shift} & numeric & Hours per shift. Together with \code{n\_shift},
+    this is the availability denominator --- so it is data quality, not
+    decoration. \\
+  \code{is\_active} & boolean & Retired machines stay, so history never
+    dangles. \\
+  \code{serial\_no} & text, unique, null & Physical asset identity when one
+    exists. \\
+  \code{manufacturer} & text, null & Free text. \\
+  \code{model} & text, null & Free text. \\
+  \code{notes} & text, null & Free text. \\
+  \bottomrule
+  \caption{Plant structure tables.}
+\end{xltabular}
+\end{center}
+
+\section{Interventions and their parts}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{3.5cm}p{2.2cm}X@{}}
+  \toprule
+  \textbf{\sffamily Column} & \textbf{\sffamily Type} & \textbf{\sffamily Meaning} \\
+  \midrule
+  \endhead
+  \multicolumn{3}{@{}l}{\textbf{\sffamily intervention\_segments} --- one technician's continuous stretch} \\
+  \midrule
+  \code{id} & integer & Primary key. \\
+  \code{intervention\_id} & FK, indexed & Owning intervention. \\
+  \code{technician\_id} & FK & Who worked this stretch. \\
+  \code{started\_at} & timestamptz & Segment start. \\
+  \code{ended\_at} & timestamptz, null & NULL means the segment is open. A
+    partial unique index on (\code{technician\_id}) \code{WHERE ended\_at IS
+    NULL} makes two open segments per technician impossible. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily intervention\_parts} --- usage log, not stock} \\
+  \midrule
+  \code{id} & integer & Primary key. \\
+  \code{intervention\_id} & FK & Owning intervention. \\
+  \code{part\_name} & text & Free text; no parts master. \\
+  \code{quantity} & numeric & How many were consumed. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily intervention\_audit} --- the correction trail} \\
+  \midrule
+  \code{id} & integer & Primary key. \\
+  \code{intervention\_id} & FK & What was corrected. \\
+  \code{changed\_by} & FK & Who corrected it. \\
+  \code{changed\_at} & timestamptz & When. \\
+  \code{field} / \code{old\_value} / \code{new\_value} & text & What changed,
+    from what, to what. \\
+  \bottomrule
+  \caption{Intervention detail tables.}
+\end{xltabular}
+\end{center}
+
+\section{People, categories and targets}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{3.5cm}p{2.2cm}X@{}}
+  \toprule
+  \textbf{\sffamily Column} & \textbf{\sffamily Type} & \textbf{\sffamily Meaning} \\
+  \midrule
+  \endhead
+  \multicolumn{3}{@{}l}{\textbf{\sffamily users}} \\
+  \midrule
+  \code{id} & integer & Primary key. \\
+  \code{full\_name} & text & Display name. \\
+  \code{matricule} & text, unique, null & Badge number --- how technicians are
+    identified on site, and the key the importer matches on. \\
+  \code{email} & text, unique & Login identity. \\
+  \code{phone} & text, null & Contact. \\
+  \code{password\_hash} & text & bcrypt. \\
+  \code{role} & enum & \code{technician} or \code{admin}. \\
+  \code{is\_active} & boolean & Deactivation takes effect on the next request. \\
+  \code{photo} / \code{photo\_mime} & bytes, null & Stored in-row, never sent in
+    JSON; served by a dedicated authenticated endpoint. \\
+  \code{created\_at} & timestamptz & Account creation. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily failure\_types}} \\
+  \midrule
+  \code{id} & integer & Primary key. \\
+  \code{name} & text, unique & The category name. Interventions store this
+    string, not the key. \\
+  \code{is\_active} & boolean & Categories in use are deactivated, never
+    deleted. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily kpi\_targets}} \\
+  \midrule
+  \code{id} & integer & Primary key. \\
+  \code{scope\_type} & enum & \code{global} / \code{project} / \code{line} /
+    \code{equipment}. \\
+  \code{scope\_id} & integer, null & NULL for the global scope. \\
+  \code{availability\_target} & numeric, null & Percentage. \\
+  \code{mttr\_target\_minutes} & numeric, null & Minutes. \\
+  \code{mtbf\_target\_hours} & numeric, null & Hours. \\
+  \code{downtime\_rate\_target} & numeric, null & Percentage. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily data\_operations} --- the import/export trace} \\
+  \midrule
+  \code{id} & integer & Primary key. \\
+  \code{action} & text & \code{import} or \code{export}. \\
+  \code{category} & text & File kind. \\
+  \code{filename} & text & What was uploaded or produced. \\
+  \code{summary} & text & What it did, in one line. \\
+  \code{user\_id} & FK, null & Detached rather than cascaded when a user is
+    deleted, so the trace survives. \\
+  \code{created\_at} & timestamptz & When. \\
+  \bottomrule
+  \caption{People, categories, targets and the trace.}
+\end{xltabular}
+\end{center}
+
+\section{Predictive tables}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{3.7cm}p{2.2cm}X@{}}
+  \toprule
+  \textbf{\sffamily Column} & \textbf{\sffamily Type} & \textbf{\sffamily Meaning} \\
+  \midrule
+  \endhead
+  \multicolumn{3}{@{}l}{\textbf{\sffamily predictions} --- one row per machine per run} \\
+  \midrule
+  \code{equipment\_id} & FK & The scored machine. \\
+  \code{run\_date} & timestamptz & Scoring run. \\
+  \code{score} & numeric & Probability of failing within the horizon. \\
+  \code{risk\_level} & text & \code{red} / \code{orange} / \code{green}, derived
+    from the configured thresholds. \\
+  \code{horizon\_days} & integer & Horizon used for this score. \\
+  \code{model\_version} & text & Which model produced it --- the audit link. \\
+  \code{mtbf\_days}, \code{days\_since\_last\_failure}, \code{n\_failures},
+    \code{last\_failure\_type} & mixed & Reliability figures
+    \emph{snapshotted at scoring time}, which is what makes the list a pure
+    read. \\
+  \code{top\_factors} & JSON & The contributing factors shown in the detail
+    view. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily model\_versions}} \\
+  \midrule
+  \code{id} / \code{name} & integer / text & Registered model. \\
+  \code{metrics} & JSON & Backtest results for this version. \\
+  \code{created\_at} & timestamptz & Registration time. \\
+  \midrule
+  \multicolumn{3}{@{}l}{\textbf{\sffamily prediction\_config} --- a single row} \\
+  \midrule
+  \code{red\_threshold} & numeric & Default 0.66. \\
+  \code{orange\_threshold} & numeric & Default 0.33. \\
+  \code{horizon\_days} & integer & Default 7. \\
+  \code{champion\_model\_version\_id} & FK, null & The model that scores
+    nightly; NULL means Level 1. \\
+  \bottomrule
+  \caption{The predictive module's tables.}
+\end{xltabular}
+\end{center}
+
+\section{The \code{kpi\_weekly} materialized view}
+
+Defined in the initial migration, refreshed on a timer and after each import.
+It precomputes weekly per-equipment aggregates: the week, the machine, the
+number of finished interventions, total downtime and total repair time. Only the
+trend endpoint reads it.
+
+\begin{gotcha}{The view is the only place where staleness is possible}
+Everything else queries raw interventions and is therefore always current. If a
+trend chart disagrees with a summary figure, the refresh interval is the first
+thing to check --- not the KPI mathematics.
+\end{gotcha}
+
+\chapter{Glossary}\label{app:glossary}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{3.9cm}X@{}}
+  \toprule
+  \textbf{\sffamily Term} & \textbf{\sffamily Definition as used in this system} \\
+  \midrule
+  \endhead
+  Availability & MTBF / (MTBF + MTTR), against \emph{planned} shift time. \\
+  Backtest & Replaying the predictive method over past data, using only what
+    was known at each point. \\
+  Champion / challenger & The rule by which a learned model replaces the
+    statistical baseline only if it measurably beats it. \\
+  Corrective & An unplanned breakdown. The only kind counted as a failure. \\
+  Downtime & \code{end\_time $-$ stop\_time}: the machine stopped, from stop to
+    release. One continuous window per breakdown. \\
+  Hand-over & Closing the open work segment and releasing the intervention for
+    another technician, without closing the intervention. \\
+  Horizon & The forward window a risk score refers to; 7 days by default. \\
+  Intervention & One recorded breakdown-and-repair. The unit of everything. \\
+  Kind & \code{corrective} or \code{preventive}; a first-class field, not
+    inferred from the category. \\
+  Lift & precision@K divided by the base rate --- how many times better than
+    random the flagged list is. \\
+  MTBF & Operating time divided by the number of failures. \\
+  MTTR & Total repair time divided by the number of interventions. \\
+  N+1 & Issuing one query per row instead of one for the set. See
+    Chapter~\ref{ch:perf}. \\
+  Pause time & The gaps between work segments: the machine waiting for a
+    technician. \\
+  Preventive & Planned, scheduled work. Excluded from failure statistics. \\
+  Repair time & The sum of work-segment durations --- real hands-on time,
+    excluding hand-over pauses. \\
+  Scope & A level of the plant hierarchy: global, project, line or machine. \\
+  Segment & One technician's continuous stretch of work on an intervention. \\
+  Target & A KPI objective attached to a scope; the most specific applicable
+    one wins. \\
+  Weibull & The distribution fitted to gaps between failures; its shape
+    parameter distinguishes random failure from wear-out. \\
+  \bottomrule
+  \caption{Glossary.}
+\end{xltabular}
+\end{center}
+
+\chapter{Requirements traceability}\label{app:trace}
+
+Each requirement from Chapter~\ref{ch:context}, where it is implemented, and
+what verifies it. A requirement with no verification column entry is verified by
+use rather than automatically, and says so --- an unqualified ``done'' is not a
+useful claim.
+
+\section{Functional requirements}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{1.2cm}p{4.3cm}p{4.0cm}X@{}}
+  \toprule
+  \textbf{\sffamily Ref} & \textbf{\sffamily Implemented in} &
+  \textbf{\sffamily Verified by} & \textbf{\sffamily Note} \\
+  \midrule
+  \endhead
+  FR-01 & \file{routers/interventions.py} \code{POST /start};
+    \file{Chronometer.tsx} & \file{test\_chronometer.py} & Server stamps the
+    time; the client only renders. \\
+  FR-02 & \file{routers/interventions.py} handover / takeover;
+    \code{InterventionSegment} & \file{test\_handover.py} & Includes the
+    one-open-segment database rule. \\
+  FR-03 & \code{POST /manual}; \file{ManualEntry.tsx} &
+    \file{test\_handover.py} & Same validation as the live path. \\
+  FR-04 & \file{app/kpi.py} + \file{routers/kpi.py} & \file{test\_kpi.py} &
+    The formulas are pure and exhaustively tested. \\
+  FR-05 & \code{KpiTarget}; \code{\_resolve\_target} & \file{test\_kpi.py} &
+    Most specific scope wins. \\
+  FR-06 & \file{predictive/engine.py}, \file{service.py} &
+    \file{test\_reliability.py}, \file{test\_predictions\_api.py} & Model
+    version recorded per prediction. \\
+  FR-07 & \code{GET /predictions/machine/\{id\}};
+    \file{MachineRiskDetail.tsx} & \file{test\_query\_counts.py} & Query count
+    pinned after the hang described in Chapter~\ref{ch:perf}. \\
+  FR-08 & \file{routers/imports.py} & \file{test\_imports.py} (21 tests) &
+    Each test is a file shape that previously failed. \\
+  FR-09 & \file{routers/export.py} & --- & Verified by use. \\
+  FR-10 & \file{predictive/backtest.py}, \file{ml.py} &
+    \file{test\_predictions\_api.py} & Champion/challenger promotion. \\
+  FR-11 & \file{audit.py}; \code{InterventionAudit} & --- & Verified by use;
+    the audit view is in Chapter~\ref{ch:ui}. \\
+  FR-12 & \code{InterventionPart}; \file{PartsEditor.tsx} & --- & Usage log,
+    not stock. \\
+  FR-13 & \file{ai/tools.py}, \file{ai/retrieval.py} & \file{test\_ai.py} &
+    Tool dispatch and data paths. \\
+  FR-14 & \file{routers/reports.py}, \file{ai/pdf.py} & --- & Verified by use. \\
+  FR-15 & \file{i18n.tsx} & --- & Missing keys fall back to English. \\
+  \bottomrule
+  \caption{Functional requirements traceability.}
+\end{xltabular}
+\end{center}
+
+\section{Non-functional requirements}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{1.4cm}p{4.6cm}X@{}}
+  \toprule
+  \textbf{\sffamily Ref} & \textbf{\sffamily Mechanism} & \textbf{\sffamily Status and evidence} \\
+  \midrule
+  \endhead
+  NFR-01 & Mobile-first CSS, 44\,px targets, 16\,px inputs & Met. Demonstrated
+    on a phone in Chapter~\ref{ch:ui}. \\
+  NFR-02 & On-premise topology & Met in the production proposal. The review
+    copy is explicitly excluded --- Chapter~\ref{ch:deploy}. \\
+  NFR-03 & Predictions list reads a snapshot & Met by design; nothing is
+    recomputed per request. \\
+  NFR-04 & Durations derived from server timestamps & Met. The client cannot
+    submit a duration. \\
+  NFR-05 & Seeded generator, versioned migrations &
+    \file{test\_generator.py}. \\
+  NFR-06 & Audit trail, model version per prediction & Met. \\
+  NFR-07 & \code{docker compose up -d --build} & Met; migrate-seed-serve at
+    every start. \\
+  NFR-08 & scipy / scikit-learn, CPU only & Met; no GPU anywhere in the
+    pipeline. \\
+  \bottomrule
+  \caption{Non-functional requirements traceability.}
+\end{xltabular}
+\end{center}
+
+\section{Worked example --- reading the indicators}
+
+A concrete calculation, because a formula table is easier to trust once it has
+been followed through once.
+
+\medskip
+\noindent Take one machine over a 30-day month. It runs 3 shifts of 7.67 hours.
+In that month it had 4 corrective interventions; their downtime windows total
+9.5 hours, and the sum of the work segments across them is 6.0 hours.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}p{5.4cm}X@{}}
+  \toprule
+  \textbf{\sffamily Quantity} & \textbf{\sffamily Calculation} & \textbf{\sffamily Result} \\
+  \midrule
+  Operating hours & $3 \times 7.67 \times 30$ & 690.3\,h \\
+  MTTR & $6.0\,\text{h} / 4$ & 1.5\,h = 90\,min \\
+  MTBF & $690.3\,\text{h} / 4$ & 172.6\,h \\
+  Availability & $172.6 / (172.6 + 1.5)$ & 99.1\,\% \\
+  Downtime rate & $9.5 / 690.3$ & 1.38\,\% \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{One machine, one month, from records to indicators.}
+\end{center}
+
+\begin{gotcha}{MTTR uses repair time; downtime rate uses downtime}
+They are different totals and the difference is deliberate. Repair time (6.0\,h)
+is hands-on work summed from segments. Downtime (9.5\,h) is the machine stopped,
+from stop to release --- it includes the wait before a technician arrived and any
+hand-over gap. A large gap between the two is itself a finding: it means
+machines are waiting rather than being repaired slowly, which is a scheduling
+problem, not a skill problem.
+\end{gotcha}
+
+\noindent Note also that availability here is against \emph{planned} time. If
+this machine's shift pattern were recorded as 2 shifts instead of 3, operating
+hours would drop to 460.2\,h, MTBF to 115.1\,h, and availability to 98.7\,\% ---
+while downtime, MTTR and the intervention count would be unchanged. The shift
+configuration is part of the data, not part of the presentation.
+
+\end{document}

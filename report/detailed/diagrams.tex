@@ -1,0 +1,132 @@
+% =====================================================================
+%  Diagrams authored for this report (as opposed to the ones extracted from
+%  the project's existing design documents, which live in figures/).
+%
+%  Each diagram reads its text from \lbl... commands, which the language file
+%  defines immediately before use. One drawing, two languages, no risk of the
+%  two versions drifting apart.
+% =====================================================================
+
+\tikzset{
+  dbox/.style={draw=ink!30,line width=0.5pt,rounded corners=3pt,fill=white,
+               inner sep=5pt,align=center,font=\scriptsize\sffamily,text width=#1},
+  dbox/.default=2.1cm,
+  dacc/.style={dbox=#1,draw=aptivorange!55},
+  dwarn/.style={dbox=#1,draw=warn!45},
+  dgood/.style={dbox=#1,draw=good!50},
+  darr/.style={-{Stealth[length=4pt]},draw=ink!45,line width=0.6pt},
+  dnote/.style={font=\scriptsize\itshape,color=ink3,align=center},
+}
+
+% --- The manual process, before the platform --------------------------------
+\newcommand{\asisdiagram}{%
+\begin{tikzpicture}[node distance=4mm]
+  \node[dwarn=2.2cm] (a) {\lblAsisFail};
+  \node[dwarn=2.2cm,right=of a] (b) {\lblAsisPaper};
+  \node[dwarn=2.2cm,right=of b] (c) {\lblAsisLater};
+  \node[dwarn=2.2cm,right=of c] (d) {\lblAsisWorkbook};
+  \node[dwarn=2.2cm,right=of d] (e) {\lblAsisManual};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e}{\draw[darr] (\x)--(\y);}
+  \node[dnote,below=4mm of b,text width=4.6cm] {\lblAsisNoteA};
+  \node[dnote,below=4mm of d,text width=4.6cm] {\lblAsisNoteB};
+\end{tikzpicture}}
+
+% --- Intervention lifecycle (state machine) ---------------------------------
+\newcommand{\statediagram}{%
+\begin{tikzpicture}[node distance=9mm]
+  \node[circle,fill=ink!70,inner sep=2pt,label={[font=\scriptsize\sffamily,
+        color=ink3]left:\lblStStart}] (i) {};
+  \node[dacc=2.4cm,right=13mm of i] (prog) {\lblStProgress};
+  \node[dbox=2.4cm,below=11mm of prog] (wait) {\lblStWaiting};
+  \node[dgood=2.4cm,right=15mm of prog] (fin) {\lblStFinished};
+  \node[circle,draw=ink!70,line width=0.7pt,inner sep=3pt,right=11mm of fin] (end) {};
+  \node[circle,fill=ink!70,inner sep=1.6pt] at (end) {};
+
+  \draw[darr] (i) -- node[dnote,above,font=\tiny\sffamily]{\lblStOpen} (prog);
+  \draw[darr] (prog) -- node[dnote,above,font=\tiny\sffamily]{\lblStFinish} (fin);
+  \draw[darr] (fin) -- (end);
+  \draw[darr] (prog.south) -- node[dnote,right,font=\tiny\sffamily,text width=1.9cm]
+        {\lblStHandover} (wait.north);
+  \draw[darr] (wait.east) -- ++(9mm,0) |- node[dnote,below,pos=0.25,
+        font=\tiny\sffamily]{\lblStTakeover} (prog.east);
+  \node[dnote,below=3.5mm of wait,text width=8.4cm] {\lblStNote};
+\end{tikzpicture}}
+
+% --- Import pipeline --------------------------------------------------------
+\newcommand{\importdiagram}{%
+\begin{tikzpicture}[node distance=6mm]
+  \node[dbox=1.9cm] (up) {\lblImUpload};
+  \node[dbox=2.0cm,right=of up] (sniff) {\lblImSniff};
+  \node[dbox=2.2cm,right=of sniff] (head) {\lblImHeader};
+  \node[dbox=2.2cm,right=of head] (cls) {\lblImClassify};
+  \node[dacc=2.2cm,below=9mm of cls] (rows) {\lblImRows};
+  \node[dgood=2.2cm,left=of rows] (commit) {\lblImCommit};
+  \node[dwarn=2.2cm,left=of commit] (report) {\lblImReport};
+
+  \foreach \x/\y in {up/sniff,sniff/head,head/cls}{\draw[darr] (\x)--(\y);}
+  \draw[darr] (cls)--(rows);
+  \draw[darr] (rows)--(commit);
+  \draw[darr] (commit)--(report);
+  \node[dnote,below=4mm of rows,text width=5.2cm] {\lblImNote};
+\end{tikzpicture}}
+
+% --- The two deployment topologies ------------------------------------------
+\newcommand{\topologydiagram}{%
+\begin{tikzpicture}[node distance=5mm]
+  % on-premise
+  \node[font=\scriptsize\sffamily\bfseries,color=good] (lt) {\lblTopoOnPrem};
+  \node[dgood=2.3cm,below=3mm of lt] (lapp) {\lblTopoApp};
+  \node[dgood=2.3cm,right=6mm of lapp] (ldb) {\lblTopoDb};
+  \draw[darr] (lapp)--node[dnote,above,font=\tiny]{\lblTopoFast}(ldb);
+  \node[dnote,below=3mm of $(lapp)!0.5!(ldb)$,text width=5.4cm] {\lblTopoOnPremNote};
+
+  % hosted
+  \node[font=\scriptsize\sffamily\bfseries,color=warn,right=28mm of lt] (rt) {\lblTopoHosted};
+  \node[dwarn=2.3cm,below=3mm of rt] (rapp) {\lblTopoAppUS};
+  \node[dwarn=2.3cm,right=6mm of rapp] (rdb) {\lblTopoDbEU};
+  \draw[darr] (rapp)--node[dnote,above,font=\tiny,color=warn]{\lblTopoSlow}(rdb);
+  \node[dnote,below=3mm of $(rapp)!0.5!(rdb)$,text width=5.4cm] {\lblTopoHostedNote};
+\end{tikzpicture}}
+
+% --- Weibull: why the score rises as a machine goes overdue ------------------
+% Drawn from the model the engine actually uses: S(x) = exp(-(x/lambda)^k),
+% score = 1 - S(t+7)/S(t). Illustrative shape, not fitted to real data.
+\newcommand{\weibulldiagram}{%
+\begin{tikzpicture}[x=0.108cm,y=3.1cm]
+  \draw[draw=ink!25,line width=0.5pt] (0,0) -- (78,0);
+  \draw[draw=ink!25,line width=0.5pt] (0,0) -- (0,1);
+  \foreach \y/\l in {0/0,0.5/0.5,1/1}
+    \draw[draw=ink!25] (-1,\y) -- (0,\y) node[left,font=\tiny,color=ink3] {\l};
+  \foreach \x in {0,20,40,60}
+    \draw[draw=ink!25] (\x,0) -- (\x,-0.02) node[below,font=\tiny,color=ink3] {\x};
+  \node[font=\tiny\sffamily,color=ink3,below=5mm of {(39,0)}] {\lblWbX};
+  \node[font=\tiny\sffamily,color=ink3,rotate=90] at (-7,0.5) {\lblWbY};
+
+  % survival S(t) for k=2.2, lambda=30  (wear-out)
+  \draw[aptivorange,line width=1.1pt,smooth,samples=40,domain=0:78]
+    plot (\x, {exp(-((\x/30)^2.2))});
+  % survival for k=1 (random failures), same scale — the contrast
+  \draw[ink!45,line width=0.9pt,dashed,smooth,samples=40,domain=0:78]
+    plot (\x, {exp(-(\x/30))});
+
+  \node[font=\tiny\sffamily,color=aptivorange,anchor=west] at (46,0.30) {\lblWbWear};
+  \node[font=\tiny\sffamily,color=ink3,anchor=west] at (52,0.14) {\lblWbRandom};
+\end{tikzpicture}}
+
+% --- The performance case study, to scale -----------------------------------
+\newcommand{\perfdiagram}{%
+\begin{tikzpicture}[x=0.0014cm,y=0.62cm]
+  % Fill and text colours are listed separately: appending a shade to a colour
+  % that already carries one (ink!45!75) makes xcolor look for a colour named
+  % "75" and fail.
+  \foreach \i/\lab/\val/\colfill/\coltext in {%
+    0/{\lblPfPareto}/995/{ink!35}/{ink2},
+    1/{\lblPfBefore}/9490/{warn!75}/{warn},
+    2/{\lblPfAfter}/1100/{good!75}/{good}}{%
+    \fill[\colfill] (0,-\i) rectangle (\val,-\i+0.42);
+    \node[anchor=east,font=\scriptsize\sffamily,color=ink2] at (-120,-\i+0.21) {\lab};
+    \node[anchor=west,font=\scriptsize\sffamily\bfseries,color=\coltext] at (\val+120,-\i+0.21)
+      {\val\,ms};}
+  \draw[draw=ink!25,line width=0.5pt] (0,0.62) -- (0,-2.25);
+  \node[dnote,anchor=north,text width=9.6cm] at (4800,-2.45) {\lblPfNote};
+\end{tikzpicture}}

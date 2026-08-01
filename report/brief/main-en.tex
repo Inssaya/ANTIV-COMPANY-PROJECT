@@ -1,0 +1,575 @@
+% =====================================================================
+%  Maintenance Intervention Tracking & KPI Platform — Brief (English)
+%  Yassine Sinif
+%
+%  Build:  tectonic -X compile main-en.tex      (or: pdflatex x2)
+%  Layout and styling live in preamble.tex, shared with main-fr.tex.
+%  Figures live in ./figures/ — a missing one degrades to a labelled frame
+%  rather than breaking the build.
+%
+%  NOTE ON THE DIAGRAMS: the UML and architecture figures are reproduced as-is
+%  from the project's design documents, where they were authored in French.
+%  They are kept in that form deliberately — they are the single source
+%  artefact, and redrawing them per language would create two versions of one
+%  diagram that could drift apart.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[english]{babel}
+\input{preamble}
+
+\newcommand{\runninghead}{Maintenance Intervention Tracking \& KPI Platform}
+\newcommand{\figmissing}{figure not yet supplied}
+
+\begin{document}
+
+% ===================================================================== cover
+\thispagestyle{empty}
+\coverbackdrop
+
+\vspace*{1.0cm}
+\noindent\aptivmark[22pt]
+
+\vspace{4.6cm}
+\noindent{\sffamily\bfseries\fontsize{31}{37}\selectfont\color{ink}
+Maintenance Intervention\\[2pt] Tracking \& KPI Platform\par}
+
+\vspace{0.8cm}
+\noindent\curverule[aptivorange]{7.2}
+
+\vspace{0.75cm}
+\noindent{\sffamily\large\color{ink2}
+Digitalization of intervention logging, KPI reporting\\[3pt]
+and failure-risk analysis\par}
+
+\vspace{0.5cm}
+\noindent{\sffamily\normalsize\itshape\color{ink3}Brief version --- condensed overview of the project\par}
+
+\vfill
+
+\noindent
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+  \inforow{Prepared by}{\textbf{Yassine Sinif}}
+  \inforow{Host team}{Maintenance --- APTIV}
+  \inforow{Supervised by}{Lahcen Bouhram, Responsable M\'ethode}
+  \inforow{Academic institution}{EMSI --- \'Ecole Marocaine des Sciences de l'Ing\'enieur}
+\end{tabularx}
+
+\vspace{0.8cm}
+\noindent\textcolor{rule}{\rule{\textwidth}{0.5pt}}
+\vspace{0.3cm}
+
+\noindent{\footnotesize\sffamily\color{ink3}
+A detailed technical report, covering the design and implementation in full,
+accompanies this document.\par}
+
+\clearpage
+
+% ========================================================= contents + info
+\thispagestyle{empty}
+
+\noindent{\sffamily\Large\bfseries\color{ink}Contents\par}
+\vspace{0.2cm}
+\noindent\curverule[aptivorange!60]{4.5}
+\vspace{0.6cm}
+
+{\hypersetup{linkcolor=ink}\makeatletter\@starttoc{toc}\makeatother}
+
+\vfill
+
+\noindent{\sffamily\small\bfseries\color{ink2}Project information\par}
+\vspace{0.15cm}
+\noindent\textcolor{rule}{\rule{\textwidth}{0.5pt}}
+\vspace{0.25cm}
+
+\noindent
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+  \inforow{Author}{Yassine Sinif --- 4\textsuperscript{th}-year engineering student,
+                   Artificial Intelligence \& Data Science, EMSI}
+  \inforow{Position}{Intern, Maintenance department}
+  \inforow{Period}{From 1 July 2026}
+  \inforow{Source code}{Repository provided at the end of the internship period}
+  \inforow{Companion}{Detailed technical report (English and French)}
+\end{tabularx}
+
+\clearpage
+
+% =====================================================================
+\section{Context and objective}
+
+\subsection{The existing process}
+
+The maintenance department records every machine breakdown and repair by hand,
+in a shared Excel workbook. That workbook is the only source of truth for the
+department's performance indicators, and it carries three costs:
+
+\begin{itemize}
+  \item \textbf{Indicators are computed manually.} MTTR, MTBF, availability and
+        downtime rate are rebuilt by hand for each reporting period, which is
+        slow and difficult to audit.
+  \item \textbf{Data quality depends on discipline.} Times are typed after the
+        fact, from memory, with no validation --- so the figures the indicators
+        rest on are approximate.
+  \item \textbf{Nothing is available in real time.} A supervisor cannot see what
+        is stopped right now, or which machine has been failing repeatedly,
+        without opening and reading the file.
+\end{itemize}
+
+\subsection{Objective}
+
+Replace the workbook with a centralized application in which technicians record
+interventions as they happen, and in which every indicator is derived
+automatically from those records --- without changing how the maintenance team
+actually works.
+
+\medskip
+\noindent Digitalization, however, is only the first half. Recording breakdowns
+faster does not by itself remove a single breakdown. The second objective, and
+the one that carries the financial case, is to \textbf{shift work from corrective
+to preventive}: to know which machine is about to fail while there is still time
+to service it in a planned window. Every breakdown moved out of the unplanned
+column is production recovered and cost avoided. Section~\ref{sec:risk} explains
+how the platform does this, and how the claim is verified rather than asserted.
+
+\subsection{Positioning}
+
+The platform is built around one specific link in the chain: the moment a
+breakdown is recorded, on the shop floor, by the person repairing it. Everything
+downstream --- indicators, trends, failure prediction --- is only ever as good as
+what is captured at that moment, so the whole design starts there. A technician
+records an intervention in a few taps, next to the machine, on their own phone,
+in the language they work in; a supervisor gets a console built for reading and
+deciding rather than for data entry.
+
+\medskip
+\noindent It is designed to complement the department's existing tools, not to
+compete with them. Section~\ref{sec:integration} covers how it is hosted and how
+its data can be made available to other systems.
+
+% =====================================================================
+\section{What has been delivered}
+
+A multi-user web application, reachable from any phone or PC on the plant
+network. It is in a complete and testable state.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{4.3cm}X@{}}
+  \toprule
+  \textbf{\sffamily Capability} & \textbf{\sffamily What it does} \\
+  \midrule
+  Live intervention logging &
+    A technician starts a repair on their phone; the timer runs on the server, so
+    a reload, a dead battery or a closed browser never distorts the recorded
+    time. \\
+  Shift hand-over &
+    A repair spanning two shifts is handed over and taken over without being
+    split. Actual hands-on time and waiting time are separated automatically. \\
+  Automatic KPIs &
+    MTTR, MTBF, availability, downtime rate, Pareto of the most costly machines
+    and weekly trends --- computed from the records, for any period or scope. \\
+  KPI targets &
+    Objectives set per machine, line, project or globally; the most specific
+    applicable target is the one displayed. \\
+  Historical data import &
+    The department's existing Excel workbook is imported as-is, so the platform
+    starts with the history already accumulated rather than empty. \\
+  Failure-risk analysis &
+    Each machine is scored nightly for its risk of failing within a defined
+    horizon, with the contributing factors made explicit rather than hidden. \\
+  Weekly report &
+    A downloadable PDF summarizing the week, generated by the platform. \\
+  Assistant &
+    Natural-language questions about the department's own history, answered
+    strictly from recorded data. \\
+  Bilingual interface &
+    French and English, switchable per user. \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+\medskip
+\noindent Access is role-based: technicians record and consult their own work;
+supervisors additionally hold the machine catalogue, the user accounts, the
+targets and all dashboards.
+
+% =====================================================================
+\section{The platform in use}
+
+The screens below are the ones used daily. The interface offers a light and a
+dark appearance, chosen by each user --- which is why the views that follow do
+not share a single background.
+
+\subsection{For the technician}
+
+Recording a repair is the only thing a technician has to do, and it is designed
+to be done with one hand, on a phone, next to the machine.
+
+\figpair{01-repair-tech.jpeg}{02-mobile-profile.jpeg}{%
+  The repair screen, and the same application on a phone. The timer runs on the
+  server, so a reload or a flat battery cannot distort the recorded duration.}
+
+\subsection{For the supervisor}
+
+Every indicator below is derived from the technicians' records. Nothing on these
+screens is entered by hand.
+
+\figslot{03-dashboard-kpis.png}{%
+  Headline indicators for the selected period and scope: number of
+  interventions, availability, MTTR and MTBF.}{0.33}
+
+\figslot{04-dashboard-charts.png}{%
+  The same dashboard, continued: the machines costing the most downtime, the
+  most frequent failure categories, and the weekly trend.}{0.33}
+
+\figslot{05-intervention-list.png}{%
+  The full intervention history, filterable by period, project, line, machine
+  and technician.}{0.33}
+
+\subsection{Failure risk}
+
+\figpair{07-risk-list.png}{08-risk-detail.png}{%
+  Machines ranked by their risk of failing within the horizon, and one machine
+  in detail --- its score, the factors behind it, and its failure history.}
+
+\subsection{Assistance and reporting}
+
+The assistant does not answer from general knowledge. It is given a fixed set of
+tools onto the department's own database and may answer only from what they
+return --- KPIs and trends, comparison of two periods, the Pareto and
+failure-type breakdowns, spare-part consumption, a machine's profile and full
+history, technician statistics, the current risk ranking, and two diagnostic
+tools: retrieval of past cases resembling a described problem \emph{together with
+the action that fixed each}, and clustering of a machine's recurring failure
+modes. Every answer is therefore traceable to recorded data.
+
+\figpair{09-assistant.png}{10-weekly-report-pdf.png}{%
+  The assistant, answering from the department's own recorded history, and the
+  weekly report the platform generates as a downloadable PDF.}
+
+\subsection{Administration}
+
+\figpair{11-data-import.png}{06-correction-audit.png}{%
+  Importing the existing Excel workbook, with a dated trace of every import and
+  export; and correcting a recorded intervention --- every change is attributed
+  and kept.}
+
+% =====================================================================
+\section{Failure risk --- where the value is}\label{sec:risk}
+
+% Labels for the shared diagrams (drawn in preamble.tex).
+\newcommand{\lblCorrective}{Corrective\\ today}
+\newcommand{\lblFailure}{Machine fails}
+\newcommand{\lblDiagnose}{Diagnose}
+\newcommand{\lblRepair}{Repair}
+\newcommand{\lblRestart}{Restart}
+\newcommand{\lblUnplannedNote}{unplanned --- the machine chooses the moment}
+\newcommand{\lblPreventive}{Preventive\\ with scoring}
+\newcommand{\lblFlagged}{Machine flagged}
+\newcommand{\lblWindow}{Planned window}
+\newcommand{\lblService}{Serviced}
+\newcommand{\lblPlannedNote}{planned --- the stop is chosen, not suffered}
+
+\subsection{Why this page matters most}
+
+Everything else in the platform describes the past accurately. This page is the
+only part that acts on the future, and it is where the return on the project
+sits. The same breakdown costs very differently depending on whether it is
+suffered or scheduled:
+
+\begin{figure}[htbp]\centering
+  \valuediagram
+  \caption{The same failure, handled two ways. Anticipation does not remove the
+  work --- it moves it out of the unplanned column, where the machine dictates
+  when it stops and for how long.}
+\end{figure}
+
+\noindent A maintenance department is judged on availability. Corrective work is
+what destroys it, because the machine chooses the moment. Ranking machines by
+their risk of failing is what makes the preventive lane possible at all: without
+it, "preventive maintenance" means servicing everything on a calendar, most of
+it unnecessarily.
+
+\subsection{How the score is produced}
+
+The score is not an opinion or a rule of thumb. It comes from reliability
+statistics, with a machine-learning model allowed to compete against them only
+if it proves better.
+
+% Labels for the method diagram.
+\newcommand{\lblHistory}{Corrective\\ interventions}
+\newcommand{\lblFeatures}{7 indicators\\ computed as of a date}
+\newcommand{\lblLevelOne}{\textbf{Level 1}\\ Weibull survival}
+\newcommand{\lblLevelTwo}{\textbf{Level 2}\\ machine learning}
+\newcommand{\lblBacktest}{Rolling\\ backtest}
+\newcommand{\lblChampion}{Champion\\ scores nightly}
+\newcommand{\lblNoLeak}{Both levels read the same indicators, and only failures
+strictly \emph{before} the scoring date --- so the comparison is honest.}
+
+\begin{figure}[htbp]\centering
+  \methoddiagram
+  \caption{From recorded history to a nightly score. The two levels are measured
+  against each other on past data; whichever wins is the one that runs.}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Level 1 --- reliability statistics.} For each machine, the gaps
+        between consecutive failures are fitted to a \emph{Weibull} distribution.
+        Its shape parameter says whether failures are random or driven by
+        wear-out; the score is then the conditional probability of failing within
+        the next seven days \emph{given} how long the machine has already
+        survived since its last failure. This is classical reliability
+        engineering, and it is fully transparent: the number can be recomputed by
+        hand.
+  \item \textbf{Level 2 --- machine learning.} One row per machine per week,
+        labelled with whether that machine failed in the following seven days.
+        A logistic regression and a random forest are trained on it and the
+        better of the two is kept.
+  \item \textbf{Which one is used is decided by measurement, not preference.}
+        Both are replayed over the department's own history; the ML model becomes
+        the one in production only if it beats the statistical model. Otherwise
+        the statistical model stays. The module therefore works on day one, with
+        no machine learning at all.
+\end{itemize}
+
+\medskip
+\noindent Only \emph{corrective} interventions count as failures. Servicing a
+machine on schedule is not evidence that it was about to break, and counting it
+would corrupt every figure above.
+
+\subsection{How the claim is verified}
+
+The method is replayed month by month across the whole history: score every
+machine using only what was known at that date, flag the worst, then reveal what
+actually failed in the following week. That yields one honest number ---
+\textbf{lift}: how many more failures the flagged list catches than picking
+machines at random.
+
+\medskip
+\noindent On the 24-month validation dataset the statistical model reaches about
+$2.2\times$ and the ML model about $2.4\times$.
+
+\medskip
+\noindent \textbf{Where that dataset comes from matters.} It is not plant data.
+It is a 24-month history \emph{simulated by the platform itself} --- inter-failure
+times drawn from Weibull distributions, repair times from a lognormal, with a
+realistic proportion of problem machines --- from a fixed seed, so it is
+reproducible exactly. This is deliberate and required by the specification: the
+whole pipeline is built and demonstrated without production maintenance data ever
+being copied out of the plant, which is what data-confidentiality rules demand
+during development.
+
+\medskip
+\noindent The consequence must be stated plainly: these figures prove that the
+\emph{method} is sound and that the measurement apparatus is in place. They are
+not a prediction of the result on real machines. Thresholds must be recalibrated
+on the department's own history before a pilot, and the real figure will differ.
+That recalibration needs no code change --- the horizon and the two thresholds
+are settings.
+
+% =====================================================================
+\section{Trying the platform}
+
+A copy is hosted online so that the platform can be tried directly, without
+requiring access to the plant network.
+
+\begin{center}
+\begin{tikzpicture}
+  \node[draw=aptivorange,line width=0.9pt,rounded corners=10pt,
+        inner sep=12pt,fill=aptivorange!4,text width=0.87\textwidth] {%
+    \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+      \inforow{Address}{\url{https://antiv-company-project.onrender.com/}}
+      \inforow{Account}{\texttt{Test@aptiv.com} \quad---\quad password \texttt{Test123}}
+    \end{tabularx}};
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{The first page may take up to a minute to appear.} The hosting
+        plan used for this review copy puts the application to sleep when nobody
+        has used it; the first request wakes it up. Subsequent pages are normal.
+  \item \textbf{Any remaining slowness comes from the hosting, not the
+        application} --- see Section~\ref{sec:perf}. The on-premise deployment
+        does not have this characteristic.
+  \item \textbf{Best experience:} use the supervisor account on a laptop, then
+        create a technician account from its \emph{Users} page and open that one
+        on a phone. The two roles were designed for those two devices, and seeing
+        them side by side shows how the shop floor and the office use the same
+        system.
+  \item \textbf{For any question on how to use the application}, the built-in
+        assistant answers directly inside it.
+\end{itemize}
+
+% =====================================================================
+\section{Analysis and design}\label{sec:design}
+
+The diagrams in this section are the project's own design artefacts, reproduced
+unchanged. They were authored in French and are kept that way in both language
+versions: one diagram, one source, no risk of two copies drifting apart.
+
+\subsection{Use cases}
+
+Two actors, with deliberately asymmetric rights: a technician records and
+consults their own work; a supervisor administers the plant catalogue, the
+accounts and the targets, and reads every dashboard.
+
+\figpair{13-usecase-technician.png}{14-usecase-admin.png}{%
+  Use-case diagrams: the technician actor and the supervisor actor.}
+
+\subsection{Data model}
+
+Nine entities, of which one carries the whole design: a work \emph{segment}. An
+intervention is not a single block of time but a sequence of segments, each
+belonging to one technician --- which is what makes a shift hand-over
+representable without splitting the breakdown in two.
+
+\figslot{15-class-diagram.png}{%
+  Design class diagram. An intervention belongs to a machine and is composed of
+  work segments --- which is what makes it possible to separate real hands-on
+  repair time from waiting time across a shift hand-over.}{0.42}
+
+\subsection{Architecture}
+
+\figslot{12-architecture.png}{%
+  Deployment architecture: three containers behind a single origin --- the
+  application (which also serves the interface), the database, and the nightly
+  backup.}{0.33}
+
+\noindent The application is packaged as a single deployable unit and installs
+with one command. It brings its own database schema up to date on every start,
+so a deployment cannot drift out of step with the code.
+
+\medskip
+\noindent Two design properties are worth stating explicitly, because they
+protect the integrity of the indicators:
+
+\begin{itemize}
+  \item \textbf{Durations are never stored, only derived.} Downtime and repair
+        time are computed from the recorded timestamps every time they are
+        displayed. They cannot silently disagree with the underlying record.
+  \item \textbf{Corrections are traceable.} An intervention can be corrected, and
+        every correction is recorded with its author --- so the history remains
+        both accurate and auditable.
+\end{itemize}
+
+% =====================================================================
+\section{Engineering quality}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{4.3cm}X@{}}
+  \toprule
+  \textbf{\sffamily Practice} & \textbf{\sffamily Status} \\
+  \midrule
+  Automated tests & 110 tests covering the indicator formulas, intervention
+    state transitions, access control, data import and query behaviour. They run
+    in about a minute, with no infrastructure required. \\
+  Access control & Enforced centrally rather than page by page, so an endpoint
+    cannot be left unprotected by omission. \\
+  Database rules & The critical constraints are enforced by the database itself,
+    not only by the application --- they hold even under concurrent use. \\
+  Schema management & Versioned migrations, applied automatically at startup. \\
+  Documentation & A requirements specification, an engineering guide covering
+    the architecture in full, and a predictive-module guide. \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Deployment}
+
+Two paths were prepared, for two different purposes.
+
+\subsection{On-premise --- the proposed production setup}
+
+The application runs on a machine inside the plant network. No maintenance data
+leaves the site, access requires being on that network, and the database is
+backed up automatically every night. This is the intended production topology.
+
+\subsection{Hosted copy --- for review only}
+
+A copy is hosted on a public platform so that the project can be reviewed
+remotely, without requiring access to the plant network. It exists purely for
+evaluation and is not proposed as the production environment.
+
+% =====================================================================
+\section{A performance issue found and corrected}\label{sec:perf}
+
+While reviewing the hosted copy, the main dashboard took roughly eleven seconds
+to load. It was investigated rather than accepted, and two independent causes
+were identified --- by comparing two screens that read exactly the same data, one
+of which responded in one second and the other in nine.
+
+\begin{itemize}
+  \item \textbf{An inefficient data-access pattern in the application.} One
+        screen was querying the database once per record instead of once in
+        total. \emph{Corrected}, with an automated test that fails if the pattern
+        ever returns.
+  \item \textbf{The review copy's application and database are hosted on
+        different continents}, making every query roughly a hundred times more
+        expensive than it should be. This is a hosting-configuration matter,
+        absent from the on-premise setup by construction --- there, application
+        and database sit on the same machine. It has been documented and left
+        unchanged, as the hosted copy exists only for review.
+\end{itemize}
+
+\medskip
+\noindent Neither fault affected the correctness of any recorded data or any
+indicator; both concerned response time alone.
+
+% =====================================================================
+\section{Ownership and integration}\label{sec:integration}
+
+Two questions usually decide whether a tool of this kind outlives its pilot:
+where it runs, and whether its data stays reachable. Both were treated as
+requirements from the start rather than as afterthoughts.
+
+\subsection{It runs on APTIV's own infrastructure}
+
+The platform is packaged as a standard container deployment --- application,
+database and automatic nightly backup --- and installs with a single command on
+a plant server, a corporate virtual machine, or wherever the IT department
+prefers to place it. No external service is involved and no third party holds
+the data. Ownership of the deployment, and of everything in it, stays internal.
+
+\subsection{Its data is open by design}
+
+Every function of the platform is available through a documented programming
+interface, published automatically by the application itself and readable both
+by a person and by another system. Interventions and KPI reports additionally
+export to Excel on demand.
+
+\medskip
+\noindent In practice the platform can therefore serve as a source of
+maintenance data for other applications --- through a scheduled export, a
+periodic synchronization, or a direct call from an existing system --- without
+any change to its code. It can equally receive data: the historical import that
+seeds it works the same way for any future bulk load.
+
+\medskip
+\noindent The combination is deliberate. The maintenance team gets an interface
+built for the shop floor; the IT department keeps the freedom to host the
+platform where it chooses and to connect it to whatever it already runs.
+
+% =====================================================================
+\section{Status and next steps}
+
+The platform covers the scope defined at the start of the internship and is
+ready to be evaluated against real use. The natural next steps are:
+
+\begin{enumerate}
+  \item Import the department's full historical workbook.
+  \item Run a trial period with the maintenance team on the on-premise
+        deployment, on real interventions.
+  \item Adjust the KPI targets to the department's own objectives.
+  \item Review the failure-risk scores once enough history has accumulated for
+        them to be meaningful.
+\end{enumerate}
+
+\vspace{1.4cm}
+\noindent\curverule[rule]{15.8}
+
+\vspace{0.35cm}
+\noindent{\footnotesize\sffamily\color{ink3}
+Prepared by Yassine Sinif, intern, Maintenance department --- supervised by
+Lahcen Bouhram, Responsable M\'ethode. A detailed technical report covering
+design and implementation in full is available as a companion document.\par}
+
+\end{document}
