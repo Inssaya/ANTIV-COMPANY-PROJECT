@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, getToken } from "../../api";
-import type { BackupFile, DataOperation, EmailStatus } from "../../types";
+import type { BackupFile, BackupStorage, DataOperation, EmailStatus } from "../../types";
 import {
   Button,
   Card,
@@ -33,6 +33,7 @@ export default function Files() {
   const [tab, setTab] = useState<Tab>("import");
   const [ops, setOps] = useState<DataOperation[]>([]);
   const [backups, setBackups] = useState<BackupFile[]>([]);
+  const [storage, setStorage] = useState<BackupStorage | null>(null);
   const [backingUp, setBackingUp] = useState(false);
   const [backupNotice, setBackupNotice] = useState("");
   const [mail, setMail] = useState<EmailStatus | null>(null);
@@ -49,8 +50,10 @@ export default function Files() {
   }, [tab, dateFrom, dateTo]);
 
   useEffect(() => {
-    if (tab === "backup") api.get<BackupFile[]>("/api/data/backups").then(setBackups).catch((e) => setError(e.message));
-    else loadOps();
+    if (tab === "backup") {
+      api.get<BackupFile[]>("/api/data/backups").then(setBackups).catch((e) => setError(e.message));
+      api.get<BackupStorage>("/api/data/backups/storage").then(setStorage).catch(() => setStorage(null));
+    } else loadOps();
   }, [tab, loadOps]);
 
   const downloadBackup = async (name: string) => {
@@ -88,8 +91,35 @@ export default function Files() {
     setError("");
     setBackupNotice("");
     try {
-      const made = await api.post<BackupFile>("/api/data/backups/run", {});
-      setBackupNotice(`Backup created: ${made.filename}`);
+      // POSTs the dump straight back as a file, not JSON — it never depends on
+      // server-side storage existing (see backups/run's docstring), so it
+      // works the same whether or not this host has a persistent disk.
+      const token = getToken();
+      const res = await fetch("/api/data/backups/run", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(typeof data.detail === "string" ? data.detail : "Backup failed");
+      }
+      const disposition = res.headers.get("Content-Disposition") ?? "";
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const filename = match ? match[1] : `maintenance-${Date.now()}.sql.gz`;
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      setBackupNotice(
+        storage?.mounted
+          ? `Backup downloaded: ${filename} (also kept on the server).`
+          : `Backup downloaded: ${filename}. This host has no persistent storage, so this copy — the one you just downloaded — is the only one; keep it somewhere safe.`
+      );
       await reloadBackups();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Backup failed");
@@ -203,7 +233,11 @@ export default function Files() {
       {tab === "backup" ? (
         <Card
           title={<>Database backups <span className="muted">({backups.length})</span></>}
-          subtitle="Automatic nightly dumps of the whole database (14 most recent are kept). Download one to keep an off-site copy."
+          subtitle={
+            storage?.mounted === false
+              ? "This host keeps no backup history — “Back up now” downloads a fresh dump straight to your browser instead."
+              : "Automatic nightly dumps of the whole database (14 most recent are kept). Download one to keep an off-site copy."
+          }
           actions={
             <Button variant="primary" icon="database" disabled={backingUp} onClick={runBackup}>
               {backingUp ? "Backing up…" : "Back up now"}
@@ -211,6 +245,9 @@ export default function Files() {
           }
         >
           {backupNotice && <div className="note brand">{backupNotice}</div>}
+          {storage?.mounted === false && (
+            <div className="note" style={{ fontSize: 12 }}>{storage.detail}</div>
+          )}
           <DataTable
             columns={backupColumns}
             rows={backups}
@@ -218,8 +255,12 @@ export default function Files() {
             empty={
               <EmptyState
                 icon={<Icon name="database" size={30} />}
-                title="No backups yet"
-                hint="Nightly backups run once a day — or press “Back up now” to take one immediately."
+                title={storage?.mounted === false ? "No persistent storage on this host" : "No backups yet"}
+                hint={
+                  storage?.mounted === false
+                    ? "Nothing is kept here between deploys. Press “Back up now” — it downloads a fresh dump directly to your device."
+                    : "Nightly backups run once a day — or press “Back up now” to take one immediately."
+                }
               />
             }
           />

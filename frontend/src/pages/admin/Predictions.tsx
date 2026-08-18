@@ -115,7 +115,10 @@ export default function Predictions({
 
       {/* One-line automation status — the pipeline maintains itself. */}
       <p className="muted" style={{ textAlign: "center" }}>
-        Method: <strong className="strong">{config?.champion_name ? "machine-learning model" : "statistical (MTBF/Weibull)"}</strong>
+        Method:{" "}
+        <strong className="strong">
+          {config?.champion_name && config.champion_available ? "machine-learning model" : "statistical (MTBF/Weibull)"}
+        </strong>
         {" · "}looks {config?.horizon_days ?? 7} days ahead · re-scored nightly, self-checked weekly
         {lastCheck && (
           <>
@@ -124,6 +127,14 @@ export default function Predictions({
           </>
         )}
       </p>
+      {config?.champion_name && !config.champion_available && (
+        <p className="error" style={{ textAlign: "center", fontSize: 13 }}>
+          {config.champion_name} is registered as champion but its model file is missing on this
+          host — scoring has safely fallen back to the statistical method. This is expected after a
+          redeploy on a host with no persistent storage for trained models; retrain to restore it
+          (Predictions → Train / challenge Level 2), or wait for Sunday's automatic self-check.
+        </p>
+      )}
 
       {selected != null && <MachineRiskDetail equipmentId={selected} onClose={() => setSelected(null)} />}
     </>

@@ -21,7 +21,7 @@ from .. import mailer
 from ..config import get_settings
 from ..deps import AdminUser, DbSession
 from ..models import DataOperation
-from ..schemas import BackupFileOut, DataOperationOut, EmailStatusOut, EmailTestRequest
+from ..schemas import BackupFileOut, BackupStorageOut, DataOperationOut, EmailStatusOut, EmailTestRequest
 
 router = APIRouter(prefix="/api/data", tags=["data"])
 
@@ -170,39 +170,20 @@ def email_test(admin: AdminUser, payload: EmailTestRequest) -> EmailStatusOut:
     )
 
 
-@router.post("/backups/run", response_model=BackupFileOut, status_code=status.HTTP_201_CREATED)
-def run_backup(admin: AdminUser, db: DbSession) -> BackupFileOut:
-    """Take a database dump right now.
+def _run_pg_dump() -> bytes:
+    """Run pg_dump against the configured database and gzip the result.
 
-    Same mechanism as the nightly job — `pg_dump` piped through gzip — so the
-    output is an ordinary PostgreSQL dump restorable with psql, not a
-    proprietary format that needs this application to read it.
-
-    Written to a temporary name and moved into place only on success, so a
-    failure can never leave behind an empty file that looks like a backup.
+    Raises HTTPException on any failure, with a message naming the actual
+    cause (missing pg_dump, non-Postgres database, pg_dump's own stderr).
     """
-    if not os.path.isdir(BACKUP_DIR):
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            f"The backup directory {BACKUP_DIR} is not mounted on this deployment.",
-        )
     if shutil.which("pg_dump") is None:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "pg_dump is not installed in this container, so on-demand backups are unavailable.",
         )
-
     url = make_url(get_settings().database_url)
     if not url.get_backend_name().startswith("postgresql"):
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "On-demand backup requires PostgreSQL.",
-        )
-
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    final_name = f"maintenance-{stamp}.sql.gz"
-    tmp_path = os.path.join(BACKUP_DIR, f".in-progress-{stamp}.sql.gz")
-    final_path = os.path.join(BACKUP_DIR, final_name)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "On-demand backup requires PostgreSQL.")
 
     env = {**os.environ, "PGPASSWORD": url.password or ""}
     command = [
@@ -212,33 +193,100 @@ def run_backup(admin: AdminUser, db: DbSession) -> BackupFileOut:
         "-U", url.username or "postgres",
         url.database or "postgres",
     ]
-
     try:
-        with gzip.open(tmp_path, "wb") as archive:
-            process = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
-            if process.returncode != 0:
-                raise RuntimeError((process.stderr or b"").decode("utf-8", "replace")[:400] or "pg_dump failed")
-            archive.write(process.stdout)
+        process = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
     except Exception as exc:  # noqa: BLE001 — surface any failure as one message
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Backup failed: {exc}")
+    if process.returncode != 0:
+        detail = (process.stderr or b"").decode("utf-8", "replace")[:400] or "pg_dump failed"
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Backup failed: {detail}")
+    return gzip.compress(process.stdout)
 
-    os.replace(tmp_path, final_path)
-    st = os.stat(final_path)
+
+@router.get("/backups/storage", response_model=BackupStorageOut)
+def backup_storage(_: AdminUser) -> BackupStorageOut:
+    """Whether there is anywhere durable to keep a backup on this host.
+
+    A platform like Render runs only the single web-service process from the
+    Dockerfile — it does not run docker-compose's separate nightly `backup`
+    service, and its local disk is not persistent across deploys. `mounted =
+    False` there is the correct, expected answer, not a fault to fix by
+    "choosing a folder": whatever got written to that disk would vanish on the
+    next deploy anyway.
+    """
+    if os.path.isdir(BACKUP_DIR):
+        return BackupStorageOut(
+            mounted=True,
+            path=BACKUP_DIR,
+            detail=f"Nightly backups are kept in {BACKUP_DIR} and listed below.",
+        )
+    return BackupStorageOut(
+        mounted=False,
+        path=BACKUP_DIR,
+        detail=(
+            "No persistent storage is mounted on this deployment, so there is no nightly "
+            "backup history to show. “Back up now” still works — it downloads straight "
+            "to your browser instead of being kept on the server."
+        ),
+    )
+
+
+@router.post("/backups/run")
+def run_backup(admin: AdminUser, db: DbSession) -> Response:
+    """Take a database dump right now and send it straight to the browser.
+
+    Deliberately does NOT depend on BACKUP_DIR being mounted. The nightly
+    backup writes to disk because nobody is present to catch a download at
+    2 a.m.; an admin pressing this button IS present, so the dump is simply
+    streamed as a file — an ordinary PostgreSQL dump, restorable with psql, not
+    a format that needs this application to read back.
+
+    A platform like Render runs only this single web-service process — it does
+    not run docker-compose's separate nightly `backup` service, and its local
+    disk is not persistent across deploys. Writing "the backup" to a directory
+    there would silently vanish on the next deploy, which is a worse failure
+    mode than never having written it (see the empty-dump fix this file
+    already carries). Streaming sidesteps that class of bug entirely: nothing
+    is trusted to survive on the server, the admin holds the file the moment
+    it is made.
+
+    When BACKUP_DIR *is* a real mounted volume (the on-premise / docker-compose
+    deployment), the dump is ALSO saved there, best-effort, so it shows up
+    alongside the nightly dumps in the list below — but a failure to persist
+    never blocks the download the admin is waiting on.
+    """
+    raw = _run_pg_dump()
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    filename = f"maintenance-{stamp}.sql.gz"
+
+    persisted = False
+    if os.path.isdir(BACKUP_DIR):
+        tmp_path = os.path.join(BACKUP_DIR, f".in-progress-{stamp}.sql.gz")
+        final_path = os.path.join(BACKUP_DIR, filename)
+        try:
+            with open(tmp_path, "wb") as fh:
+                fh.write(raw)
+            os.replace(tmp_path, final_path)
+            persisted = True
+        except OSError:
+            # Best-effort only — the browser download below is what the admin
+            # actually asked for, and it does not depend on this succeeding.
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+
     record_operation(
         db,
         action="export",
         category="backup",
-        filename=final_name,
-        summary=f"Manual database backup ({st.st_size // 1024} KB)",
+        filename=filename,
+        summary=f"Manual database backup ({len(raw) // 1024} KB)"
+        + ("" if persisted else " — downloaded only, no persistent storage on this host"),
         user_id=admin.id,
     )
-    return BackupFileOut(
-        filename=final_name,
-        size_bytes=st.st_size,
-        created_at=datetime.fromtimestamp(st.st_mtime, tz=timezone.utc),
-        is_valid=_is_usable_dump(final_path),
+    return Response(
+        content=raw,
+        media_type="application/gzip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

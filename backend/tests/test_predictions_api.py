@@ -95,6 +95,62 @@ def test_machine_detail_has_factors_and_history(client, admin_headers):
     assert 0.0 <= detail["score"] <= 1.0
 
 
+def test_champion_with_a_missing_model_file_is_reported_not_hidden(client, db_session, admin_headers):
+    """The registry (Postgres) survives a redeploy; the .joblib file under
+    /models does not on a host with no persistent storage (Render). Scoring
+    already falls back to Level 1 safely for this (service.load_champion_model)
+    — this test is about the CONFIG endpoint not going on claiming an ML
+    champion is active once its file is gone. Silently trusting the DB name
+    here is exactly the class of bug the backup-listing code had before it
+    checked whether the file actually existed."""
+    from app.models import ModelVersion, PredictionConfig
+
+    mv = ModelVersion(
+        name="L2-random_forest-v1",
+        level=2,
+        algorithm="random_forest",
+        is_champion=True,
+        artifact_path="/models/does-not-exist-on-this-host.joblib",
+    )
+    db_session.add(mv)
+    db_session.flush()
+
+    client.get("/api/predictions/config", headers=admin_headers)  # ensure the config row exists
+    cfg = db_session.query(PredictionConfig).first()
+    assert cfg is not None
+    cfg.champion_model_version_id = mv.id
+    db_session.commit()
+
+    body = client.get("/api/predictions/config", headers=admin_headers).json()
+    assert body["champion_name"] == "L2-random_forest-v1"
+    assert body["champion_available"] is False
+
+
+def test_champion_with_an_existing_model_file_is_reported_available(client, db_session, admin_headers, tmp_path):
+    from app.models import ModelVersion, PredictionConfig
+
+    real_file = tmp_path / "champion.joblib"
+    real_file.write_bytes(b"not a real model, just needs to exist")
+
+    mv = ModelVersion(
+        name="L2-random_forest-v1",
+        level=2,
+        algorithm="random_forest",
+        is_champion=True,
+        artifact_path=str(real_file),
+    )
+    db_session.add(mv)
+    db_session.flush()
+
+    client.get("/api/predictions/config", headers=admin_headers)  # ensure the config row exists
+    cfg = db_session.query(PredictionConfig).first()
+    cfg.champion_model_version_id = mv.id
+    db_session.commit()
+
+    body = client.get("/api/predictions/config", headers=admin_headers).json()
+    assert body["champion_available"] is True
+
+
 def test_config_update_and_validation(client, admin_headers):
     # Default config exists.
     cfg = client.get("/api/predictions/config", headers=admin_headers).json()
@@ -204,3 +260,37 @@ def test_backtest_reports_lift(client, admin_headers):
     assert report["lift"] >= 0
     assert isinstance(report["meets_target"], bool)
     assert len(report["folds"]) >= 1
+
+
+def test_training_degrades_gracefully_when_the_model_cannot_be_saved(client, admin_headers, monkeypatch):
+    """On a host with no writable /models (or a full disk), training must still
+    return a usable result instead of a raw 500 — the model already exists in
+    memory and, if it wins champion/challenger, is fine to use immediately. The
+    admin just needs to be told it will not survive a restart, rather than
+    finding out later when champion_available quietly turns false."""
+    from app.predictive import ml as ml_mod
+
+    def broken_save(self, path):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(ml_mod.MLModel, "save", broken_save)
+
+    _seed_synthetic(client, admin_headers, months=24)
+    res = client.post("/api/predictions/train", headers=admin_headers)
+
+    assert res.status_code == 200, res.text  # never a 500
+    body = res.json()
+    assert body["trained"] is True
+    # Deterministic with this seeded generator: L2 reliably beats L1 here, so
+    # the promoted branch — the one where an unsaved model actually matters —
+    # is the one under test.
+    assert body["promoted"] is True
+    assert "could not be saved" in body["message"]
+    assert "No space left" in body["message"]
+
+    # And the mechanism composes correctly with the earlier fix: the config
+    # screen must ALSO report this champion as unavailable immediately, not
+    # just after some future redeploy — because the file genuinely never
+    # existed.
+    cfg = client.get("/api/predictions/config", headers=admin_headers).json()
+    assert cfg["champion_available"] is False

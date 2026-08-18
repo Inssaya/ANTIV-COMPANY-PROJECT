@@ -390,6 +390,20 @@ class BackupFileOut(BaseModel):
     is_valid: bool = True
 
 
+class BackupStorageOut(BaseModel):
+    """Whether this deployment has anywhere durable to KEEP a backup.
+
+    `mounted=False` is the normal, expected state on a platform like Render:
+    "Back up now" still works there (it streams straight to the browser), but
+    there is no nightly history to list, and that has to be explained rather
+    than shown as a silently empty table.
+    """
+
+    mounted: bool
+    path: str
+    detail: str
+
+
 # ---------- KPI ----------
 class KpiTargetIn(BaseModel):
     scope_type: TargetScope
@@ -566,6 +580,12 @@ class PredictionConfigOut(BaseModel):
     horizon_days: int
     champion_model_version_id: int | None = None
     champion_name: str | None = None
+    # False when the registry names an ML champion but its .joblib file is not
+    # on disk — the normal state after a redeploy on a host with no persistent
+    # storage for /models (Render and similar). Scoring itself already falls
+    # back to Level 1 safely in that case (load_champion_model); this field is
+    # what stops the config screen from claiming ML is active when it is not.
+    champion_available: bool = True
 
 
 class PredictionConfigIn(BaseModel):

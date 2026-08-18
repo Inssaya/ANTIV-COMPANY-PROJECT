@@ -7,6 +7,7 @@ backtest, train and synthetic-generation are explicit admin actions.
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, status
@@ -68,10 +69,22 @@ def _factors_from_json(raw: str) -> list[RiskFactor]:
 
 
 def _config_out(db, cfg: PredictionConfig) -> PredictionConfigOut:
+    """Report the champion honestly, including when it can no longer score.
+
+    The registry (this DB row + `model_versions`) survives a redeploy; the
+    .joblib artifact under `models_dir` does not on a host with ephemeral
+    storage. Without this check the config screen would go on claiming
+    "machine-learning model" while every actual score has already fallen back
+    to Level 1 (`load_champion_model` does that fallback safely, but silently
+    — this is what surfaces it instead of leaving it to be discovered only in
+    the per-prediction `model_version`, up to a week later at the next
+    self-check).
+    """
     out = PredictionConfigOut.model_validate(cfg)
     if cfg.champion_model_version_id is not None:
         mv = db.get(ModelVersion, cfg.champion_model_version_id)
         out.champion_name = mv.name if mv else None
+        out.champion_available = bool(mv and mv.artifact_path and os.path.isfile(mv.artifact_path))
     return out
 
 
@@ -350,14 +363,26 @@ def train_model(_: AdminUser, db: DbSession) -> TrainResultOut:
         cfg.champion_model_version_id = None
         db.commit()
 
+    message = (
+        f"Level 2 ({result.algorithm}) promoted to champion: lift {l2_report.lift}× beats Level 1 {l1_report.lift}×."
+        if promoted
+        else f"Level 2 ({result.algorithm}) did not beat Level 1 (lift {l2_report.lift}× ≤ {l1_report.lift}×). Level 1 remains champion."
+    )
+    if result.save_error and promoted:
+        # Usable immediately (it is already in memory and just became
+        # champion), but it was never written to disk — so it will not survive
+        # a restart, and `champion_available` will report False from that
+        # point on. Telling the admin now, in the response to the action they
+        # just took, beats letting them discover it later on the config screen.
+        message += (
+            f" Warning: the model file could not be saved ({result.save_error}) — "
+            "it will be lost on the next restart or redeploy."
+        )
+
     return TrainResultOut(
         trained=True,
         promoted=promoted,
-        message=(
-            f"Level 2 ({result.algorithm}) promoted to champion: lift {l2_report.lift}× beats Level 1 {l1_report.lift}×."
-            if promoted
-            else f"Level 2 ({result.algorithm}) did not beat Level 1 (lift {l2_report.lift}× ≤ {l1_report.lift}×). Level 1 remains champion."
-        ),
+        message=message,
         algorithm=result.algorithm,
         version=result.version,
         cv_roc_auc=result.cv_roc_auc,

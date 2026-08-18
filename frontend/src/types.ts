@@ -54,6 +54,15 @@ export interface EmailStatus {
   detail: string;
 }
 
+/** Whether this host has anywhere durable to KEEP a backup between deploys.
+ *  `mounted: false` is the expected state on a platform like Render — on-demand
+ *  backup still works there, it just streams to the browser instead. */
+export interface BackupStorage {
+  mounted: boolean;
+  path: string;
+  detail: string;
+}
+
 export interface BackupFile {
   filename: string;
   size_bytes: number;
@@ -314,6 +323,10 @@ export interface PredictionConfig {
   horizon_days: number;
   champion_model_version_id: number | null;
   champion_name: string | null;
+  /** False when champion_name names a model whose .joblib file is missing on
+   *  this host (e.g. after a redeploy with no persistent /models storage) —
+   *  scoring has already fallen back to the statistical method regardless. */
+  champion_available: boolean;
 }
 
 export interface GenerateSyntheticResult {

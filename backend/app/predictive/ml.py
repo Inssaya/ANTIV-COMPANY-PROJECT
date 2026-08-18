@@ -18,6 +18,7 @@ CPU-only, no GPU (NFR-08). Everything runs on-premise.
 """
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -30,6 +31,8 @@ from ..config import get_settings
 from .engine import Factor, load_failures_by_machine
 from .features import FEATURE_NAMES, FailureEvent, MachineFeatures, build_features
 
+logger = logging.getLogger("uvicorn.error")
+
 
 @dataclass
 class TrainingResult:
@@ -40,6 +43,13 @@ class TrainingResult:
     cv_roc_auc: float
     artifact_path: str
     feature_importances: dict[str, float]
+    # Set when training succeeded but the .joblib file could not be written
+    # (disk full, MODELS_DIR unwritable). The trained model still exists
+    # in-memory and can be used immediately, but the admin needs to know it
+    # will not survive a restart — that is precisely the gap that let a
+    # registry row silently outlive its artifact (see routers/predictions.py
+    # `_config_out`'s champion_available check).
+    save_error: str | None = None
 
 
 def _as_utc(dt: datetime) -> datetime:
@@ -115,6 +125,11 @@ class MLModel:
         return out
 
     def save(self, path: str) -> None:
+        """Raises on failure — every OTHER disk write in this module
+        (retrieval.py's index cache, data.py's backups) treats persistence as
+        best-effort and degrades gracefully; the caller here (`train()`) is
+        what applies that same policy, because it also has to decide what the
+        training RESULT means when the file could not be written."""
         os.makedirs(os.path.dirname(path), exist_ok=True)
         joblib.dump(
             {"estimator": self.estimator, "algorithm": self.algorithm,
@@ -196,7 +211,18 @@ def train(
     settings = get_settings()
     artifact_path = os.path.join(settings.models_dir, f"{version}.joblib")
     model = MLModel(best_est, best_name, version, importances)
-    model.save(artifact_path)
+
+    save_error = None
+    try:
+        model.save(artifact_path)
+    except OSError as exc:
+        # Training itself succeeded — do not throw the result away over a
+        # storage problem. The model is usable immediately (e.g. for the
+        # champion/challenger backtest that runs right after this returns);
+        # it just cannot be reloaded after a restart, which the caller must
+        # be told rather than discover later as a missing champion file.
+        logger.warning("Could not save trained model to %s: %s", artifact_path, exc)
+        save_error = str(exc)
 
     result = TrainingResult(
         version=version,
@@ -206,6 +232,7 @@ def train(
         cv_roc_auc=round(best_auc, 4),
         artifact_path=artifact_path,
         feature_importances={k: round(v, 4) for k, v in importances.items()},
+        save_error=save_error,
     )
     return model, result
 
