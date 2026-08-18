@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     seed_test_data: bool = False
 
     # ---- Outbound email (verification + password-reset codes) ----
+    # Transport. "smtp" suits an on-premise server and local Docker. Managed
+    # hosts (Render, Heroku, Fly) null-route outbound ports 25/465/587 to stop
+    # spam, so SMTP there fails with "[Errno 101] Network is unreachable" no
+    # matter how correct the credentials are — use an HTTPS provider instead:
+    #   resend | brevo | sendgrid   (port 443, never blocked)
+    # Those need EMAIL_API_KEY and a SMTP_FROM the provider has verified.
+    email_provider: str = "smtp"
+    email_api_key: str = ""
     # Any SMTP server. For Gmail, SMTP_PASSWORD must be an *app password*
     # (16 characters, generated in the Google account security settings) — a
     # normal account password is refused. Leave SMTP_HOST empty to disable

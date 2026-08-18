@@ -39,6 +39,30 @@ def _by_email(db, email: str) -> User | None:
     return db.scalar(select(User).where(func.lower(User.email) == email.strip().lower()))
 
 
+def _mask_email(email: str) -> str:
+    """`yassine@gmail.com` -> `y*****e@gmail.com`.
+
+    Confirms which address received the code without reprinting it in full, so
+    a screen glanced at over somebody's shoulder gives nothing away.
+    """
+    name, _, domain = email.partition("@")
+    if not domain:
+        return email
+    if len(name) <= 2:
+        return f"{name[0]}*@{domain}"
+    return f"{name[0]}{'*' * (len(name) - 2)}{name[-1]}@{domain}"
+
+
+def _reset_body(full_name: str, code: str, minutes: int) -> str:
+    return (
+        f"Hello {full_name},\n\n"
+        f"Your password reset code is:\n\n    {code}\n\n"
+        f"It expires in {minutes} minutes and can be used once.\n\n"
+        "If you did not request this, you can ignore this message — your\n"
+        "password has not changed.\n"
+    )
+
+
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: DbSession) -> TokenResponse:
     # Case-insensitive, matching password recovery — otherwise an address that
@@ -67,22 +91,52 @@ def me(user: CurrentUser) -> UserOut:
 def forgot_password(payload: ForgotPasswordRequest, db: DbSession) -> CodeSentOut:
     """Email a single-use reset code.
 
-    This endpoint is unauthenticated, so the response must be identical whether
-    or not the address exists — otherwise anyone could use it to enumerate who
-    works here. Unknown addresses therefore take the same shape of answer, and
-    the real outcome is only visible in the server log.
+    Unknown addresses are rejected outright rather than answered with a vague
+    "if that address exists...". That is a deliberate trade: the vague answer
+    hides whether an address has an account, but on a tool where accounts are
+    created by one admin for a known team, that protection buys little and costs
+    a lot — somebody who mistypes their address waits for a code that was never
+    going to arrive, and calls the admin anyway, which is the interruption this
+    feature exists to remove.
+
+    A code is only ever sent to the address stored on the account, so a typo
+    cannot deliver somebody else's reset code to the person who typed it.
     """
-    settings = get_settings()
     user = _by_email(db, payload.email)
+    if user is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            "No account uses this email address. Check the spelling, or ask an administrator.",
+        )
+    if not user.is_active:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "This account is deactivated. Ask an administrator to reactivate it.",
+        )
+    if not mailer.email_configured():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Email is not configured on this server, so no code can be sent. "
+            "Ask an administrator to reset your password.",
+        )
 
-    if user is not None and user.is_active:
-        code, minutes = issue_code(db, user_id=user.id, purpose=CodePurpose.password_reset)
-        mailer.send_password_reset(user.email, user.full_name, code, minutes)
-
+    code, minutes = issue_code(db, user_id=user.id, purpose=CodePurpose.password_reset)
+    sent, detail = mailer.send_email_detailed(
+        user.email,
+        "Your password reset code",
+        _reset_body(user.full_name, code, minutes),
+    )
+    if not sent:
+        # The caller is waiting for an email that is not coming. Telling them it
+        # was sent would leave them retrying forever.
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            f"The code could not be delivered. {detail}",
+        )
     return CodeSentOut(
         sent=True,
-        expires_in_minutes=settings.code_expire_minutes,
-        detail="If that address has an account, a code is on its way.",
+        expires_in_minutes=minutes,
+        detail=f"A code was sent to {_mask_email(user.email)}.",
     )
 
 

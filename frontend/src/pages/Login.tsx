@@ -77,9 +77,11 @@ export default function Login() {
 /**
  * Self-service password reset, in two steps inside one dialog.
  *
- * Step 1 never reveals whether the address exists — the server answers
- * identically either way, so this screen cannot be used to discover who works
- * here. That is why it always advances to step 2.
+ * Step 1 only advances once the server confirms the address has an account and
+ * the code actually went out. An unknown address, a deactivated account or a
+ * transport failure all stop here with the reason — otherwise somebody who
+ * mistyped their address sits on step 2 waiting for a code that is never
+ * coming, and calls the admin anyway.
  */
 function ForgotPassword({ initialEmail, onClose }: { initialEmail: string; onClose: () => void }) {
   const [step, setStep] = useState<"email" | "code">("email");
@@ -88,6 +90,7 @@ function ForgotPassword({ initialEmail, onClose }: { initialEmail: string; onClo
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [minutes, setMinutes] = useState(15);
+  const [sentTo, setSentTo] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -105,6 +108,7 @@ function ForgotPassword({ initialEmail, onClose }: { initialEmail: string; onClo
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail ?? "Could not send the code");
       if (typeof data.expires_in_minutes === "number") setMinutes(data.expires_in_minutes);
+      if (typeof data.detail === "string") setSentTo(data.detail);
       setStep("code");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the code");
@@ -180,6 +184,7 @@ function ForgotPassword({ initialEmail, onClose }: { initialEmail: string; onClo
         </form>
       ) : (
         <form className="stack" onSubmit={reset}>
+          {sentTo && <p className="note brand">{sentTo}</p>}
           <TextInput
             label="8-digit code"
             value={code}

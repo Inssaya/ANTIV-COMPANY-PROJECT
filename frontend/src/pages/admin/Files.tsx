@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, getToken } from "../../api";
-import type { BackupFile, DataOperation } from "../../types";
+import type { BackupFile, DataOperation, EmailStatus } from "../../types";
 import {
   Button,
   Card,
@@ -35,6 +35,8 @@ export default function Files() {
   const [backups, setBackups] = useState<BackupFile[]>([]);
   const [backingUp, setBackingUp] = useState(false);
   const [backupNotice, setBackupNotice] = useState("");
+  const [mail, setMail] = useState<EmailStatus | null>(null);
+  const [mailBusy, setMailBusy] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [error, setError] = useState("");
@@ -93,6 +95,30 @@ export default function Files() {
       setError(e instanceof Error ? e.message : "Backup failed");
     } finally {
       setBackingUp(false);
+    }
+  };
+
+  /** Check the mail transport without sending anything. */
+  const checkMail = async () => {
+    setMailBusy(true);
+    try {
+      setMail(await api.get<EmailStatus>("/api/data/email-status"));
+    } catch (e) {
+      setMail({ provider: "?", configured: false, detail: e instanceof Error ? e.message : "Check failed" });
+    } finally {
+      setMailBusy(false);
+    }
+  };
+
+  /** Send one real message to the acting admin and report what came back. */
+  const testMail = async () => {
+    setMailBusy(true);
+    try {
+      setMail(await api.post<EmailStatus>("/api/data/email-test", {}));
+    } catch (e) {
+      setMail({ provider: "?", configured: false, sent: false, detail: e instanceof Error ? e.message : "Send failed" });
+    } finally {
+      setMailBusy(false);
     }
   };
 
@@ -197,6 +223,34 @@ export default function Files() {
               />
             }
           />
+
+          {/* Email diagnostics live here because the alternative way to test
+              mail in production is to trigger a real password reset and read
+              the server log, which needs shell access. */}
+          <div className="stack-sm" style={{ marginTop: "var(--space-5)", borderTop: "1px solid var(--line)", paddingTop: "var(--space-4)" }}>
+            <h3>Outbound email</h3>
+            <p className="muted" style={{ fontSize: 12 }}>
+              Password-reset and verification codes depend on this. Managed hosts often block
+              outbound SMTP — if that is the case here, the check below says so.
+            </p>
+            <div className="row">
+              <Button size="sm" icon="search" disabled={mailBusy} onClick={checkMail}>
+                Check configuration
+              </Button>
+              <Button size="sm" icon="send" disabled={mailBusy} onClick={testMail}>
+                {mailBusy ? "Working…" : "Send test to myself"}
+              </Button>
+            </div>
+            {mail && (
+              <div className={mail.sent === false || !mail.configured ? "error" : "note brand"}>
+                <strong>{mail.provider}</strong>
+                {mail.sent === true && " · delivered"}
+                {mail.sent === false && " · not delivered"}
+                {" — "}
+                {mail.detail}
+              </div>
+            )}
+          </div>
         </Card>
       ) : (
         <>

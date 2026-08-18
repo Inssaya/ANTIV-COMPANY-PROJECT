@@ -366,6 +366,20 @@ class DataOperationOut(BaseModel):
     created_at: datetime
 
 
+class EmailStatusOut(BaseModel):
+    """Mail transport diagnostics for the admin Data page."""
+
+    provider: str
+    configured: bool
+    sent: bool | None = None  # None = nothing was attempted, only inspected
+    detail: str = ""
+
+
+class EmailTestRequest(BaseModel):
+    # Defaults to the acting admin's own address.
+    to: str | None = Field(default=None, max_length=255)
+
+
 class BackupFileOut(BaseModel):
     filename: str
     size_bytes: int

@@ -17,10 +17,11 @@ from sqlalchemy import select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
+from .. import mailer
 from ..config import get_settings
 from ..deps import AdminUser, DbSession
 from ..models import DataOperation
-from ..schemas import BackupFileOut, DataOperationOut
+from ..schemas import BackupFileOut, DataOperationOut, EmailStatusOut, EmailTestRequest
 
 router = APIRouter(prefix="/api/data", tags=["data"])
 
@@ -130,6 +131,43 @@ def list_backups(_: AdminUser) -> list[BackupFileOut]:
         )
     out.sort(key=lambda b: b.created_at, reverse=True)
     return out
+
+
+@router.get("/email-status", response_model=EmailStatusOut)
+def email_status(_: AdminUser) -> EmailStatusOut:
+    """What the mail transport is, and whether it is usable — without sending.
+
+    Exists because the alternative way to test email in production is to trigger
+    a real password reset and watch the server log, which needs shell access.
+    """
+    return EmailStatusOut(
+        provider=(get_settings().email_provider or "smtp").strip().lower(),
+        configured=mailer.email_configured(),
+        detail=mailer.configuration_hint(),
+    )
+
+
+@router.post("/email-test", response_model=EmailStatusOut)
+def email_test(admin: AdminUser, payload: EmailTestRequest) -> EmailStatusOut:
+    """Send one test message to the acting admin and report exactly what happened.
+
+    Reports the transport's own error text, because that is what names the real
+    cause — an unverified sender, a rejected key, a blocked port.
+    """
+    to = (payload.to or admin.email).strip()
+    ok, detail = mailer.send_email_detailed(
+        to,
+        "Test message from the maintenance platform",
+        "This is a test message.\n\n"
+        "If you are reading it, outbound email is working and password-reset\n"
+        "and verification codes will reach their recipients.\n",
+    )
+    return EmailStatusOut(
+        provider=(get_settings().email_provider or "smtp").strip().lower(),
+        configured=mailer.email_configured(),
+        sent=ok,
+        detail=detail,
+    )
 
 
 @router.post("/backups/run", response_model=BackupFileOut, status_code=status.HTTP_201_CREATED)

@@ -45,6 +45,15 @@ export interface DataOperation {
   created_at: string;
 }
 
+/** Mail transport diagnostics. `sent` is undefined when the configuration was
+ *  only inspected rather than exercised. */
+export interface EmailStatus {
+  provider: string;
+  configured: boolean;
+  sent?: boolean;
+  detail: string;
+}
+
 export interface BackupFile {
   filename: string;
   size_bytes: number;

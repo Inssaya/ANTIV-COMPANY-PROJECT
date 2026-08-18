@@ -36,14 +36,24 @@ def admin_headers(admin) -> dict:
 
 @pytest.fixture()
 def sent(monkeypatch) -> list[dict]:
-    """Capture outbound mail instead of sending it."""
+    """Capture outbound mail instead of sending it.
+
+    Both entry points are patched: the templates go through `send_email`, while
+    the reset flow calls `send_email_detailed` so it can report the transport's
+    own error text back to the caller.
+    """
     captured: list[dict] = []
 
     def fake_send(to, subject, body):
         captured.append({"to": to, "subject": subject, "body": body})
         return True
 
+    def fake_send_detailed(to, subject, body):
+        fake_send(to, subject, body)
+        return True, "captured by the test"
+
     monkeypatch.setattr(mailer, "send_email", fake_send)
+    monkeypatch.setattr(mailer, "send_email_detailed", fake_send_detailed)
     monkeypatch.setattr(mailer, "email_configured", lambda: True)
     return captured
 
@@ -81,12 +91,50 @@ def test_forgot_password_emails_a_code_and_resets(client, db_session, technician
     assert login.status_code == 200
 
 
-def test_unknown_email_looks_identical_to_a_known_one(client, sent):
-    """Otherwise the endpoint becomes a way to discover who works here."""
-    known = client.post("/api/auth/forgot-password", json={"email": "nobody@test.com"})
-    assert known.status_code == 200
-    assert known.json()["sent"] is True     # same shape as a real hit
-    assert sent == []                        # but nothing was actually sent
+def test_unknown_email_is_rejected_so_a_typo_is_visible_immediately(client, sent):
+    """A vague "if that address exists" answer leaves someone who mistyped their
+    address waiting for a code that was never coming. On a tool where one admin
+    creates every account for a known team, saying so plainly is the better
+    trade."""
+    res = client.post("/api/auth/forgot-password", json={"email": "nobody@test.com"})
+    assert res.status_code == 404
+    assert "No account" in res.json()["detail"]
+    assert sent == []
+
+
+def test_deactivated_account_cannot_reset(client, db_session, technician, sent):
+    """Otherwise a removed user could talk their way back in through recovery."""
+    technician.is_active = False
+    db_session.commit()
+
+    res = client.post("/api/auth/forgot-password", json={"email": technician.email})
+    assert res.status_code == 403
+    assert sent == []
+
+
+def test_the_code_only_ever_goes_to_the_address_on_the_account(client, technician, sent):
+    """A typo in the CASE of an address still resolves to the same account, and
+    the code goes to the stored address — never to whatever was typed."""
+    res = client.post("/api/auth/forgot-password", json={"email": technician.email.upper()})
+    assert res.status_code == 200
+    assert sent[0]["to"] == technician.email          # stored form, not the typed one
+    assert "@" in res.json()["detail"]                 # tells the user where it went
+    assert technician.email not in res.json()["detail"]  # ...without printing it in full
+
+
+def test_delivery_failure_is_reported_rather_than_claimed_as_sent(client, technician, monkeypatch):
+    """If the transport refuses, saying "code sent" leaves the user retrying
+    forever. This is the Render case: outbound SMTP is unroutable."""
+    monkeypatch.setattr(mailer, "email_configured", lambda: True)
+    monkeypatch.setattr(
+        mailer,
+        "send_email_detailed",
+        lambda to, subject, body: (False, "The server has no route to the SMTP port (errno 101)."),
+    )
+
+    res = client.post("/api/auth/forgot-password", json={"email": technician.email})
+    assert res.status_code == 502
+    assert "errno 101" in res.json()["detail"]
 
 
 def test_code_is_single_use(client, technician, sent):

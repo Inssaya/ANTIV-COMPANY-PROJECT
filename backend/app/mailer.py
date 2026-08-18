@@ -1,17 +1,29 @@
-"""Outbound email (SMTP) for verification and password-reset codes.
+"""Outbound email for verification and password-reset codes.
 
-Uses the standard library only — no new dependency for what is a handful of
-short messages a day.
+TWO TRANSPORTS, because one of them cannot work everywhere
+----------------------------------------------------------
+SMTP is the obvious choice and works fine on a plant server or in local Docker.
+It does **not** work on most managed hosting: Render, Heroku, Fly and others
+null-route outbound ports 25/465/587 so their address ranges cannot be used to
+send spam. The symptom is unmistakable and worth recognising:
 
-Two deliberate choices:
+    [Errno 101] Network is unreachable
 
-* **Failure is reported, never silent.** ``send_email`` returns a bool and logs
-  the reason. Callers decide what to do: the forgot-password flow swallows the
-  failure (telling an anonymous caller that an address is unknown would let
-  anyone probe which emails exist), while an admin performing an action gets the
-  error surfaced, because they are waiting for a code that will never arrive.
-* **A short timeout.** An unreachable SMTP host must not hold a request open;
-  10 s is long enough for Gmail and short enough not to look like a hang.
+That is ENETUNREACH — *no route to the destination*. It is not a credentials
+problem and not a firewall drop: a dropped packet gives ETIMEDOUT (110) after a
+delay, a rejected one gives ECONNREFUSED (111). An immediate "unreachable"
+means the port is unroutable from that host, and no SMTP setting will change it.
+
+So `EMAIL_PROVIDER` selects the transport:
+
+    smtp                     the default; for on-premise and local Docker
+    resend | brevo | sendgrid  HTTPS APIs on port 443, which is never blocked
+
+Provider-neutral on purpose, matching how the LLM endpoint is configured: moving
+between them is an environment change, never a code change.
+
+Failure is reported, never silent. `send_email` returns a bool and logs the
+reason. Callers decide what to do with that.
 """
 from __future__ import annotations
 
@@ -20,55 +32,164 @@ import smtplib
 import ssl
 from email.message import EmailMessage
 
+import httpx
+
 from .config import get_settings
 
 logger = logging.getLogger(__name__)
 
-TIMEOUT_SECONDS = 10
+TIMEOUT_SECONDS = 15
+
+# Where each HTTPS provider accepts a message, and how it authenticates.
+_HTTP_PROVIDERS = {
+    "resend": "https://api.resend.com/emails",
+    "brevo": "https://api.brevo.com/v3/smtp/email",
+    "sendgrid": "https://api.sendgrid.com/v3/mail/send",
+}
+
+
+def _provider() -> str:
+    return (get_settings().email_provider or "smtp").strip().lower()
 
 
 def email_configured() -> bool:
-    """True when enough SMTP settings are present to attempt a send."""
+    """True when the selected transport has everything it needs."""
     s = get_settings()
+    provider = _provider()
+    if provider in _HTTP_PROVIDERS:
+        return bool(s.email_api_key and (s.smtp_from or s.smtp_user))
     return bool(s.smtp_host and s.smtp_user and s.smtp_password)
 
 
-def send_email(to: str, subject: str, body: str) -> bool:
-    """Send one plain-text message. Returns True on success.
+def configuration_hint() -> str:
+    """One line explaining what is missing, for the admin diagnostics view."""
+    s = get_settings()
+    provider = _provider()
+    if provider in _HTTP_PROVIDERS:
+        if not s.email_api_key:
+            return f"EMAIL_PROVIDER={provider} needs EMAIL_API_KEY."
+        if not (s.smtp_from or s.smtp_user):
+            return "Set SMTP_FROM to the verified sender address."
+        return f"Sending over HTTPS via {provider}."
+    if provider != "smtp":
+        return f"Unknown EMAIL_PROVIDER '{provider}'. Use smtp, {', '.join(_HTTP_PROVIDERS)}."
+    if not (s.smtp_host and s.smtp_user and s.smtp_password):
+        return "SMTP_HOST, SMTP_USER and SMTP_PASSWORD are required for EMAIL_PROVIDER=smtp."
+    return f"Sending over SMTP via {s.smtp_host}:{s.smtp_port}."
 
-    Never raises: every failure path logs and returns False, so a mail outage
-    degrades the feature rather than turning into a 500.
-    """
+
+def _sender() -> str:
+    s = get_settings()
+    return s.smtp_from or s.smtp_user
+
+
+def _send_via_http(provider: str, to: str, subject: str, body: str) -> tuple[bool, str]:
+    """POST the message to a provider's HTTPS API. Returns (ok, detail)."""
     settings = get_settings()
-    if not email_configured():
-        logger.warning("Email not sent to %s — SMTP is not configured (%s)", to, subject)
-        return False
+    url = _HTTP_PROVIDERS[provider]
+    sender = _sender()
 
+    if provider == "resend":
+        headers = {"Authorization": f"Bearer {settings.email_api_key}"}
+        payload = {"from": sender, "to": [to], "subject": subject, "text": body}
+    elif provider == "brevo":
+        headers = {"api-key": settings.email_api_key, "accept": "application/json"}
+        payload = {
+            "sender": {"email": sender},
+            "to": [{"email": to}],
+            "subject": subject,
+            "textContent": body,
+        }
+    else:  # sendgrid
+        headers = {"Authorization": f"Bearer {settings.email_api_key}"}
+        payload = {
+            "personalizations": [{"to": [{"email": to}]}],
+            "from": {"email": sender},
+            "subject": subject,
+            "content": [{"type": "text/plain", "value": body}],
+        }
+
+    response = httpx.post(url, json=payload, headers=headers, timeout=TIMEOUT_SECONDS)
+    if response.status_code >= 300:
+        # The provider's own message is far more useful than a status code:
+        # it names the unverified sender, the invalid key, the exceeded quota.
+        return False, f"{provider} returned {response.status_code}: {response.text[:300]}"
+    return True, f"accepted by {provider}"
+
+
+def _send_via_smtp(to: str, subject: str, body: str) -> tuple[bool, str]:
+    settings = get_settings()
     message = EmailMessage()
-    message["From"] = settings.smtp_from or settings.smtp_user
+    message["From"] = _sender()
     message["To"] = to
     message["Subject"] = subject
     message.set_content(body)
 
-    try:
-        if settings.smtp_ssl:
-            context = ssl.create_default_context()
-            with smtplib.SMTP_SSL(
-                settings.smtp_host, settings.smtp_port, timeout=TIMEOUT_SECONDS, context=context
-            ) as server:
-                server.login(settings.smtp_user, settings.smtp_password)
-                server.send_message(message)
-        else:
-            with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=TIMEOUT_SECONDS) as server:
-                server.starttls(context=ssl.create_default_context())
-                server.login(settings.smtp_user, settings.smtp_password)
-                server.send_message(message)
-    except Exception as exc:  # noqa: BLE001 — smtplib raises a wide family
-        logger.error("Email to %s failed (%s): %s", to, type(exc).__name__, exc)
-        return False
+    if settings.smtp_ssl:
+        with smtplib.SMTP_SSL(
+            settings.smtp_host,
+            settings.smtp_port,
+            timeout=TIMEOUT_SECONDS,
+            context=ssl.create_default_context(),
+        ) as server:
+            server.login(settings.smtp_user, settings.smtp_password)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=TIMEOUT_SECONDS) as server:
+            server.starttls(context=ssl.create_default_context())
+            server.login(settings.smtp_user, settings.smtp_password)
+            server.send_message(message)
+    return True, f"accepted by {settings.smtp_host}"
 
-    logger.info("Email sent to %s: %s", to, subject)
-    return True
+
+def send_email_detailed(to: str, subject: str, body: str) -> tuple[bool, str]:
+    """Send one plain-text message, returning (ok, human-readable detail).
+
+    Never raises: a mail outage degrades the feature instead of turning into a
+    500 for whoever triggered it.
+    """
+    if not email_configured():
+        detail = configuration_hint()
+        logger.warning("Email not sent to %s — %s", to, detail)
+        return False, detail
+
+    provider = _provider()
+    try:
+        if provider in _HTTP_PROVIDERS:
+            ok, detail = _send_via_http(provider, to, subject, body)
+        elif provider == "smtp":
+            ok, detail = _send_via_smtp(to, subject, body)
+        else:
+            return False, configuration_hint()
+    except OSError as exc:
+        # ENETUNREACH here almost always means the host blocks outbound SMTP.
+        # Saying so turns a mystifying errno into an actionable instruction.
+        if getattr(exc, "errno", None) == 101:
+            detail = (
+                "The server has no route to the SMTP port (errno 101). Managed hosts such as "
+                "Render block outbound ports 25/465/587. Switch EMAIL_PROVIDER to an HTTPS "
+                f"transport ({', '.join(_HTTP_PROVIDERS)}) and set EMAIL_API_KEY."
+            )
+        else:
+            detail = f"{type(exc).__name__}: {exc}"
+        logger.error("Email to %s failed — %s", to, detail)
+        return False, detail
+    except Exception as exc:  # noqa: BLE001 — smtplib and httpx raise wide families
+        detail = f"{type(exc).__name__}: {exc}"
+        logger.error("Email to %s failed — %s", to, detail)
+        return False, detail
+
+    if ok:
+        logger.info("Email sent to %s (%s): %s", to, detail, subject)
+    else:
+        logger.error("Email to %s failed — %s", to, detail)
+    return ok, detail
+
+
+def send_email(to: str, subject: str, body: str) -> bool:
+    """Backwards-compatible wrapper: just whether it worked."""
+    ok, _detail = send_email_detailed(to, subject, body)
+    return ok
 
 
 # ---------------------------------------------------------------- templates
