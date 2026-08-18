@@ -37,7 +37,24 @@ export default function Management({ section = "plant" }: { section?: MgmtSectio
 
   return (
     <>
+      {/* Section nav sits on the LEFT — it is where you are, so it reads first.
+          Section-specific actions sit on the right, or inside the section's own
+          card header (Users puts "Create user" there). */}
       <div className="mgmt-header-row">
+        <nav className="mgmt-nav" aria-label="Management sections">
+          {SECTIONS.map((s) => (
+            <Link
+              key={s.key}
+              to={s.to}
+              className={"mgmt-nav-item" + (section === s.key ? " active" : "")}
+              aria-current={section === s.key ? "page" : undefined}
+            >
+              <Icon name={s.icon} size={15} />
+              {t(s.labelId)}
+            </Link>
+          ))}
+        </nav>
+
         {section === "plant" ? (
           <div className="mgmt-topbar">
             <div className="room-search mgmt-topbar-search">
@@ -55,20 +72,6 @@ export default function Management({ section = "plant" }: { section?: MgmtSectio
             </div>
           </div>
         ) : <div className="mgmt-topbar-spacer" />}
-
-        <nav className="mgmt-nav" aria-label="Management sections">
-          {SECTIONS.map((s) => (
-            <Link
-              key={s.key}
-              to={s.to}
-              className={"mgmt-nav-item" + (section === s.key ? " active" : "")}
-              aria-current={section === s.key ? "page" : undefined}
-            >
-              <Icon name={s.icon} size={15} />
-              {t(s.labelId)}
-            </Link>
-          ))}
-        </nav>
       </div>
 
       {section === "plant" && (

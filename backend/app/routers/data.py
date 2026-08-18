@@ -5,14 +5,19 @@ the files themselves — the app stays lean. Database backups are produced night
 by the `backup` compose service into ./backups (mounted read-only here) and are
 listed/downloaded from disk.
 """
+import gzip
 import os
+import shutil
+import subprocess
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..deps import AdminUser, DbSession
 from ..models import DataOperation
 from ..schemas import BackupFileOut, DataOperationOut
@@ -70,6 +75,39 @@ def list_operations(
     ]
 
 
+# A dump is judged by its UNCOMPRESSED size, not its file size.
+#
+# The obvious check — "is the file tiny?" — is wrong: dump text is extremely
+# repetitive, so a small but perfectly valid dump can compress below any
+# threshold you pick, and would be reported as failed. Gzip records the
+# uncompressed length in the last four bytes of the stream, so the real size is
+# one seek away regardless of how well it compressed.
+MIN_DUMP_BYTES = 512
+
+
+def _uncompressed_size(path: str) -> int | None:
+    """Uncompressed length from the gzip trailer, or None if unreadable.
+
+    ISIZE is modulo 2**32; irrelevant here, where dumps are measured in
+    hundreds of kilobytes, but it is why this is not a general-purpose helper.
+    """
+    try:
+        with open(path, "rb") as fh:
+            if fh.read(2) != b"\x1f\x8b":
+                return None  # not a gzip file at all
+            fh.seek(-4, os.SEEK_END)
+            return int.from_bytes(fh.read(4), "little")
+    except OSError:
+        return None
+
+
+def _is_usable_dump(path: str) -> bool:
+    size = _uncompressed_size(path)
+    if size is None:
+        return False
+    return size >= MIN_DUMP_BYTES
+
+
 @router.get("/backups", response_model=list[BackupFileOut])
 def list_backups(_: AdminUser) -> list[BackupFileOut]:
     if not os.path.isdir(BACKUP_DIR):
@@ -79,16 +117,91 @@ def list_backups(_: AdminUser) -> list[BackupFileOut]:
         path = os.path.join(BACKUP_DIR, name)
         if not os.path.isfile(path):
             continue
+        if name.startswith(".in-progress-"):
+            continue  # a dump being written right now
         st = os.stat(path)
         out.append(
             BackupFileOut(
                 filename=name,
                 size_bytes=st.st_size,
                 created_at=datetime.fromtimestamp(st.st_mtime, tz=timezone.utc),
+                is_valid=_is_usable_dump(path),
             )
         )
     out.sort(key=lambda b: b.created_at, reverse=True)
     return out
+
+
+@router.post("/backups/run", response_model=BackupFileOut, status_code=status.HTTP_201_CREATED)
+def run_backup(admin: AdminUser, db: DbSession) -> BackupFileOut:
+    """Take a database dump right now.
+
+    Same mechanism as the nightly job — `pg_dump` piped through gzip — so the
+    output is an ordinary PostgreSQL dump restorable with psql, not a
+    proprietary format that needs this application to read it.
+
+    Written to a temporary name and moved into place only on success, so a
+    failure can never leave behind an empty file that looks like a backup.
+    """
+    if not os.path.isdir(BACKUP_DIR):
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            f"The backup directory {BACKUP_DIR} is not mounted on this deployment.",
+        )
+    if shutil.which("pg_dump") is None:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "pg_dump is not installed in this container, so on-demand backups are unavailable.",
+        )
+
+    url = make_url(get_settings().database_url)
+    if not url.get_backend_name().startswith("postgresql"):
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "On-demand backup requires PostgreSQL.",
+        )
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    final_name = f"maintenance-{stamp}.sql.gz"
+    tmp_path = os.path.join(BACKUP_DIR, f".in-progress-{stamp}.sql.gz")
+    final_path = os.path.join(BACKUP_DIR, final_name)
+
+    env = {**os.environ, "PGPASSWORD": url.password or ""}
+    command = [
+        "pg_dump",
+        "-h", url.host or "db",
+        "-p", str(url.port or 5432),
+        "-U", url.username or "postgres",
+        url.database or "postgres",
+    ]
+
+    try:
+        with gzip.open(tmp_path, "wb") as archive:
+            process = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
+            if process.returncode != 0:
+                raise RuntimeError((process.stderr or b"").decode("utf-8", "replace")[:400] or "pg_dump failed")
+            archive.write(process.stdout)
+    except Exception as exc:  # noqa: BLE001 — surface any failure as one message
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Backup failed: {exc}")
+
+    os.replace(tmp_path, final_path)
+    st = os.stat(final_path)
+    record_operation(
+        db,
+        action="export",
+        category="backup",
+        filename=final_name,
+        summary=f"Manual database backup ({st.st_size // 1024} KB)",
+        user_id=admin.id,
+    )
+    return BackupFileOut(
+        filename=final_name,
+        size_bytes=st.st_size,
+        created_at=datetime.fromtimestamp(st.st_mtime, tz=timezone.utc),
+        is_valid=_is_usable_dump(final_path),
+    )
 
 
 def _safe_backup_path(filename: str) -> str:

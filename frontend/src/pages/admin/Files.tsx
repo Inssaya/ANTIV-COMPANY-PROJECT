@@ -33,6 +33,8 @@ export default function Files() {
   const [tab, setTab] = useState<Tab>("import");
   const [ops, setOps] = useState<DataOperation[]>([]);
   const [backups, setBackups] = useState<BackupFile[]>([]);
+  const [backingUp, setBackingUp] = useState(false);
+  const [backupNotice, setBackupNotice] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [error, setError] = useState("");
@@ -79,10 +81,41 @@ export default function Files() {
 
   const reloadBackups = () => api.get<BackupFile[]>("/api/data/backups").then(setBackups).catch((e) => setError(e.message));
 
+  const runBackup = async () => {
+    setBackingUp(true);
+    setError("");
+    setBackupNotice("");
+    try {
+      const made = await api.post<BackupFile>("/api/data/backups/run", {});
+      setBackupNotice(`Backup created: ${made.filename}`);
+      await reloadBackups();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Backup failed");
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
   const kb = (n: number) => (n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
   const backupColumns: Column<BackupFile>[] = [
-    { key: "file", header: "File", render: (b) => b.filename },
+    {
+      key: "file",
+      header: "File",
+      render: (b) => (
+        <span className="badge-cluster">
+          {b.filename}
+          {/* A dump that failed still leaves a file behind. Listing it as an
+              ordinary backup is worse than showing nothing, because it looks
+              like the data is covered when it is not. */}
+          {!b.is_valid && (
+            <Pill tone="danger" title="This dump is empty — the backup run failed. It cannot be restored.">
+              failed
+            </Pill>
+          )}
+        </span>
+      ),
+    },
     { key: "date", header: "Date", align: "right", render: (b) => formatLocal(b.created_at) },
     { key: "size", header: "Size", align: "right", render: (b) => kb(b.size_bytes) },
     {
@@ -91,7 +124,7 @@ export default function Files() {
       align: "right",
       render: (b) => (
         <div className="row-actions">
-          <Button size="sm" icon="download" onClick={() => downloadBackup(b.filename)}>
+          <Button size="sm" icon="download" disabled={!b.is_valid} onClick={() => downloadBackup(b.filename)}>
             Download
           </Button>
           <Button
@@ -144,8 +177,14 @@ export default function Files() {
       {tab === "backup" ? (
         <Card
           title={<>Database backups <span className="muted">({backups.length})</span></>}
-          subtitle="Automatic nightly dumps of the whole database, kept on the server (14 most recent). Download one to keep an off-site copy."
+          subtitle="Automatic nightly dumps of the whole database (14 most recent are kept). Download one to keep an off-site copy."
+          actions={
+            <Button variant="primary" icon="database" disabled={backingUp} onClick={runBackup}>
+              {backingUp ? "Backing up…" : "Back up now"}
+            </Button>
+          }
         >
+          {backupNotice && <div className="note brand">{backupNotice}</div>}
           <DataTable
             columns={backupColumns}
             rows={backups}
@@ -154,7 +193,7 @@ export default function Files() {
               <EmptyState
                 icon={<Icon name="database" size={30} />}
                 title="No backups yet"
-                hint="The first nightly backup will appear here within 24h of starting the app."
+                hint="Nightly backups run once a day — or press “Back up now” to take one immediately."
               />
             }
           />

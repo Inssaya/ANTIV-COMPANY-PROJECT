@@ -1040,6 +1040,22 @@ td.has-rail { padding-left: var(--space-4); }
 }
 .login-form { display: flex; flex-direction: column; gap: var(--space-4); }
 
+/* A text link that is really a button (opens a dialog, switches a step).
+   Rendered as a link so it reads as secondary next to the primary action. */
+.link-button {
+  align-self: center;
+  background: none;
+  border: 0;
+  padding: var(--space-2);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink3);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link-button:hover { color: var(--accent); }
+
 /* ================================================================
    Intervention flow
    ================================================================ */

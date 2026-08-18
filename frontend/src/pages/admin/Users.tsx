@@ -1,42 +1,41 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
-import type { Role, User } from "../../types";
-import { Button, Card, DataTable, Pill, Select, TextInput, type Column } from "../../ui";
+import type { Role, User, UserDetail } from "../../types";
+import { Button, Card, DataTable, Icon, Modal, Pill, Select, TextInput, type Column } from "../../ui";
+import { formatDuration, formatLocal } from "../../util";
 
-/** Admin user management: create, edit, set role, activate/deactivate, delete. */
+/**
+ * ADMIN — USER MANAGEMENT.
+ *
+ * The page is deliberately thin: a table, and one button. Creating a user is a
+ * dialog rather than a permanent form, because account creation is rare and an
+ * always-visible form pushed the actual list of users below the fold.
+ *
+ * Row actions are two, not four. Everything about one person — their work,
+ * whether we can reach them, deactivation, deletion — lives in the OPEN dialog,
+ * where there is room to explain what each action does before it is taken.
+ */
 export default function Users() {
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({ full_name: "", matricule: "", email: "", phone: "", password: "", role: "technician" as Role });
+  const [createOpen, setCreateOpen] = useState(false);
+  const [openUser, setOpenUser] = useState<User | null>(null);
 
   const load = () => api.get<User[]>("/api/users").then(setUsers).catch((e) => setError(e.message));
   useEffect(() => {
     load();
   }, []);
 
-  const run = async (fn: () => Promise<unknown>) => {
+  const resetPassword = async (u: User) => {
+    const pw = window.prompt(`New password for ${u.full_name} (min 6 characters):`);
+    if (!pw) return;
     setError("");
     try {
-      await fn();
+      await api.patch(`/api/users/${u.id}`, { password: pw });
       load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Operation failed");
+      setError(e instanceof Error ? e.message : "Could not reset the password");
     }
-  };
-
-  const create = () =>
-    run(async () => {
-      await api.post("/api/users", {
-        ...form,
-        matricule: form.matricule.trim() || null,
-        phone: form.phone.trim() || null,
-      });
-      setForm({ full_name: "", matricule: "", email: "", phone: "", password: "", role: "technician" });
-    });
-
-  const edit = (u: User, field: "full_name" | "matricule" | "phone", label: string) => {
-    const v = window.prompt(`${label} for ${u.full_name}:`, (u[field] as string) ?? "");
-    if (v !== null) run(() => api.patch(`/api/users/${u.id}`, { [field]: v }));
   };
 
   const columns: Column<User>[] = [
@@ -44,48 +43,35 @@ export default function Users() {
       key: "name",
       header: "Name",
       render: (u) => (
-        <span style={{ cursor: "pointer" }} title="Click to rename" onClick={() => edit(u, "full_name", "Name")}>
-          {u.full_name}
+        <span className="badge-cluster">
+          <span className="strong">{u.full_name}</span>
+          {!u.is_active && <Pill tone="danger">inactive</Pill>}
         </span>
       ),
     },
-    {
-      key: "matricule",
-      header: "Matricule",
-      render: (u) => (
-        <span style={{ cursor: "pointer" }} title="Click to change" onClick={() => edit(u, "matricule", "Matricule")}>
-          {u.matricule ?? <span className="muted">—</span>}
-        </span>
-      ),
-    },
+    { key: "matricule", header: "Matricule", render: (u) => u.matricule ?? <span className="muted">—</span> },
     { key: "email", header: "Email", render: (u) => u.email },
-    {
-      key: "phone",
-      header: "Phone",
-      render: (u) => (
-        <span style={{ cursor: "pointer" }} title="Click to change" onClick={() => edit(u, "phone", "Phone")}>
-          {u.phone ?? <span className="muted">—</span>}
-        </span>
-      ),
-    },
     {
       key: "role",
       header: "Role",
-      render: (u) => (
-        <select
-          aria-label={`Role for ${u.full_name}`}
-          value={u.role}
-          onChange={(e) => run(() => api.patch(`/api/users/${u.id}`, { role: e.target.value }))}
-        >
-          <option value="technician">technician</option>
-          <option value="admin">admin</option>
-        </select>
-      ),
+      render: (u) => <Pill tone={u.role === "admin" ? "brand" : "neutral"}>{u.role}</Pill>,
     },
     {
-      key: "status",
-      header: "Status",
-      render: (u) => <Pill tone={u.is_active ? "success" : "danger"}>{u.is_active ? "active" : "inactive"}</Pill>,
+      key: "verified",
+      header: "Email",
+      render: (u) =>
+        u.is_verified ? (
+          <Pill tone="success">verified</Pill>
+        ) : (
+          <Pill tone="warning" title="This address has not been confirmed — password recovery may not reach them">
+            unverified
+          </Pill>
+        ),
+    },
+    {
+      key: "seen",
+      header: "Last seen",
+      render: (u) => (u.last_login_at ? formatLocal(u.last_login_at) : <span className="muted">never</span>),
     },
     {
       key: "actions",
@@ -93,27 +79,11 @@ export default function Users() {
       align: "right",
       render: (u) => (
         <div className="row-actions">
-          <Button
-            size="sm"
-            onClick={() => {
-              const pw = window.prompt(`New password for ${u.full_name} (min 6 chars):`);
-              if (pw) run(() => api.patch(`/api/users/${u.id}`, { password: pw }));
-            }}
-          >
+          <Button size="sm" icon="user" onClick={() => setOpenUser(u)}>
+            Open
+          </Button>
+          <Button size="sm" onClick={() => resetPassword(u)}>
             Reset password
-          </Button>
-          <Button size="sm" onClick={() => run(() => api.patch(`/api/users/${u.id}`, { is_active: !u.is_active }))}>
-            {u.is_active ? "Deactivate" : "Activate"}
-          </Button>
-          <Button
-            size="sm"
-            variant="danger-outline"
-            onClick={() => {
-              if (window.confirm(`Delete ${u.full_name}? Only possible if they have no interventions.`))
-                run(() => api.delete(`/api/users/${u.id}`));
-            }}
-          >
-            Delete
           </Button>
         </div>
       ),
@@ -122,34 +92,436 @@ export default function Users() {
 
   return (
     <>
-      <Card title="Create user" subtitle="Password must be at least 6 characters">
-        <div className="grid grid-tiles">
-          <TextInput label="Full name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
-          <TextInput label="Matricule" placeholder="e.g. 548" value={form.matricule} onChange={(e) => setForm({ ...form, matricule: e.target.value })} />
-          <TextInput type="email" label="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <TextInput label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-          <TextInput label="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          <Select label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
-            <option value="technician">technician</option>
-            <option value="admin">admin</option>
-          </Select>
-        </div>
-        {error && <div className="error" style={{ marginTop: "var(--space-4)" }}>{error}</div>}
-        <div className="row" style={{ marginTop: "var(--space-4)" }}>
-          <Button
-            variant="primary"
-            icon="plus"
-            onClick={create}
-            disabled={!form.full_name || !form.email || form.password.length < 6}
-          >
+      {error && <div className="error">{error}</div>}
+
+      <Card
+        title={<>Users <span className="muted">({users.length})</span></>}
+        actions={
+          <Button variant="primary" icon="plus" onClick={() => setCreateOpen(true)}>
             Create user
           </Button>
-        </div>
-      </Card>
-
-      <Card title={<>Users <span className="muted">({users.length})</span></>}>
+        }
+      >
         <DataTable columns={columns} rows={users} rowKey={(u) => u.id} />
       </Card>
+
+      {createOpen && (
+        <CreateUser
+          onClose={() => setCreateOpen(false)}
+          onCreated={() => {
+            setCreateOpen(false);
+            load();
+          }}
+        />
+      )}
+
+      {openUser && (
+        <UserDetailDialog
+          user={openUser}
+          onClose={() => setOpenUser(null)}
+          onChanged={() => {
+            setOpenUser(null);
+            load();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/** Account creation. The password is generated by the server — an admin should
+ *  not have to invent one, and the user can change it from their profile. */
+function CreateUser({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [form, setForm] = useState({
+    full_name: "",
+    matricule: "",
+    email: "",
+    phone: "",
+    role: "technician" as Role,
+  });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState<{ password: string | null; emailed: boolean; email: string } | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api.post<User & { generated_password: string | null; email_sent: boolean }>(
+        "/api/users",
+        {
+          full_name: form.full_name,
+          email: form.email.trim(),
+          matricule: form.matricule.trim() || null,
+          phone: form.phone.trim() || null,
+          role: form.role,
+        },
+      );
+      setCreated({ password: res.generated_password, emailed: res.email_sent, email: res.email });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not create the user");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Shown once. The password is not stored in readable form, so if the welcome
+  // email failed this is the only chance to hand it over.
+  if (created) {
+    return (
+      <Modal maxWidth={460} title="User created" onClose={onCreated}>
+        {created.emailed ? (
+          <p className="note brand">
+            Their password and a verification code were emailed to {created.email}.
+          </p>
+        ) : (
+          <div className="error">
+            The welcome email could not be sent. Give them these credentials directly — this password
+            cannot be shown again.
+          </div>
+        )}
+        {created.password && (
+          <div className="stack-sm" style={{ marginTop: "var(--space-4)" }}>
+            <span className="muted" style={{ fontSize: 12 }}>Generated password</span>
+            <code style={{ fontSize: 18, letterSpacing: "0.06em" }}>{created.password}</code>
+          </div>
+        )}
+        <div className="modal-actions">
+          <Button variant="primary" block onClick={onCreated}>Done</Button>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal maxWidth={520} title="Create user" subtitle="A password is generated and emailed automatically" onClose={onClose}>
+      <form className="stack" onSubmit={submit}>
+        <TextInput label="Full name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required autoFocus />
+        <TextInput type="email" label="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+        <div className="grid grid-2">
+          <TextInput label="Matricule" placeholder="e.g. 548" value={form.matricule} onChange={(e) => setForm({ ...form, matricule: e.target.value })} />
+          <TextInput label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        </div>
+        <Select label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
+          <option value="technician">technician</option>
+          <option value="admin">admin</option>
+        </Select>
+        {error && <div className="error">{error}</div>}
+        <div className="modal-actions">
+          <Button type="submit" variant="primary" block disabled={busy || !form.full_name || !form.email}>
+            {busy ? "Creating…" : "Create user"}
+          </Button>
+          <Button type="button" block onClick={onClose}>Cancel</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** One person in full: their work, whether we can reach them, and the two
+ *  actions that change their access. */
+function UserDetailDialog({
+  user,
+  onClose,
+  onChanged,
+}: {
+  user: User;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const [detail, setDetail] = useState<UserDetail | null>(null);
+  const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState<null | "deactivate" | "delete">(null);
+
+  useEffect(() => {
+    setDetail(null);
+    api
+      .get<UserDetail>(`/api/users/${user.id}/detail`)
+      .then(setDetail)
+      .catch((e) => setError(e.message));
+  }, [user.id]);
+
+  const activate = async () => {
+    setError("");
+    try {
+      await api.patch(`/api/users/${user.id}`, { is_active: true });
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not reactivate");
+    }
+  };
+
+  if (confirming === "deactivate") {
+    return <DeactivateFlow user={user} onCancel={() => setConfirming(null)} onDone={onChanged} />;
+  }
+  if (confirming === "delete") {
+    return <DeleteFlow user={user} detail={detail} onCancel={() => setConfirming(null)} onDone={onChanged} />;
+  }
+
+  const stats = detail;
+  const isAdmin = user.role === "admin";
+
+  return (
+    <Modal maxWidth={640} title={user.full_name} subtitle={user.email} onClose={onClose}>
+      {error && <div className="error">{error}</div>}
+
+      <div className="row" style={{ marginBottom: "var(--space-4)" }}>
+        <Pill tone={user.role === "admin" ? "brand" : "neutral"}>{user.role}</Pill>
+        <Pill tone={user.is_active ? "success" : "danger"}>{user.is_active ? "active" : "inactive"}</Pill>
+        <Pill tone={user.is_verified ? "success" : "warning"}>
+          {user.is_verified ? "email verified" : "email unverified"}
+        </Pill>
+      </div>
+
+      <div className="stack-sm">
+        <Field label="Matricule" value={user.matricule ?? "—"} />
+        <Field label="Phone" value={user.phone ?? "—"} />
+        <Field label="Account created" value={formatLocal(user.created_at)} />
+        <Field label="Last sign-in" value={user.last_login_at ? formatLocal(user.last_login_at) : "never signed in"} />
+      </div>
+
+      {/* Analysis: technicians only. An admin records no repairs, so the panel
+          is faded rather than filled with zeros pretending to be data. */}
+      <div
+        className="stack-sm"
+        style={{ marginTop: "var(--space-5)", opacity: isAdmin ? 0.45 : 1 }}
+        aria-disabled={isAdmin}
+      >
+        <h3>
+          Work analysis{" "}
+          {isAdmin && <span className="muted" style={{ fontWeight: 400 }}>— not applicable to an administrator</span>}
+        </h3>
+
+        {isAdmin ? (
+          <p className="muted">Administrators do not record interventions, so there is nothing to measure here.</p>
+        ) : !stats ? (
+          <p className="muted">Loading…</p>
+        ) : (
+          <>
+            <div className="row">
+              <Pill tone="neutral">{stats.interventions_total} interventions</Pill>
+              <Pill tone="success">{stats.interventions_finished} finished</Pill>
+              {stats.interventions_in_progress > 0 && (
+                <Pill tone="warning">{stats.interventions_in_progress} in progress</Pill>
+              )}
+              <Pill tone="neutral">{stats.machines_worked} machines</Pill>
+            </div>
+            <Field label="Average repair time" value={stats.mttr_seconds != null ? formatDuration(stats.mttr_seconds) : "—"} />
+            <Field label="Total downtime handled" value={formatDuration(stats.total_downtime_seconds)} />
+            <Field label="Last intervention" value={stats.last_intervention_at ? formatLocal(stats.last_intervention_at) : "—"} />
+
+            {stats.recent.length > 0 && (
+              <>
+                <h3 style={{ marginTop: "var(--space-4)" }}>Recent interventions</h3>
+                <ul className="bullet-list">
+                  {stats.recent.map((iv) => (
+                    <li key={iv.id}>
+                      <span className="strong">{iv.equipment_name}</span> · {iv.failure_type} ·{" "}
+                      {formatLocal(iv.stop_time)}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="modal-actions" style={{ flexWrap: "wrap" }}>
+        {user.is_active ? (
+          <Button block onClick={() => setConfirming("deactivate")}>Deactivate</Button>
+        ) : (
+          <Button block onClick={activate}>Reactivate</Button>
+        )}
+        <Button variant="danger-outline" block icon="alert" onClick={() => setConfirming("delete")}>
+          Delete
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="row" style={{ justifyContent: "space-between", gap: "var(--space-4)" }}>
+      <span className="muted">{label}</span>
+      <span>{value}</span>
+    </div>
+  );
+}
+
+/**
+ * Deactivation, confirmed by a code emailed to the acting admin.
+ *
+ * The pause is the point: removing somebody's access should not be one click
+ * away from a mis-tap, and the code proves the person clicking holds the
+ * admin's own inbox.
+ */
+function DeactivateFlow({ user, onCancel, onDone }: { user: User; onCancel: () => void; onDone: () => void }) {
+  const [stage, setStage] = useState<"explain" | "code">("explain");
+  const [code, setCode] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [minutes, setMinutes] = useState(15);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const requestCode = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api.post<{ expires_in_minutes: number; detail: string }>(
+        `/api/users/${user.id}/request-deactivation-code`,
+        {},
+      );
+      setMinutes(res.expires_in_minutes);
+      setSentTo(res.detail);
+      setStage("code");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not send the confirmation code");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirm = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await api.post(`/api/users/${user.id}/deactivate`, { code: code.trim() });
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Invalid or expired code");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal maxWidth={480} title={`Deactivate ${user.full_name}?`} onClose={onCancel}>
+      {stage === "explain" ? (
+        <>
+          <p className="note brand">
+            Deactivating keeps <strong>everything they recorded</strong>. Their interventions, work segments
+            and history stay exactly as they are, and the KPIs built from them do not change.
+          </p>
+          <ul className="bullet-list" style={{ marginTop: "var(--space-4)" }}>
+            <li>They can no longer sign in.</li>
+            <li>Their name still appears on the work they did.</li>
+            <li>You can reactivate the account at any time.</li>
+          </ul>
+          <p className="muted" style={{ marginTop: "var(--space-4)" }}>
+            To confirm, we will email a code to your own address.
+          </p>
+          {error && <div className="error">{error}</div>}
+          <div className="modal-actions">
+            <Button variant="primary" block onClick={requestCode} disabled={busy}>
+              {busy ? "Sending…" : "Email me a confirmation code"}
+            </Button>
+            <Button block onClick={onCancel}>Cancel</Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="muted">{sentTo || "A code has been emailed to you."} It expires in {minutes} minutes.</p>
+          <TextInput
+            label="8-digit code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={8}
+            autoFocus
+          />
+          {error && <div className="error">{error}</div>}
+          <div className="modal-actions">
+            <Button variant="danger" block onClick={confirm} disabled={busy || code.trim().length < 4}>
+              {busy ? "Confirming…" : "Deactivate account"}
+            </Button>
+            <Button block onClick={onCancel}>Cancel</Button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+/**
+ * Deletion — only ever for an account with no recorded work.
+ *
+ * Somebody who has logged interventions is referenced by that history, by work
+ * segments on other people's repairs, and by audit entries. Removing the row
+ * would corrupt records that are not theirs, so the dialog routes them to
+ * deactivation instead of offering a destructive option that should not exist.
+ */
+function DeleteFlow({
+  user,
+  detail,
+  onCancel,
+  onDone,
+}: {
+  user: User;
+  detail: UserDetail | null;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const hasHistory = (detail?.interventions_total ?? 0) > 0;
+
+  const remove = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await api.delete(`/api/users/${user.id}`);
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete the user");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      maxWidth={480}
+      title={
+        <span className="badge-cluster">
+          <Icon name="alert" size={18} /> Delete {user.full_name}?
+        </span>
+      }
+      onClose={onCancel}
+    >
+      {hasHistory ? (
+        <>
+          <div className="error">
+            This account cannot be deleted. {user.full_name} has recorded{" "}
+            <strong>{detail?.interventions_total} intervention(s)</strong>, and that history — along with the
+            KPIs computed from it — depends on this account existing.
+          </div>
+          <p className="muted" style={{ marginTop: "var(--space-4)" }}>
+            Deactivate the account instead: it revokes their access immediately while keeping every record
+            intact, and it can be undone.
+          </p>
+          <div className="modal-actions">
+            <Button block onClick={onCancel}>Back</Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="note">
+            This account has recorded no interventions, so nothing depends on it and it can be removed
+            cleanly. This cannot be undone.
+          </p>
+          {error && <div className="error">{error}</div>}
+          <div className="modal-actions">
+            <Button variant="danger" block icon="trash" onClick={remove} disabled={busy}>
+              {busy ? "Deleting…" : "Delete permanently"}
+            </Button>
+            <Button block onClick={onCancel}>Cancel</Button>
+          </div>
+        </>
+      )}
+    </Modal>
   );
 }

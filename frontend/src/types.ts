@@ -14,6 +14,25 @@ export interface User {
   is_active: boolean;
   created_at: string;
   has_photo: boolean;
+  /** Email ownership confirmed by a code. Not a login gate — it tells the admin
+   *  whether password recovery can actually reach this person. */
+  is_verified: boolean;
+  last_login_at: string | null;
+}
+
+/** The admin's user popup: the account plus, for technicians, their work. */
+export interface UserDetail {
+  user: User;
+  interventions_total: number;
+  interventions_finished: number;
+  interventions_in_progress: number;
+  mttr_seconds: number | null;
+  total_downtime_seconds: number;
+  machines_worked: number;
+  last_intervention_at: string | null;
+  recent: Intervention[];
+  /** False for admins — they record no repairs, so the panel is faded. */
+  has_analysis: boolean;
 }
 
 export interface DataOperation {
@@ -30,6 +49,10 @@ export interface BackupFile {
   filename: string;
   size_bytes: number;
   created_at: string;
+  /** False when the dump is effectively empty — a pg_dump run that failed.
+   *  Shown as "failed" and not downloadable, because a broken backup that looks
+   *  fine is worse than no backup. */
+  is_valid: boolean;
 }
 
 export interface Project {

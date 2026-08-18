@@ -48,10 +48,22 @@ services:
         condition: service_healthy
     # One line on purpose: a YAML folded scalar mangles multi-line shell with
     # leading operators. `;`-separated statements keep it robust.
+    #
+    # Three fixes over the naive `pg_dump | gzip > file` loop, each for a bug
+    # that actually produced 20-byte (empty gzip) files in ./backups:
+    #
+    #  1. WAIT FOR THE DATABASE. `depends_on: service_healthy` only holds for
+    #     the initial `compose up` — on a host reboot with `restart:
+    #     unless-stopped`, this container races Postgres and pg_dump fails.
+    #  2. `set -o pipefail`, so gzip's success cannot mask pg_dump's failure.
+    #  3. DUMP TO A TEMP FILE, move into place only on success. The shell
+    #     creates the redirect target *before* pg_dump runs, so a failed dump
+    #     used to leave an empty file that looked like a real backup until
+    #     someone tried to restore it.
     entrypoint:
       - bash
       - -c
-      - 'while true; do pg_dump | gzip > "/backups/maintenance-$$(date +%Y%m%d-%H%M%S).sql.gz"; ls -1t /backups/*.sql.gz | tail -n +15 | xargs -r rm --; sleep 86400; done'
+      - 'set -o pipefail; while true; do until pg_isready -q; do echo "waiting for database..."; sleep 3; done; ts=$$(date +%Y%m%d-%H%M%S); tmp="/backups/.in-progress-$$ts.sql.gz"; if pg_dump | gzip > "$$tmp"; then mv "$$tmp" "/backups/maintenance-$$ts.sql.gz"; echo "backup ok: maintenance-$$ts.sql.gz"; else echo "BACKUP FAILED at $$ts" >&2; rm -f "$$tmp"; fi; ls -1t /backups/maintenance-*.sql.gz 2>/dev/null | tail -n +15 | xargs -r rm --; sleep 86400; done'
 
 volumes:
   pgdata:

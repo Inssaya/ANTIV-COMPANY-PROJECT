@@ -101,6 +101,14 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[UserRole] = mapped_column(Enum(UserRole, name="user_role"), nullable=False, default=UserRole.technician)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Email ownership confirmed by entering a code we sent there. Deliberately
+    # NOT a login gate: the admin sets the password when creating the account,
+    # so a technician can start work immediately. This flag tells the admin
+    # whether the address on file is one we can actually reach — which is what
+    # password recovery depends on.
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # Written on every successful login; drives "last seen" in the admin view.
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Avatar stored in-row (small images only); served via its own endpoint so it
     # never bloats the JSON user payloads.
     photo: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
@@ -116,6 +124,48 @@ class User(Base):
     @property
     def has_photo(self) -> bool:
         return self.photo is not None
+
+
+class CodePurpose(str, enum.Enum):
+    """What an emailed code authorises. One code is never valid for another
+    purpose, so a password-reset code cannot be replayed to deactivate a user."""
+
+    password_reset = "password_reset"
+    email_verification = "email_verification"
+    user_deactivation = "user_deactivation"
+
+
+class VerificationCode(Base):
+    """A short-lived, single-use code sent by email.
+
+    The code itself is never stored — only its bcrypt hash — so a leaked
+    database dump does not hand over live reset codes. `attempts` burns the
+    code after a few wrong guesses, which is what makes 8 digits sufficient:
+    the search space only matters when guessing is unlimited.
+
+    `user_id` is the RECIPIENT (who must type the code). `target_user_id` is
+    the subject of the action, used by user_deactivation where an admin
+    confirms an operation on somebody else's account.
+    """
+
+    __tablename__ = "verification_codes"
+    __table_args__ = (
+        Index("ix_verification_codes_user_purpose", "user_id", "purpose"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    target_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+    )
+    purpose: Mapped[CodePurpose] = mapped_column(Enum(CodePurpose, name="code_purpose"), nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class Project(Base):

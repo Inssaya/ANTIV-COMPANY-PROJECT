@@ -10,6 +10,13 @@ RUN npm run build
 FROM python:3.11-slim
 WORKDIR /srv
 
+# postgresql-client provides pg_dump, which the "Back up now" button in the
+# admin Data page shells out to. Without it, on-demand backups are unavailable
+# and only the nightly `backup` service can produce a dump.
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 

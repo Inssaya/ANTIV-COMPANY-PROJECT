@@ -31,6 +31,8 @@ class UserOut(BaseModel):
     is_active: bool
     created_at: datetime
     has_photo: bool = False
+    is_verified: bool = False
+    last_login_at: datetime | None = None
 
 
 class UserCreate(BaseModel):
@@ -38,8 +40,64 @@ class UserCreate(BaseModel):
     matricule: str | None = Field(default=None, max_length=30)
     email: str = Field(min_length=3, max_length=255)
     phone: str | None = Field(default=None, max_length=40)
-    password: str = Field(min_length=6)
+    # Optional: when omitted the server generates one and emails it, which is
+    # the normal path — an admin should not have to invent passwords.
+    password: str | None = Field(default=None, min_length=6)
     role: UserRole = UserRole.technician
+
+
+class UserCreated(UserOut):
+    """Returned once, at creation, so the admin can pass the password on if the
+    welcome email could not be delivered."""
+
+    generated_password: str | None = None
+    email_sent: bool = False
+
+
+# ---------- Emailed codes (password reset, verification, deactivation) ----------
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    code: str = Field(min_length=4, max_length=12)
+    new_password: str = Field(min_length=6)
+
+
+class VerifyEmailRequest(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+
+
+class CodeSentOut(BaseModel):
+    """Whether a code actually left the building. `sent=False` means SMTP is
+    unconfigured or refused — the caller is waiting for an email that is not
+    coming, so this is surfaced rather than swallowed."""
+
+    sent: bool
+    expires_in_minutes: int
+    detail: str = ""
+
+
+class DeactivateWithCodeRequest(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+
+
+class UserDetailOut(BaseModel):
+    """Everything the admin's user popup shows: the account, its reachability,
+    and — for technicians only — their work statistics."""
+
+    user: UserOut
+    interventions_total: int = 0
+    interventions_finished: int = 0
+    interventions_in_progress: int = 0
+    mttr_seconds: float | None = None
+    total_downtime_seconds: float = 0.0
+    machines_worked: int = 0
+    last_intervention_at: datetime | None = None
+    recent: list["InterventionOut"] = Field(default_factory=list)
+    # False for admins: they record no repairs, so there is nothing to analyse.
+    has_analysis: bool = True
 
 
 class UserUpdate(BaseModel):
@@ -312,6 +370,10 @@ class BackupFileOut(BaseModel):
     filename: str
     size_bytes: int
     created_at: datetime
+    # False for a dump that is effectively empty — a failed pg_dump run. Listing
+    # those as ordinary backups is worse than showing nothing, because it looks
+    # like the data is covered when it is not.
+    is_valid: bool = True
 
 
 # ---------- KPI ----------
@@ -576,3 +638,9 @@ class TrainResultOut(BaseModel):
     l1_lift: float | None = None
     l2_lift: float | None = None
     feature_importances: dict[str, float] | None = None
+
+
+# UserDetailOut refers to InterventionOut, which is defined further down this
+# file. Pydantic resolves the forward reference lazily; rebuilding here makes
+# that explicit and fails loudly at import time rather than on the first request.
+UserDetailOut.model_rebuild()

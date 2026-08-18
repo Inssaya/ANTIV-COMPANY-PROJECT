@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../auth";
-import { Button, Logo, TextInput } from "../ui";
+import { Button, Logo, Modal, TextInput } from "../ui";
 
 export default function Login() {
   const { login } = useAuth();
@@ -8,6 +8,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,8 +62,159 @@ export default function Login() {
               {busy ? "Signing in…" : "Sign in"}
             </Button>
           </form>
+
+          <button type="button" className="link-button" onClick={() => setForgotOpen(true)}>
+            Forgot password?
+          </button>
         </div>
       </section>
+
+      {forgotOpen && <ForgotPassword initialEmail={email} onClose={() => setForgotOpen(false)} />}
     </div>
+  );
+}
+
+/**
+ * Self-service password reset, in two steps inside one dialog.
+ *
+ * Step 1 never reveals whether the address exists — the server answers
+ * identically either way, so this screen cannot be used to discover who works
+ * here. That is why it always advances to step 2.
+ */
+function ForgotPassword({ initialEmail, onClose }: { initialEmail: string; onClose: () => void }) {
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [email, setEmail] = useState(initialEmail);
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [minutes, setMinutes] = useState(15);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const request = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail ?? "Could not send the code");
+      if (typeof data.expires_in_minutes === "number") setMinutes(data.expires_in_minutes);
+      setStep("code");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send the code");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password !== confirm) {
+      setError("The two passwords do not match");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, code: code.trim(), new_password: password }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(typeof data.detail === "string" ? data.detail : "Invalid or expired code");
+      }
+      setDone(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reset the password");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <Modal maxWidth={420} title="Password changed" onClose={onClose}>
+        <p className="muted">You can now sign in with your new password.</p>
+        <div className="modal-actions">
+          <Button variant="primary" block onClick={onClose}>
+            Back to sign in
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      maxWidth={420}
+      title="Reset your password"
+      subtitle={
+        step === "email"
+          ? "We'll email you a code."
+          : `Enter the 8-digit code sent to ${email}. It expires in ${minutes} minutes.`
+      }
+      onClose={onClose}
+    >
+      {step === "email" ? (
+        <form className="stack" onSubmit={request}>
+          <TextInput
+            type="email"
+            label="Your email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoFocus
+          />
+          {error && <div className="error">{error}</div>}
+          <Button type="submit" variant="primary" block disabled={busy || !email}>
+            {busy ? "Sending…" : "Send code"}
+          </Button>
+        </form>
+      ) : (
+        <form className="stack" onSubmit={reset}>
+          <TextInput
+            label="8-digit code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={8}
+            required
+            autoFocus
+          />
+          <TextInput
+            type="password"
+            label="New password (min 6 characters)"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={6}
+            required
+          />
+          <TextInput
+            type="password"
+            label="Confirm new password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            minLength={6}
+            required
+          />
+          {error && <div className="error">{error}</div>}
+          <Button type="submit" variant="primary" block disabled={busy || code.length < 4 || password.length < 6}>
+            {busy ? "Saving…" : "Set new password"}
+          </Button>
+          <button type="button" className="link-button" onClick={() => { setStep("email"); setError(""); }}>
+            Use a different email
+          </button>
+        </form>
+      )}
+    </Modal>
   );
 }

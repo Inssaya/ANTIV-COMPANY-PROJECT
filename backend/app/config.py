@@ -19,6 +19,24 @@ class Settings(BaseSettings):
     # on a demo/dev deployment.
     seed_test_data: bool = False
 
+    # ---- Outbound email (verification + password-reset codes) ----
+    # Any SMTP server. For Gmail, SMTP_PASSWORD must be an *app password*
+    # (16 characters, generated in the Google account security settings) — a
+    # normal account password is refused. Leave SMTP_HOST empty to disable
+    # email entirely: the affected features then report that they are
+    # unavailable instead of failing at send time.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""  # defaults to smtp_user when empty
+    # False = STARTTLS on port 587 (Gmail's default). True = implicit TLS on 465.
+    smtp_ssl: bool = False
+    # How long an emailed code stays valid, and how many wrong guesses are
+    # tolerated before it is burned.
+    code_expire_minutes: int = 15
+    code_max_attempts: int = 5
+
     # ---- Predictive Maintenance Module ----
     # Where serialized Level 2 models are stored (mounted volume in Docker).
     models_dir: str = "/models"
