@@ -58,6 +58,89 @@ def test_http_provider_without_a_key_says_what_is_missing(monkeypatch):
     assert "EMAIL_API_KEY" in mailer.configuration_hint()
 
 
+def test_resend_with_a_personal_sender_is_caught_before_it_fails_at_send_time(monkeypatch):
+    """Resend only sends from a domain you own. Configured with a gmail sender
+    it looks complete and then 403s on the first real send — so the mismatch
+    has to be reported by the configuration check, not discovered later."""
+    _configure(
+        monkeypatch,
+        EMAIL_PROVIDER="resend",
+        EMAIL_API_KEY="re_test_key",
+        SMTP_FROM="someone@gmail.com",
+    )
+    hint = mailer.configuration_hint()
+    assert "brevo" in hint and "sendgrid" in hint
+    assert "domain" in hint.lower()
+
+
+def test_brevo_with_a_personal_sender_is_not_warned_about(monkeypatch):
+    """The counter-case: Brevo verifies a single address, so a gmail sender is
+    exactly right there. A warning here would send the user away from the one
+    provider that actually suits them."""
+    _configure(
+        monkeypatch,
+        EMAIL_PROVIDER="brevo",
+        EMAIL_API_KEY="xkeysib-test",
+        SMTP_FROM="someone@gmail.com",
+    )
+    hint = mailer.configuration_hint()
+    assert "brevo" in hint
+    assert "reject" not in hint.lower()
+
+
+def test_resend_with_a_company_domain_is_not_warned_about(monkeypatch):
+    _configure(
+        monkeypatch,
+        EMAIL_PROVIDER="resend",
+        EMAIL_API_KEY="re_test_key",
+        SMTP_FROM="alerts@aptiv.example",
+    )
+    hint = mailer.configuration_hint()
+    assert "reject" not in hint.lower()
+
+
+@pytest.mark.parametrize("provider", ["brevo", "sendgrid", "resend"])
+def test_a_corporate_sender_is_accepted_by_every_provider(monkeypatch, provider):
+    """A company domain is not free-mail, so none of the three is ruled out on
+    sender grounds. Which one is usable then depends on DNS access, not on this
+    check — see the corporate-domain note in .env.example."""
+    _configure(
+        monkeypatch,
+        EMAIL_PROVIDER=provider,
+        EMAIL_API_KEY="test-key",
+        SMTP_FROM="maintenance@aptiv.com",
+    )
+    assert mailer.email_configured() is True
+    hint = mailer.configuration_hint()
+    assert "reject" not in hint.lower()
+    assert "maintenance@aptiv.com" in hint
+
+
+def test_blocked_smtp_recommends_a_provider_that_accepts_the_actual_sender(monkeypatch):
+    """errno 101 with a personal sender must point at brevo/sendgrid. Naming
+    resend would move the failure from 'no route' to a 403, two steps later."""
+    _configure(
+        monkeypatch,
+        EMAIL_PROVIDER="smtp",
+        SMTP_HOST="smtp.gmail.com",
+        SMTP_USER="me@gmail.com",
+        SMTP_PASSWORD="app-password",
+        SMTP_FROM="me@gmail.com",
+    )
+
+    def blocked(*_args, **_kwargs):
+        raise OSError(101, "Network is unreachable")
+
+    monkeypatch.setattr(mailer, "_send_via_smtp", blocked)
+
+    ok, detail = mailer.send_email_detailed("someone@example.com", "Subject", "Body")
+    assert ok is False
+    assert "101" in detail
+    assert "brevo" in detail and "sendgrid" in detail
+    # Must not be recommended for a gmail sender.
+    assert "resend would reject" in detail
+
+
 def test_an_unknown_provider_is_named_rather_than_silently_ignored(monkeypatch):
     _configure(monkeypatch, EMAIL_PROVIDER="mailchimp", SMTP_HOST="", SMTP_USER="", SMTP_PASSWORD="")
     hint = mailer.configuration_hint()

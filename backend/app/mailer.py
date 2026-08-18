@@ -48,8 +48,30 @@ _HTTP_PROVIDERS = {
 }
 
 
+# Providers that will only send from an address on a DOMAIN YOU OWN and have
+# verified by DNS. A free-mail sender (gmail.com, outlook.com, ...) is rejected
+# by them no matter how valid the API key is — the failure arrives as a 403 at
+# send time, long after configuration looks complete.
+_DOMAIN_ONLY_PROVIDERS = {"resend"}
+
+# Providers offering "single sender verification": you confirm ONE individual
+# address by clicking a link sent to it, no DNS and no domain required. This is
+# what makes them the workable choice when the sender is a personal address.
+_SINGLE_SENDER_PROVIDERS = ("brevo", "sendgrid")
+
+_FREE_MAIL_DOMAINS = {
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com",
+    "yahoo.com", "yahoo.fr", "icloud.com", "protonmail.com", "proton.me", "aol.com",
+}
+
+
 def _provider() -> str:
     return (get_settings().email_provider or "smtp").strip().lower()
+
+
+def _sender_domain(address: str) -> str:
+    _, _, domain = address.partition("@")
+    return domain.strip().lower()
 
 
 def email_configured() -> bool:
@@ -68,9 +90,19 @@ def configuration_hint() -> str:
     if provider in _HTTP_PROVIDERS:
         if not s.email_api_key:
             return f"EMAIL_PROVIDER={provider} needs EMAIL_API_KEY."
-        if not (s.smtp_from or s.smtp_user):
+        sender = _sender()
+        if not sender:
             return "Set SMTP_FROM to the verified sender address."
-        return f"Sending over HTTPS via {provider}."
+        # Catch the mismatch that otherwise only shows up as a 403 at send
+        # time, once everything looks correctly configured.
+        if provider in _DOMAIN_ONLY_PROVIDERS and _sender_domain(sender) in _FREE_MAIL_DOMAINS:
+            return (
+                f"{provider} only sends from a domain you own and have verified by DNS, so "
+                f"the sender {sender} will be rejected. With a personal address use "
+                f"{' or '.join(_SINGLE_SENDER_PROVIDERS)} instead — both let you verify a "
+                "single address by clicking a link, with no domain required."
+            )
+        return f"Sending over HTTPS via {provider}, from {sender}."
     if provider != "smtp":
         return f"Unknown EMAIL_PROVIDER '{provider}'. Use smtp, {', '.join(_HTTP_PROVIDERS)}."
     if not (s.smtp_host and s.smtp_user and s.smtp_password):
@@ -165,10 +197,25 @@ def send_email_detailed(to: str, subject: str, body: str) -> tuple[bool, str]:
         # ENETUNREACH here almost always means the host blocks outbound SMTP.
         # Saying so turns a mystifying errno into an actionable instruction.
         if getattr(exc, "errno", None) == 101:
+            sender = _sender()
+            # Recommend by sender type: suggesting a domain-only provider to
+            # somebody sending from a personal address just moves the failure
+            # from errno 101 to a 403 two configuration steps later.
+            if _sender_domain(sender) in _FREE_MAIL_DOMAINS:
+                advice = (
+                    f"Set EMAIL_PROVIDER to {' or '.join(_SINGLE_SENDER_PROVIDERS)} and "
+                    f"EMAIL_API_KEY. Those verify a single address, so the sender {sender} "
+                    "can be used as-is; resend would reject it because it requires a domain "
+                    "you own."
+                )
+            else:
+                advice = (
+                    f"Set EMAIL_PROVIDER to one of {', '.join(_HTTP_PROVIDERS)} and "
+                    "EMAIL_API_KEY."
+                )
             detail = (
                 "The server has no route to the SMTP port (errno 101). Managed hosts such as "
-                "Render block outbound ports 25/465/587. Switch EMAIL_PROVIDER to an HTTPS "
-                f"transport ({', '.join(_HTTP_PROVIDERS)}) and set EMAIL_API_KEY."
+                f"Render block outbound ports 25/465/587, so SMTP cannot work there. {advice}"
             )
         else:
             detail = f"{type(exc).__name__}: {exc}"
