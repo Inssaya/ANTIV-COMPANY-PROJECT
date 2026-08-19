@@ -86,7 +86,7 @@ accompanies this document.\par}
   \inforow{Author}{Yassine Sinif --- 4\textsuperscript{th}-year engineering student,
                    Artificial Intelligence \& Data Science, EMSI}
   \inforow{Position}{Intern, Maintenance department}
-  \inforow{Period}{From 1 July 2026}
+  \inforow{Period}{1 July --- 21 August 2026}
   \inforow{Source code}{Repository provided at the end of the internship period}
   \inforow{Companion}{Detailed technical report (English and French)}
 \end{tabularx}
@@ -475,19 +475,29 @@ protect the integrity of the indicators:
 % =====================================================================
 \section{Deployment}
 
-Two paths were prepared, for two different purposes.
+Two topologies were built and exercised during the internship. \textbf{Neither
+is presented here as the decision:} where the platform is finally hosted is a
+choice for the IT department, once it depends on constraints --- data
+residency, network policy, who operates the host --- that sit outside this
+project. What follows is what each option actually costs, so that choice can be
+made on evidence rather than on a demo.
 
-\subsection{On-premise --- the proposed production setup}
+\subsection{On-premise (LAN) --- tested}
 
 The application runs on a machine inside the plant network. No maintenance data
 leaves the site, access requires being on that network, and the database is
-backed up automatically every night. This is the intended production topology.
+backed up automatically every night. It is also the topology with the fewest
+external dependencies: local disk persists, and outbound mail is not blocked.
 
-\subsection{Hosted copy --- for review only}
+\subsection{Managed cloud --- tested}
 
-A copy is hosted on a public platform so that the project can be reviewed
-remotely, without requiring access to the plant network. It exists purely for
-evaluation and is not proposed as the production environment.
+A copy was run on a public platform (Render), reachable without access to the
+plant network. It was genuinely exercised rather than just deployed, and doing
+so surfaced constraints a laptop never would --- a cold start after idling,
+application and database in different regions (Section~\ref{sec:perf}), and no
+persistent local disk, each documented rather than hidden. Finding these during
+the internship, before a hosting decision was taken, is most of the value of
+having built both.
 
 % =====================================================================
 \section{A performance issue found and corrected}\label{sec:perf}

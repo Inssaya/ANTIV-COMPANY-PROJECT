@@ -91,10 +91,33 @@
 \setcounter{secnumdepth}{3}
 \setcounter{tocdepth}{2}
 
+% Chapters I-X in Roman numerals, then plain Arabic from 11 onward — a
+% deliberate editorial choice for the table of contents (and, so the book
+% stays internally consistent, everywhere else a chapter number is shown:
+% the opening-page numeral, the running head, and any Chapter~\ref{...} in
+% body text).
+%
+% Roman applies to the CHAPTER NUMBER ONLY, matching the brief report's own
+% convention (Section = Roman, Subsection = plain "1.1"/"1.2"). Everything one
+% level down or deeper — section, subsection, subsubsection, and the float
+% numbering below — is pinned to \arabic{chapter} explicitly rather than
+% inheriting \thechapter, so a section under Chapter IV reads "4.1", never
+% "IV.1", and a diagram there is "Figure 4.2", never "Figure IV.2". Without
+% this override the report-class default (\thesection = \thechapter.\arabic
+% {section}) would drag the Roman numeral one level too far down.
+\renewcommand{\thechapter}{%
+  \ifnum\value{chapter}<11 \Roman{chapter}\else\arabic{chapter}\fi
+}
+\renewcommand{\thesection}{\arabic{chapter}.\arabic{section}}
+\renewcommand{\thesubsection}{\arabic{chapter}.\arabic{section}.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\arabic{chapter}.\arabic{section}.\arabic{subsection}.\arabic{subsubsection}}
+
 % Figures and tables numbered per chapter (Figure 3.5), matching the project's
 % existing design documents.
 \numberwithin{figure}{chapter}
 \numberwithin{table}{chapter}
+\renewcommand{\thefigure}{\arabic{chapter}.\arabic{figure}}
+\renewcommand{\thetable}{\arabic{chapter}.\arabic{table}}
 \captionsetup{font=small,labelfont={bf,sf,color=aptivorange},textfont=it,
               width=0.92\textwidth}
 

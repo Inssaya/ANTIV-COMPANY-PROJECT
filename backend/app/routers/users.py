@@ -34,6 +34,7 @@ from ..models import (
     User,
     UserRole,
 )
+from ..ratelimit import REQUEST_CODE_PER_USER, limit_by_user
 from ..schemas import (
     CodeSentOut,
     DeactivateWithCodeRequest,
@@ -223,7 +224,12 @@ def _intervention_count(db, user_id: int) -> int:
     )
 
 
-@router.post("/{user_id}/request-deactivation-code", response_model=CodeSentOut)
+@router.post(
+    "/{user_id}/request-deactivation-code",
+    response_model=CodeSentOut,
+    # Sends mail on demand, so it is bombable like the other code endpoints.
+    dependencies=[limit_by_user(REQUEST_CODE_PER_USER, "deactivate-request", "confirmation code requests")],
+)
 def request_deactivation_code(user_id: int, admin: AdminUser, db: DbSession) -> CodeSentOut:
     """Email the acting admin a code authorising this one deactivation.
 

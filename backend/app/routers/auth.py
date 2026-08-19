@@ -7,7 +7,7 @@ it once to set a new password.
 """
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import func, select
 
 from .. import mailer
@@ -15,6 +15,18 @@ from ..codes import issue_code, verify_code
 from ..config import get_settings
 from ..deps import CurrentUser, DbSession
 from ..models import CodePurpose, User
+from ..ratelimit import (
+    FORGOT_PER_EMAIL,
+    FORGOT_PER_IP,
+    LOGIN_PER_EMAIL,
+    LOGIN_PER_IP,
+    REQUEST_CODE_PER_USER,
+    RESET_PER_IP,
+    VERIFY_PER_USER,
+    enforce_ip,
+    enforce_value,
+    limit_by_user,
+)
 from ..schemas import (
     CodeSentOut,
     ForgotPasswordRequest,
@@ -64,7 +76,15 @@ def _reset_body(full_name: str, code: str, minutes: int) -> str:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: DbSession) -> TokenResponse:
+def login(payload: LoginRequest, request: Request, db: DbSession) -> TokenResponse:
+    # Two limits, because either alone is escapable: the per-IP rule stops one
+    # machine grinding through passwords, the per-email rule stops a botnet
+    # spreading that same grind across many addresses against one account.
+    # Checked BEFORE the password comparison, so a blocked caller learns
+    # nothing about whether the address exists.
+    enforce_ip(request, LOGIN_PER_IP, "login", "sign-in attempts")
+    enforce_value(payload.email, LOGIN_PER_EMAIL, "login", "sign-in attempts for this account")
+
     # Case-insensitive, matching password recovery — otherwise an address that
     # can be reset cannot be logged into, which is a confusing pair of rules.
     user = _by_email(db, payload.email)
@@ -88,7 +108,7 @@ def me(user: CurrentUser) -> UserOut:
 # ------------------------------------------------------- password recovery
 
 @router.post("/forgot-password", response_model=CodeSentOut)
-def forgot_password(payload: ForgotPasswordRequest, db: DbSession) -> CodeSentOut:
+def forgot_password(payload: ForgotPasswordRequest, request: Request, db: DbSession) -> CodeSentOut:
     """Email a single-use reset code.
 
     Unknown addresses are rejected outright rather than answered with a vague
@@ -101,7 +121,16 @@ def forgot_password(payload: ForgotPasswordRequest, db: DbSession) -> CodeSentOu
 
     A code is only ever sent to the address stored on the account, so a typo
     cannot deliver somebody else's reset code to the person who typed it.
+
+    Rate limiting is what keeps that trade defensible. Answering 404 makes this
+    an oracle for "does this person work here", so the per-IP rule bounds how
+    fast a list of addresses can be walked; the per-address rule separately
+    stops anyone using a real account to bomb that person's inbox. Both run
+    before the lookup, so a throttled caller learns nothing either way.
     """
+    enforce_ip(request, FORGOT_PER_IP, "forgot", "password reset requests")
+    enforce_value(payload.email, FORGOT_PER_EMAIL, "forgot", "reset requests for this address")
+
     user = _by_email(db, payload.email)
     if user is None:
         raise HTTPException(
@@ -141,12 +170,18 @@ def forgot_password(payload: ForgotPasswordRequest, db: DbSession) -> CodeSentOu
 
 
 @router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
-def reset_password(payload: ResetPasswordRequest, db: DbSession) -> None:
+def reset_password(payload: ResetPasswordRequest, request: Request, db: DbSession) -> None:
     """Consume a reset code and set the new password.
 
     A wrong code and an unknown address give the same error, for the same
     enumeration reason as above.
+
+    The code already burns itself after five wrong guesses, so this limit is
+    the second layer: it stops someone cycling *fresh* codes, where each new
+    request would otherwise hand them another five attempts.
     """
+    enforce_ip(request, RESET_PER_IP, "reset", "password reset attempts")
+
     user = _by_email(db, payload.email)
     invalid = HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired code")
 
@@ -163,7 +198,13 @@ def reset_password(payload: ResetPasswordRequest, db: DbSession) -> None:
 
 # ---------------------------------------------------------- email verification
 
-@router.post("/request-verification", response_model=CodeSentOut)
+@router.post(
+    "/request-verification",
+    response_model=CodeSentOut,
+    # Keyed on the account, not the address: several technicians share one
+    # plant IP, so an IP rule would have them throttling each other.
+    dependencies=[limit_by_user(REQUEST_CODE_PER_USER, "verify-request", "verification code requests")],
+)
 def request_verification(user: CurrentUser, db: DbSession) -> CodeSentOut:
     """Send a verification code to one's own address."""
     settings = get_settings()
@@ -187,7 +228,11 @@ def request_verification(user: CurrentUser, db: DbSession) -> CodeSentOut:
     )
 
 
-@router.post("/verify-email", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/verify-email",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[limit_by_user(VERIFY_PER_USER, "verify", "verification attempts")],
+)
 def verify_email(payload: VerifyEmailRequest, user: CurrentUser, db: DbSession) -> None:
     if not verify_code(db, user_id=user.id, purpose=CodePurpose.email_verification, code=payload.code):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired code")

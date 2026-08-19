@@ -19,6 +19,20 @@ class Settings(BaseSettings):
     # on a demo/dev deployment.
     seed_test_data: bool = False
 
+    # ---- Rate limiting ----
+    # Guards login (brute force), password recovery (account enumeration and
+    # inbox bombing) and the endpoints that cost money per call. Counters are
+    # per-process; see app/ratelimit.py for why that is correct here and what
+    # would have to change if the app is ever run with several workers.
+    rate_limit_enabled: bool = True
+    # How many proxies sit in front of the app. 0 = none (on-premise LAN), so
+    # the peer address is the client. 1 = one reverse proxy or platform router
+    # (Render, nginx), so the real client is the last X-Forwarded-For entry.
+    # Getting this wrong in either direction breaks rate limiting: too low and
+    # every user shares the proxy's bucket, too high and a caller can forge
+    # the header to escape the limit entirely.
+    trusted_proxy_count: int = 0
+
     # ---- Outbound email (verification + password-reset codes) ----
     # Transport. "smtp" suits an on-premise server and local Docker. Managed
     # hosts (Render, Heroku, Fly) null-route outbound ports 25/465/587 to stop

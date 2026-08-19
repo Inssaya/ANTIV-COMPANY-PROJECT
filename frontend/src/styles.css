@@ -294,15 +294,40 @@ code {
   box-shadow: var(--shadow-pop), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
+/* Wraps the <Logo/> wordmark, sized to its content (not a fixed icon badge) —
+   the word ·APTIV· plus its two accent dots needs to fit at full width. */
 .dock-brand {
-  width: 40px; height: 40px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--on-accent);
   display: grid;
   place-items: center;
-  margin-right: 4px;
-  box-shadow: var(--glow-accent);
+  height: 40px;
+  padding: 0 var(--space-3);
+  margin-right: 2px;
+}
+
+/* The APTIV wordmark: ·APTIV· — the word flanked by two accent dots.
+   Restored 2026-08-19 after an unrelated edit accidentally deleted it,
+   leaving the dock and login logos rendering as unstyled text. */
+.aptiv-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.aptiv-word {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+  /* the wordmark reads as one solid block, so trim the trailing tracking */
+  margin-right: -0.14em;
+}
+.aptiv-dot {
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
 }
 
 .dock-sep { width: 1px; height: 26px; background: var(--line2); margin: 0 6px; flex: none; }
@@ -1018,6 +1043,23 @@ td.has-rail { padding-left: var(--space-4); }
   gap: var(--space-5);
 }
 .login-form { display: flex; flex-direction: column; gap: var(--space-4); }
+
+/* A text link that is really a button (opens a dialog, switches a step).
+   Rendered as a link so it reads as secondary next to the primary action.
+   Restored 2026-08-19 — see the .aptiv-logo comment above. */
+.link-button {
+  align-self: center;
+  background: none;
+  border: 0;
+  padding: var(--space-2);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink3);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link-button:hover { color: var(--accent); }
 
 /* ================================================================
    Intervention flow

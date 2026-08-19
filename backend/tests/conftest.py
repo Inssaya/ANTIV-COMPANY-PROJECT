@@ -15,6 +15,23 @@ from app.models import Equipment, FailureType, Line, Project, User, UserRole
 from app.security import create_access_token, hash_password
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """Clear rate-limit counters between tests.
+
+    Deliberately clearing rather than disabling: the limiter stays live, so a
+    test that accidentally exceeds a real limit fails loudly instead of the
+    protection being switched off everywhere. The counters are process-global,
+    so without this, requests from one test would count against the next —
+    every test file shares the TestClient's single client address.
+    """
+    from app.ratelimit import limiter
+
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
 @pytest.fixture()
 def db_session():
     engine = create_engine(
