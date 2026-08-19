@@ -48,10 +48,11 @@ and the reasoning behind the decisions\par}
 
 \noindent
 \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
-  \inforow{Prepared by}{\textbf{Yassine Sinif}}
+  \inforow{Prepared by}{\textbf{Yassine Sinif} --- Intern}
   \inforow{Host team}{Maintenance --- APTIV}
   \inforow{Supervised by}{Lahcen Bouhram, Responsable M\'ethode}
   \inforow{Academic institution}{EMSI --- \'Ecole Marocaine des Sciences de l'Ing\'enieur}
+  \inforow{Period}{1 July --- 21 August 2026}
 \end{tabularx}
 
 \vspace{0.8cm}
@@ -64,10 +65,13 @@ A condensed overview of this project is available as a separate brief.\par}
 \clearpage
 
 % ============================================================== front matter
+% \pagestyle, not \thispagestyle: each of these lists runs to several pages,
+% and \thispagestyle would style only the first — leaving the continuation
+% pages on the body style, footer and all.
 \pagenumbering{roman}
 \setcounter{page}{1}
+\pagestyle{frontmatter}
 
-\thispagestyle{plain}
 \noindent{\sffamily\Large\bfseries\color{ink}Contents\par}
 \vspace{0.2cm}
 \noindent\curverule[aptivorange!60]{4.5}\par
@@ -75,7 +79,7 @@ A condensed overview of this project is available as a separate brief.\par}
 {\hypersetup{linkcolor=ink}\makeatletter\@starttoc{toc}\makeatother}
 
 \clearpage
-\thispagestyle{plain}
+\thispagestyle{frontmatter}
 \noindent{\sffamily\Large\bfseries\color{ink}Figures\par}
 \vspace{0.2cm}
 \noindent\curverule[aptivorange!60]{3.2}\par
@@ -83,7 +87,7 @@ A condensed overview of this project is available as a separate brief.\par}
 {\hypersetup{linkcolor=ink}\makeatletter\@starttoc{lof}\makeatother}
 
 \clearpage
-\thispagestyle{plain}
+\thispagestyle{frontmatter}
 \noindent{\sffamily\Large\bfseries\color{ink}Tables\par}
 \vspace{0.2cm}
 \noindent\curverule[aptivorange!60]{3.2}\par
@@ -91,7 +95,7 @@ A condensed overview of this project is available as a separate brief.\par}
 {\hypersetup{linkcolor=ink}\makeatletter\@starttoc{lot}\makeatother}
 
 \clearpage
-\thispagestyle{plain}
+\thispagestyle{frontmatter}
 \noindent{\sffamily\Large\bfseries\color{ink}Abbreviations\par}
 \vspace{0.2cm}
 \noindent\curverule[aptivorange!60]{3.8}\par
@@ -121,6 +125,8 @@ A condensed overview of this project is available as a separate brief.\par}
 \clearpage
 \pagenumbering{arabic}
 \setcounter{page}{1}
+% Body pages carry the running head and the attribution footer.
+\pagestyle{fancy}
 
 % =====================================================================
 \chapter{About this document}
@@ -227,9 +233,6 @@ for the department's performance reporting.
   it.}\label{fig:asis}
 \end{figure}
 
-\figslot{20-org-structure.png}{%
-  Where the maintenance department sits in the site organisation.}{0.26}
-
 \begin{decision}{Why not simply improve the workbook}
 A better-structured spreadsheet fixes none of the three. The first is a
 consequence of computation living in a document rather than in a system; the
@@ -268,7 +271,9 @@ Two roles, deliberately asymmetric.
   \midrule
   Record an intervention        & Yes (own)        & Yes \\
   Hand over / take over         & Yes              & Yes \\
-  Correct a past intervention   & No               & Yes (audited) \\
+  Correct a past intervention   & \textbf{Own only} (audited) & Any (audited) \\
+  View an audit trail           & Own only         & Any \\
+  Delete an intervention        & No               & Yes \\
   Consult history               & Own work         & All \\
   Dashboards and KPIs           & Personal stats   & All scopes \\
   Machine catalogue             & Read             & Full control \\
@@ -281,6 +286,20 @@ Two roles, deliberately asymmetric.
 \captionof{table}{Rights by role. Enforced centrally --- see
 Section~\ref{sec:auth}.}
 \end{center}
+
+\begin{decision}{A technician corrects their own work; only an admin corrects
+somebody else's}
+The rule is ownership-based, not role-based: \code{correct\_intervention} and
+the audit-trail view both allow the request when \code{iv.technician\_id ==
+user.id} \emph{or} the caller is an administrator. That matters because the
+person who recorded a wrong stop time is usually the one who notices, and
+routing every typo through an administrator would either delay the fix or
+discourage it. Deletion is the exception and stays admin-only, because it is
+the one action that destroys evidence rather than amending it --- every
+correction is written to the audit trail with its author, so an amendment is
+always reversible in the sense that matters: you can still see what it used to
+say.
+\end{decision}
 
 \section{Functional requirements}
 
@@ -435,8 +454,9 @@ never touches the database.}\label{fig:layers}
   \midrule
   \endhead
   API framework & FastAPI & Type hints become validation and an OpenAPI
-    document with no extra work, which is what makes
-    Section~\ref{sec:integration-api} possible at zero cost. \\
+    document with no extra work, which is what makes the full endpoint
+    reference in Appendix~\ref{app:api} --- published live at
+    \code{/api/docs} --- possible at zero cost. \\
   ORM & SQLAlchemy 2 & Typed models; explicit control over query loading
     strategy, which turned out to matter (Chapter~\ref{ch:perf}). \\
   Database & PostgreSQL 16 & Needed for the materialized view, partial unique
@@ -867,6 +887,99 @@ interface renders \code{now $-$ start\_time} and counts nothing itself.
 A reload, a crash, a flat battery or a deliberately altered device clock
 therefore cannot change a recorded duration --- which is what makes the KPIs
 defensible (NFR-04).
+\end{decision}
+
+
+\section{Account recovery and verification}\label{sec:accounts}
+
+Only an administrator can create accounts. Without self-service recovery, ten
+forgotten passwords in a morning is ten interruptions for one person, so users
+can now reset their own.
+
+\subsection{The flow}
+
+A user enters their email on the login screen, receives an 8-digit code, and
+uses it once to set a new password. Administrators included --- they forget
+passwords too, and there is nobody above them to ask.
+
+\begin{decision}{Why 8 digits is enough}
+A code is single-use, expires in 15 minutes, and is burned after five wrong
+guesses. Brute force needs unlimited attempts; none of the three is available.
+Only the bcrypt hash is stored, so a database dump contains no usable codes, and
+a code issued for one purpose cannot be replayed for another --- purpose is part
+of the record and is checked on use.
+\end{decision}
+
+\begin{decision}{Unknown addresses are rejected, not answered vaguely}
+The endpoint originally replied ``if that address has an account, a code is on
+its way'' regardless, so it could not be used to discover who works here. On a
+public service that is the right trade.
+
+\smallskip
+Here it is not. Accounts are created by one administrator for a known team, so
+the protection buys little, while the cost is concrete: somebody who mistypes
+their address waits for a code that was never coming, then calls the
+administrator anyway --- the exact interruption the feature exists to remove.
+Unknown addresses now return 404, deactivated accounts 403, and a delivery
+failure 502 with the reason.
+
+\smallskip
+The code is still only ever sent to the address stored on the account, so a
+typo cannot deliver somebody else's code to whoever typed it. The confirmation
+names the recipient masked (\code{y*****e@gmail.com}) so it can be checked
+without being readable over a shoulder.
+\end{decision}
+
+\subsection{Verification}
+
+Accounts created by an administrator start unverified, and the platform emails
+the new user their credentials together with a verification code.
+
+\begin{decision}{Verification is not a login gate}
+The administrator sets the password, so the account is usable immediately --- a
+technician is not left waiting on an email to start work. The flag answers a
+different question: whether the address on file is one the platform can actually
+reach, which is what password recovery depends on. Completing a reset marks the
+address verified, because receiving the mail is itself the proof.
+\end{decision}
+
+\subsection{Deletion is soft}
+
+A user is referenced by the interventions they opened, by segments they worked
+on other people's repairs, and by the audit entries they wrote.
+
+\begin{decision}{Accounts with history are deactivated, never deleted}
+Hard-deleting such a row would either fail on the foreign keys or require
+cascading through another technician's repair history --- destroying records
+that belong to somebody else in order to remove one person. So an account with
+recorded work is deactivated: the history stays intact and the account can be
+reactivated. Only an account with no interventions at all is removed outright,
+because nothing depends on it.
+
+\smallskip
+Deactivation is confirmed by a code emailed to the \emph{administrator}
+performing it, not to the target. That proves the person clicking holds the
+administrator's inbox, and it still works when the target has left and no longer
+reads their mail.
+\end{decision}
+
+\subsection{The users page}
+
+Creating a user was a permanent form above the table, pushing the actual user
+list below the fold. It is now a button opening a dialog, with the password
+generated by the server rather than invented by the administrator.
+
+\medskip
+\noindent Row actions went from three to two --- \textbf{Open} and \textbf{Reset
+password}. Everything about one person now lives in the Open dialog, where
+there is room to explain an action before it is taken: work statistics, last
+sign-in, verification state, deactivation and deletion.
+
+\begin{decision}{Administrators get the dialog without the statistics}
+An administrator records no repairs, so repair-time statistics for one would be
+an empty table pretending to be information. The panel reports
+\code{has\_analysis = false} and the interface fades that section rather than
+showing zeros.
 \end{decision}
 
 \section{The KPI engine}
@@ -1701,13 +1814,20 @@ is what makes an upgrade a rebuild rather than a migration exercise.
 
 \section{The two topologies}
 
+Both were built and exercised during the internship. \textbf{Neither is
+presented here as the decision:} where the platform is finally hosted is a
+choice for the IT department, and it depends on constraints --- data residency,
+network policy, who operates the host --- that sit outside this project. What
+follows is what each option actually costs and requires, so that the decision
+can be made on evidence.
+
 % Labels for the shared topology diagram.
-\newcommand{\lblTopoOnPrem}{On-premise --- proposed for production}
+\newcommand{\lblTopoOnPrem}{On-premise (LAN) --- tested}
 \newcommand{\lblTopoApp}{Application}
 \newcommand{\lblTopoDb}{Database}
 \newcommand{\lblTopoFast}{$<1$\,ms}
 \newcommand{\lblTopoOnPremNote}{Same host. Data never leaves the plant network.}
-\newcommand{\lblTopoHosted}{Hosted copy --- review only}
+\newcommand{\lblTopoHosted}{Managed cloud --- tested}
 \newcommand{\lblTopoAppUS}{Application\\ (Oregon)}
 \newcommand{\lblTopoDbEU}{Database\\ (Ireland)}
 \newcommand{\lblTopoSlow}{$\approx$123\,ms}
@@ -1721,20 +1841,45 @@ Atlantic. See Chapter~\ref{ch:perf}.}
   them.}\label{fig:topologies}
 \end{figure}
 
-\subsection{On-premise --- the production proposal}
+\subsection{On-premise (LAN)}
 
 The application runs on a machine inside the plant network. No maintenance data
 leaves the site, access requires being on that network, and the database is
 dumped nightly to a mounted host folder. Application and database sit on the
 same host, so a query round trip is sub-millisecond.
 
-\subsection{Hosted copy --- for review only}
+\medskip
+\noindent It is also the topology with the fewest external dependencies: the
+nightly backup container runs, local disk persists, and outbound SMTP is not
+blocked, so the platform can send mail through the company's own relay without
+involving a third party. Most of the caveats in Chapter~\ref{ch:selfhost}
+simply do not arise here.
 
-A copy on a public platform so the project can be reviewed without access to the
-plant network. It exists for evaluation and is not proposed as production. Its
-characteristics --- a cold start after idling, and a transatlantic gap between
-application and database --- are documented in Chapter~\ref{ch:perf} rather than
-hidden.
+\subsection{Managed cloud}
+
+A copy on a public platform (Render), so the platform can be used and reviewed
+without access to the plant network. It was genuinely exercised, not just
+deployed --- and doing so surfaced three constraints that a laptop never would,
+each documented rather than hidden:
+
+\begin{itemize}
+  \item A cold start after the instance has idled.
+  \item Application and database in different regions, which cost roughly
+        123\,ms per query until diagnosed (Chapter~\ref{ch:perf}).
+  \item No persistent local disk and no separate backup container, so
+        on-demand backups stream to the browser instead
+        (Section~\ref{sec:backup-storage}), and outbound SMTP is blocked
+        entirely (Section~\ref{sec:selfhost-email}).
+\end{itemize}
+
+\begin{decision}{Testing on a managed host was worth it even though it is not
+the proposed production}
+Every one of those three constraints is a real property of cloud hosting that
+the on-premise deployment hides. Finding them during the internship --- rather
+than after a hosting decision had been taken --- is most of the value of having
+built both. They are written up in Chapter~\ref{ch:selfhost} as decisions the
+company still has to make, not as defects.
+\end{decision}
 
 \section{First installation}
 
@@ -1770,6 +1915,332 @@ docker compose up -d --build     # migrations run automatically at start
 development this was the normal way to apply a schema change; on any deployment
 holding real interventions it is a data-loss operation. Export or dump first.
 \end{gotcha}
+
+% =====================================================================
+% =====================================================================
+\chapter{Hosting it yourself}\label{ch:selfhost}
+
+\section{Who this chapter is for}
+
+Everything up to here describes a system that runs. This chapter is about
+putting it somewhere permanent, and it is deliberately blunt about the parts
+that were \emph{not} decided during the internship.
+
+\begin{decision}{What an intern can and cannot decide}
+The platform works on a laptop, on the plant LAN, and on managed cloud hosting
+--- all three were exercised. What was not done, on purpose, is anything that
+changes shared company infrastructure: DNS records on \code{aptiv.com}, mail
+routing, firewall rules, or where production data finally lives.
+
+\smallskip
+Those are not technical gaps. They are decisions that belong to the IT
+department and a senior engineer, because they affect systems beyond this
+project and are hard to reverse. Making them unilaterally, from an internship
+account, would have been the wrong call regardless of whether the change
+happened to work.
+
+\smallskip
+So this chapter states the problem, the cause, the options and the trade-offs,
+and stops there. Whoever picks the project up has what they need to decide;
+nothing has been decided for them.
+\end{decision}
+
+\noindent A related and more general point, worth stating once plainly:
+\textbf{``it works on my machine'' and ``it works in production'' are different
+claims.} Every constraint in this chapter was invisible locally and appeared
+only on a real host. That is normal, and it is the reason the platform was
+deployed twice during the internship rather than demonstrated once.
+
+\section{The minimum: a server, Docker, and a decision about the database}
+
+\subsection{Requirements}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{3.9cm}X@{}}
+  \toprule
+  \textbf{\sffamily Requirement} & \textbf{\sffamily Notes} \\
+  \midrule
+  A Linux host & Any machine that can run Docker. A modest virtual machine is
+    ample --- the load is a few dozen users and a database measured in
+    megabytes. \\
+  Docker + Docker Compose & The whole platform is three containers; nothing
+    else needs installing. \\
+  A reachable address & An IP or hostname on the plant network is enough. For
+    access from outside, see Section~\ref{sec:selfhost-tls}. \\
+  Persistent disk & For the database volume and the nightly backup folder.
+    This is the requirement managed hosting most often fails to meet. \\
+  Somebody who owns it & Patching, disk space, and checking the backups are
+    real. A server nobody owns is a future outage. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{What a self-hosted deployment needs.}
+\end{center}
+
+\subsection{Installation}
+
+\begin{lstlisting}[language=bash]
+git clone <repository>
+cd projectAntiv
+cp .env.example .env
+# edit .env — every variable is documented in Appendix B
+docker compose up -d --build
+\end{lstlisting}
+
+\noindent The container entrypoint runs \code{alembic upgrade head}, seeds the
+first administrator, and starts the server. A fresh host is usable in one
+command; an upgrade is \code{git pull} plus the same command.
+
+\subsection{The variables that actually matter}
+
+Appendix~\ref{app:env} lists all of them. Four decide whether the deployment
+comes up at all:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{4.1cm}X@{}}
+  \toprule
+  \textbf{\sffamily Variable} & \textbf{\sffamily Why it matters} \\
+  \midrule
+  \code{POSTGRES\_PASSWORD} & Must be identical to the password embedded in
+    \code{DATABASE\_URL}. They are two places holding one secret; a mismatch
+    means the application cannot reach its own database. \\
+  \code{JWT\_SECRET} & Signs login tokens. Generate a long random value.
+    Changing it later logs everyone out --- which is exactly what you want if
+    it is ever suspected of having leaked. \\
+  \code{ADMIN\_PASSWORD} & Applied only on the first start against an empty
+    database. Afterwards the account exists and editing \file{.env} does
+    nothing; change it from the Users page. \\
+  \code{LOCAL\_TIMEZONE} & Drives shift-hour arithmetic, exports and the
+    nightly jobs. A wrong value shifts every KPI boundary. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{The four settings that most often block a first deployment.}
+\end{center}
+
+\section{Outbound email --- the one that needs IT}\label{sec:selfhost-email}
+
+This is the part that could not be finished from an internship account, and the
+reasoning is worth following because the same trap catches most first
+deployments.
+
+\subsection{What happens, and why}
+
+Password reset and account verification send a code by email. On a laptop and
+on the LAN this works immediately through SMTP. On managed cloud hosting it
+fails, always, with:
+
+\begin{lstlisting}
+Email to ... failed (OSError): [Errno 101] Network is unreachable
+\end{lstlisting}
+
+\noindent That is \code{ENETUNREACH} --- \emph{no route to the destination} ---
+and it arrives instantly. It is worth learning to read the distinction, because
+it points at the cause:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{4.6cm}p{2.4cm}X@{}}
+  \toprule
+  \textbf{\sffamily Symptom} & \textbf{\sffamily errno} & \textbf{\sffamily Meaning} \\
+  \midrule
+  Hangs, then fails      & 110 \code{ETIMEDOUT}   & A firewall is silently dropping the packets. \\
+  Refused immediately    & 111 \code{ECONNREFUSED} & Something actively rejected the connection. \\
+  Unreachable immediately & 101 \code{ENETUNREACH} & \textbf{No route exists at all.} \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{Telling a blocked port from a wrong password.}
+\end{center}
+
+\noindent Render, Heroku, Fly and most managed hosts null-route outbound ports
+25, 465 and 587 so their address ranges cannot be used to send spam. No SMTP
+credential, port or TLS setting changes this. The platform therefore supports
+HTTPS mail transports as well (\code{EMAIL\_PROVIDER}), because port 443 is
+never blocked.
+
+\subsection{The second trap: which sender address is allowed}
+
+Choosing an HTTPS provider is not a free choice, and the difference only shows
+up as a rejection at send time, once everything looks configured:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{2.9cm}X@{}}
+  \toprule
+  \textbf{\sffamily Provider} & \textbf{\sffamily Sender it will accept} \\
+  \midrule
+  Brevo, SendGrid & \emph{Single sender verification}: confirm one address by
+    clicking a link sent to it. A personal address works. No domain needed. \\
+  Resend & Requires a domain you own, verified by DNS records. A
+    \code{@gmail.com} sender is rejected outright. \\
+  \bottomrule
+\end{tabularx}
+\captionof{table}{Provider choice is decided by the sender address, not by
+preference.}
+\end{center}
+
+\subsection{The third trap: a company domain is harder, not easier}
+
+The intuition that a corporate address like \code{maintenance@aptiv.com} must
+be \emph{easier} than a personal one is backwards, and this is the specific
+point at which the work stopped.
+
+\medskip
+\noindent Verifying the address with the provider is only half of it. The
+\textbf{receiving} mail server independently checks SPF, DKIM and DMARC against
+the sending domain's DNS. A corporate domain normally publishes a strict DMARC
+policy (\code{p=reject} or \code{p=quarantine}), so a message sent through a
+third party that is not listed in that domain's DNS is rejected or filed as
+spam --- \emph{even though the provider accepted it and this application
+reports success}.
+
+\begin{gotcha}{This failure is invisible to the application}
+The platform can only report what the transport told it. A DMARC rejection
+happens at the recipient, after the provider has already returned success, so
+the diagnostics in Management~$\rightarrow$~Data will show a delivered message
+that never arrived. If mail appears to send but nobody receives it, suspect
+domain authentication before suspecting the application.
+\end{gotcha}
+
+\subsection{The three ways forward}
+
+\begin{center}
+\begin{xltabular}{\textwidth}{@{}p{3.4cm}p{3.2cm}X@{}}
+  \toprule
+  \textbf{\sffamily Option} & \textbf{\sffamily Who decides} & \textbf{\sffamily What it involves} \\
+  \midrule
+  \endhead
+  \textbf{Internal mail relay} \newline (on-premise only) & IT, but a small
+    request & Point \code{EMAIL\_PROVIDER=smtp} at the company's own relay.
+    SMTP is not blocked on your own server, internal relays normally accept
+    internal senders without extra DNS work, and no third party ever sees the
+    message. \textbf{By far the simplest route, and the natural fit for a LAN
+    deployment.} \\
+  \textbf{Authenticate the domain} & IT --- DNS change & Ask IT to add the
+    chosen provider's SPF and DKIM records to \code{aptiv.com}, and align
+    DMARC. This is the professional architecture for cloud hosting, and it is
+    the same request whichever provider is picked. Mail then genuinely comes
+    from the company. \\
+  \textbf{A dedicated domain} & IT / management & Register a domain for the
+    application (for example \code{no-reply@}\emph{maintenance-domain}), and
+    authenticate that instead. Keeps the platform's mail entirely separate from
+    corporate mail, so a misconfiguration cannot affect company deliverability.
+    This is what the HTTPS providers themselves recommend. \\
+  \bottomrule
+  \caption{Options for outbound email. All three are open; none was chosen
+  during the internship, because all three change infrastructure owned by
+  someone else.}
+\end{xltabular}
+\end{center}
+
+\begin{decision}{Why this was left open rather than forced}
+A working alternative exists and is already in use: an administrator can reset
+any user's password directly from the Users page, with no email involved. So
+the platform is fully operable while this question is unresolved --- self-service
+recovery is a convenience that becomes available once mail is configured, not a
+dependency.
+
+\smallskip
+Given that, quietly pointing the platform's mail at a personal account, or
+asking for DNS changes to a corporate domain to make a demonstration work,
+would have traded a real infrastructure decision for a cosmetic one. Leaving it
+documented and reversible was the better engineering choice.
+\end{decision}
+
+\subsection{Checking it without guessing}
+
+Management~$\rightarrow$~Data~$\rightarrow$~Backups includes an
+\textbf{Outbound email} panel:
+
+\begin{itemize}
+  \item \textbf{Check configuration} inspects the settings without sending, and
+        names what is missing or mismatched --- including the sender/provider
+        conflict above.
+  \item \textbf{Send test to myself} sends one real message and reports the
+        transport's own error text, which is what names an unverified sender, a
+        rejected key or a blocked port.
+\end{itemize}
+
+\noindent Both exist because the alternative way to test mail in production is
+to trigger a real password reset and read the server log, which requires shell
+access to the host.
+
+\section{Backups on a host with no persistent disk}\label{sec:backup-storage}
+
+The nightly backup is a separate container in \file{docker-compose.yml} writing
+\code{pg\_dump} output to a mounted folder. That arrangement assumes two things
+a managed host may not provide: that compose's other services run at all, and
+that local disk survives a redeploy. On Render neither holds --- only the single
+web-service process from the \file{Dockerfile} runs, and its filesystem is
+ephemeral.
+
+\begin{decision}{On-demand backup does not depend on storage}
+``Back up now'' runs \code{pg\_dump}, compresses the output and returns it to
+the browser as a download. It therefore behaves identically on both topologies.
+Where a persistent folder \emph{is} mounted, the dump is also written there so
+it joins the nightly history --- but that is best-effort, and never blocks the
+download the administrator is waiting for.
+
+\smallskip
+The alternative --- writing "the backup" to a path that silently disappears on
+the next deploy --- is worse than having no backup at all, because it looks like
+the data is covered.
+\end{decision}
+
+\noindent The Data page reports plainly whether the host keeps history, so an
+empty backup list is never ambiguous between ``the nightly job has not run
+yet'' and ``this host cannot keep backups''.
+
+\begin{gotcha}{Verify a backup by restoring it, not by seeing it listed}
+Half the dumps found on the development host were 20 bytes --- an empty gzip
+stream from a \code{pg\_dump} that had failed. They were listed as ordinary
+backups. The platform now checks the uncompressed size and marks failed dumps,
+but the general rule stands: a backup is only proven by a restore.
+\end{gotcha}
+
+\section{Trained models on a host with no persistent disk}
+
+The same ephemeral-storage property affects the predictive module, more subtly.
+The model registry lives in the database and survives a redeploy; the trained
+\code{.joblib} file lives on disk and does not. Scoring fails over to Level~1
+safely, but the registry would still name a machine-learning champion.
+
+\medskip
+\noindent The configuration endpoint therefore checks that the artifact is
+actually present before reporting a champion as active, and the interface says
+so when it is not. On a host with persistent storage the situation never
+arises; on one without, retraining restores it, and the weekly self-check does
+that automatically.
+
+\section{Reaching it from outside the plant}\label{sec:selfhost-tls}
+
+The platform serves plain HTTP on \code{APP\_PORT}, which is appropriate on a
+trusted LAN. Exposing it beyond that network needs two additions, both outside
+the application and both requiring IT involvement:
+
+\begin{itemize}
+  \item \textbf{TLS.} Put a reverse proxy in front (nginx, Caddy, Traefik) with
+        a certificate. Passwords and JWTs must not cross an untrusted network in
+        clear text.
+  \item \textbf{A decision about exposure.} A VPN or a restriction to company
+        addresses is usually preferable to publishing a maintenance system on
+        the open internet. That is a security decision, not a deployment one.
+\end{itemize}
+
+\section{A checklist for whoever takes this on}
+
+\begin{enumerate}
+  \item Decide where production data lives --- plant network or cloud. Chapter
+        constraints follow from this and not the other way round.
+  \item Provision the host, install Docker, clone, configure \file{.env}.
+  \item Confirm the database volume and backup folder are on persistent
+        storage, and restore one backup to prove it works.
+  \item Decide the mail route (Section~\ref{sec:selfhost-email}) with IT.
+        Until then, password resets go through an administrator, which is
+        supported.
+  \item If reachable from outside the LAN, add TLS and decide the exposure
+        policy.
+  \item Set \code{LOCAL\_TIMEZONE}, then the KPI targets, then import the
+        historical workbook.
+  \item Recalibrate the predictive thresholds on real history before trusting
+        the risk scores (Chapter~\ref{ch:predictive}).
+\end{enumerate}
 
 % =====================================================================
 \chapter{Performance engineering}\label{ch:perf}
@@ -2245,8 +2716,11 @@ authenticated user.
   U & \code{POST /\{id\}/takeover} & Open a new segment for the caller. \\
   U & \code{POST /\{id\}/finish} & Close the intervention. \\
   U & \code{GET /} & List, filtered by period, scope, status and kind. \\
-  A & \code{PATCH /\{id\}} & Correct an intervention (audited). \\
-  A & \code{GET /\{id\}/audit} & The correction history. \\
+  U\textsuperscript{*} & \code{PATCH /\{id\}} & Correct an intervention
+    (audited). \textsuperscript{*}Own only for a technician; any for an
+    administrator. \\
+  U\textsuperscript{*} & \code{GET /\{id\}/audit} & The correction history.
+    Same ownership rule. \\
   A & \code{DELETE /\{id\}} & Remove an intervention. \\
   U & \code{GET /failure-types} & Active categories for the entry form. \\
   U & \code{GET /technicians} & Technicians, for manual entry. \\

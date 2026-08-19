@@ -134,15 +134,47 @@
   {\hspace{0.5em}\titlerule*[0.6pc]{\color{rule}.}\small\contentspage}
 
 % -------------------------------------------------------- page furniture
-\pagestyle{fancy}
-\fancyhf{}
-\lhead{\footnotesize\sffamily\textcolor{ink3}{\nouppercase{\leftmark}}}
-\rhead{\footnotesize\sffamily\textcolor{ink3}{\thepage}}
-\renewcommand{\headrulewidth}{0.5pt}
+% Attribution sits in the footer of the body pages only. The cover and the
+% front matter carry it already, in full; repeating it there would be noise.
+\newcommand{\pagefooter}{%
+  \footnotesize\sffamily\textcolor{ink3}{Yassine Sinif --- Intern}}
+
 \renewcommand{\headrule}{\hbox to\headwidth{\color{rule}\leaders\hrule height \headrulewidth\hfill}}
-\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
-  \rfoot{\footnotesize\sffamily\textcolor{ink3}{\thepage}}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rule}\leaders\hrule height \footrulewidth\hfill}}
+
+% Each style is defined through \fancypagestyle, INCLUDING `fancy` itself.
+% That matters: \fancyhf{} inside any style definition clears fancyhdr's
+% fields globally when that style is activated, so a `fancy` configured once
+% with bare \lhead/\lfoot loses its fields the moment another style is used
+% and never gets them back. Defining `fancy` as a style re-applies them on
+% every activation. (Symptom when this is wrong: the footer appears only on
+% chapter-opening pages, which use `plain` and therefore re-set their own.)
+\fancypagestyle{fancy}{%
+  \fancyhf{}%
+  \lhead{\footnotesize\sffamily\textcolor{ink3}{\nouppercase{\leftmark}}}%
+  \lfoot{\pagefooter}%
+  \rfoot{\footnotesize\sffamily\textcolor{ink3}{\thepage}}%
+  \renewcommand{\headrulewidth}{0.5pt}%
+  \renewcommand{\footrulewidth}{0.5pt}%
+}
+% A chapter's opening page: keeps the attribution footer, drops the header.
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \lfoot{\pagefooter}%
+  \rfoot{\footnotesize\sffamily\textcolor{ink3}{\thepage}}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0.5pt}%
+}
+% Front matter (contents, figures, tables, abbreviations) carries neither: the
+% cover states the authorship, and a running credit there would be clutter.
+\fancypagestyle{frontmatter}{%
+  \fancyhf{}%
+  \rfoot{\footnotesize\sffamily\textcolor{ink3}{\thepage}}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+}
 \renewcommand{\chaptermark}[1]{\markboth{\thechapter.\ #1}{}}
+\pagestyle{fancy}
 
 % ---------------------------------------------------------------- figures
 \newcommand{\shot}[2]{%
