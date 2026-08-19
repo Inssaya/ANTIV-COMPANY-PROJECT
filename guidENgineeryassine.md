@@ -2,6 +2,8 @@
 
 *For the next engineer who inherits this codebase. This explains **how it is built and how the pieces talk to each other** — the machine, not the business. Read this once end-to-end and you'll be able to change anything with confidence.*
 
+**A naming note, so you don't file this as a bug:** the company is **Aptiv**, not "Antiv." The local folder (`projectAntiv`), both GitHub remotes (`ANTIV-COMPANY-PROJECT`, `PROJECT-Antiv-`), and a few in-code references — the browser tab title in `frontend/index.html`, a comment in `frontend/src/styles.css`, and the assistant's system prompt in `backend/app/ai/agent.py` (`"...ANTIV's intervention-tracking platform..."`) — all carry a typo made on day one of the internship that was never caught. It propagated everywhere it was typed by hand from that point on. The written deliverables (this repo's reports, `README.md`'s prose) spell the company correctly as **Aptiv** — that's not an inconsistency with the repo name, it's the repo name that's wrong. Nothing has been renamed to fix this: a folder rename is local and cheap, but the two GitHub remotes have clone URLs, CI hooks and bookmarks pointing at their current names, so that's a deliberate decision for whoever owns the repo next, not something to silently change.
+
 ---
 
 ## 0. TL;DR — the mental model

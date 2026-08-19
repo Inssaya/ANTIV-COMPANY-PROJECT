@@ -127,6 +127,13 @@ Things already decided, recorded so they are not re-litigated:
   brevo / sendgrid), for the same reason the LLM endpoint is configurable —
   moving between them is an environment change, never a code change. SMTP
   fails with errno 101 on most managed hosts; see Chapter 12.
+- **The reports correctly spell the company "Aptiv."** If that reads as
+  inconsistent with the repository — the local folder is `projectAntiv` and
+  both GitHub remotes are named `ANTIV-COMPANY-PROJECT` /
+  `PROJECT-Antiv-` — it isn't a document error. "Antiv" was a typo made on day
+  one of the internship, never caught, and it's the repo naming that's wrong,
+  not the reports. Full explanation at the top of `guidENgineeryassine.md`.
+  Do not "fix" the reports to match the repo name.
 
 ---
 

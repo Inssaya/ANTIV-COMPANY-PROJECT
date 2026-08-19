@@ -89,6 +89,10 @@ git push origin HEAD              # send to GitHub
 
 Your repo: `github.com:Inssaya/ANTIV-COMPANY-PROJECT.git`, branch `main`.
 
+*(Yes — "ANTIV" not "APTIV". Typo from day one, never caught, now baked into
+the folder name and both remotes. The company is Aptiv. See the note at the
+top of `guidENgineeryassine.md` before you rename anything.)*
+
 ---
 
 ## 5. Installing the system on ANOTHER computer (from GitHub)
