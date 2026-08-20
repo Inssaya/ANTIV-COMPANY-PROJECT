@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Rate limiting on the endpoints worth abusing.
 
 The point of these tests is not that a counter counts — it is that the three

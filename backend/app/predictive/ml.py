@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Level 2 machine-learning classifier (Phase 6).
 
 Predicts "will this machine fail within the next `horizon` days?" (binary) from

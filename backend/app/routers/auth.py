@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Login, identity, and self-service password recovery.
 
 Recovery exists because only an admin can create accounts and reset passwords:

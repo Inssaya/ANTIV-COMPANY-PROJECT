@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Synthetic-data generator tests (Phase 1 exit criteria):
 seeded/reproducible, correct schema, visible Pareto & failure structure."""
 from app.models import Equipment, Intervention, InterventionSegment, InterventionStatus

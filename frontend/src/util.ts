@@ -1,3 +1,6 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 // Formatting helpers. Timestamps are UTC on the wire; we render local time.
 
 export function formatDuration(seconds: number | null | undefined): string {

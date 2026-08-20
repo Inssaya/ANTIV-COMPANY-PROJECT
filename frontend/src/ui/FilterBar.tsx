@@ -1,8 +1,11 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 import type { ReactNode } from "react";
 
 export interface FilterGroup {
-  /** Group label, e.g. "Time" or "Scope" — gives the controls a visual grouping. */
-  label: string;
+  /** Group label, e.g. "Time" or "Scope" — gives the controls a visual grouping. Omit to show the controls unlabeled. */
+  label?: string;
   controls: ReactNode;
 }
 
@@ -15,9 +18,9 @@ export default function FilterBar({ groups, trailing }: { groups: FilterGroup[];
   return (
     <div className="card pad-sm">
       <div className="filter-groups">
-        {groups.map((g) => (
-          <div className="filter-group" key={g.label}>
-            <span className="filter-group-label">{g.label}</span>
+        {groups.map((g, i) => (
+          <div className="filter-group" key={i}>
+            {g.label && <span className="filter-group-label">{g.label}</span>}
             <div className="filter-controls">{g.controls}</div>
           </div>
         ))}

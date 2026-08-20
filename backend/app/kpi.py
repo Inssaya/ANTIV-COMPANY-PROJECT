@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Pure KPI math (unit-tested; no DB access here).
 
 Formulas (implemented exactly as specified):

@@ -1,3 +1,6 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 /**
  * Bridge between the CSS token layer and libraries that need real colour
  * values in JS (recharts takes props, not classes). Every property is a live

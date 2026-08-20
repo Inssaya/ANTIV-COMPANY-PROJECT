@@ -1,5 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
+import { readDraft, useCached, useDraftAutosave } from "../cache";
 import PartsEditor, { type PartDraft } from "../components/PartsEditor";
 import type { Equipment, InterventionKind, Line, Project, TechnicianOption } from "../types";
 import {
@@ -58,6 +62,21 @@ function combine(date: string, time: string): Date {
   return new Date(y, m - 1, d, hh, mm, 0, 0);
 }
 
+/** The whole form, mirrored so leaving the page doesn't discard it. */
+interface ManualDraft {
+  projectId: number | "";
+  lineId: number | "";
+  equipmentId: number | "";
+  date: string;
+  stopTime: string;
+  segments: SegmentDraft[];
+  kind: InterventionKind;
+  failureType: string;
+  problem: string;
+  action: string;
+  parts: PartDraft[];
+}
+
 export default function ManualEntry({
   embedded = false,
   onSaved,
@@ -67,43 +86,65 @@ export default function ManualEntry({
   /** Called after a successful save so the host (the history list) can refresh. */
   onSaved?: () => void;
 } = {}) {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [equipment, setEquipment] = useState<Equipment[]>([]);
-  const [failureTypes, setFailureTypes] = useState<string[]>([]);
-  const [technicians, setTechnicians] = useState<TechnicianOption[]>([]);
+  // The drawer copy and the standalone page are two different half-finished
+  // entries, so they keep two different drafts.
+  const draftKey = embedded ? "manual-entry:drawer" : "manual-entry";
+  const [restored] = useState(() => readDraft<ManualDraft>(draftKey));
 
-  const [projectId, setProjectId] = useState<number | "">("");
-  const [lineId, setLineId] = useState<number | "">("");
-  const [equipmentId, setEquipmentId] = useState<number | "">("");
+  // Reference lists, cached across page changes — no more empty dropdowns while
+  // the server re-answers questions whose answers barely ever change.
+  const [projects] = useCached<Project[]>("/api/catalogue/projects", []);
+  const [lines] = useCached<Line[]>("/api/catalogue/lines", []);
+  const [technicians] = useCached<TechnicianOption[]>("/api/interventions/technicians", []);
+  const [failureTypes] = useCached<string[]>("/api/interventions/failure-types", []);
 
-  const [date, setDate] = useState(todayStr());
-  const [stopTime, setStopTime] = useState(nowTime());
-  const [segments, setSegments] = useState<SegmentDraft[]>([{ technician_id: "", date: "", start: nowTime(), end: nowTime() }]);
-  const [kind, setKind] = useState<InterventionKind>("corrective");
-  const [failureType, setFailureType] = useState("Other");
-  const [problem, setProblem] = useState("");
-  const [action, setAction] = useState("");
-  const [parts, setParts] = useState<PartDraft[]>([]);
+  const [projectId, setProjectId] = useState<number | "">(restored?.projectId ?? "");
+  const [lineId, setLineId] = useState<number | "">(restored?.lineId ?? "");
+  const [equipmentId, setEquipmentId] = useState<number | "">(restored?.equipmentId ?? "");
+
+  const [date, setDate] = useState(restored?.date ?? todayStr());
+  const [stopTime, setStopTime] = useState(restored?.stopTime ?? nowTime());
+  const [segments, setSegments] = useState<SegmentDraft[]>(
+    restored?.segments ?? [{ technician_id: "", date: "", start: nowTime(), end: nowTime() }],
+  );
+  const [kind, setKind] = useState<InterventionKind>(restored?.kind ?? "corrective");
+  const [failureType, setFailureType] = useState(restored?.failureType ?? "Other");
+  const [problem, setProblem] = useState(restored?.problem ?? "");
+  const [action, setAction] = useState(restored?.action ?? "");
+  const [parts, setParts] = useState<PartDraft[]>(restored?.parts ?? []);
 
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    api.get<Project[]>("/api/catalogue/projects").then(setProjects);
-    api.get<Line[]>("/api/catalogue/lines").then(setLines);
-    api.get<TechnicianOption[]>("/api/interventions/technicians").then(setTechnicians);
-    api.get<string[]>("/api/interventions/failure-types").then((ft) => {
-      setFailureTypes(ft);
-      if (ft.length) setFailureType(ft.includes("Other") ? "Other" : ft[0]);
-    });
-  }, []);
+  const [equipment] = useCached<Equipment[]>(
+    lineId ? `/api/catalogue/equipment?line_id=${lineId}` : null,
+    [],
+  );
 
+  // Keep the category on a real option without overwriting a restored one — see
+  // the same guard on the live-repair page.
   useEffect(() => {
-    if (!lineId) { setEquipment([]); setEquipmentId(""); return; }
-    api.get<Equipment[]>(`/api/catalogue/equipment?line_id=${lineId}`).then((eq) => { setEquipment(eq); setEquipmentId(""); });
+    if (!failureTypes.length) return;
+    setFailureType((cur) =>
+      failureTypes.includes(cur) ? cur : failureTypes.includes("Other") ? "Other" : failureTypes[0],
+    );
+  }, [failureTypes]);
+
+  // Only a real line change clears the machine; on mount the line may have come
+  // from the draft, together with the machine that belongs to it.
+  const knownLine = useRef(lineId);
+  useEffect(() => {
+    if (knownLine.current === lineId) return;
+    knownLine.current = lineId;
+    setEquipmentId("");
   }, [lineId]);
+
+  useDraftAutosave(
+    draftKey,
+    { projectId, lineId, equipmentId, date, stopTime, segments, kind, failureType, problem, action, parts },
+    Boolean(equipmentId || problem.trim() || action.trim() || parts.length || segments.some((s) => s.technician_id)),
+  );
 
   const projectLines = useMemo(
     () => (projectId ? lines.filter((l) => l.project_id === projectId) : []),

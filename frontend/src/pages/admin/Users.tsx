@@ -1,3 +1,6 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import type { Role, User, UserDetail } from "../../types";
@@ -15,10 +18,9 @@ import { formatDuration, formatLocal } from "../../util";
  * whether we can reach them, deactivation, deletion — lives in the OPEN dialog,
  * where there is room to explain what each action does before it is taken.
  */
-export default function Users() {
+export default function Users({ createOpen, onCloseCreate }: { createOpen: boolean; onCloseCreate: () => void }) {
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
   const [openUser, setOpenUser] = useState<User | null>(null);
 
   const load = () => api.get<User[]>("/api/users").then(setUsers).catch((e) => setError(e.message));
@@ -94,22 +96,15 @@ export default function Users() {
     <>
       {error && <div className="error">{error}</div>}
 
-      <Card
-        title={<>Users <span className="muted">({users.length})</span></>}
-        actions={
-          <Button variant="primary" icon="plus" onClick={() => setCreateOpen(true)}>
-            Create user
-          </Button>
-        }
-      >
+      <Card title={<>Users <span className="muted">({users.length})</span></>}>
         <DataTable columns={columns} rows={users} rowKey={(u) => u.id} />
       </Card>
 
       {createOpen && (
         <CreateUser
-          onClose={() => setCreateOpen(false)}
+          onClose={onCloseCreate}
           onCreated={() => {
-            setCreateOpen(false);
+            onCloseCreate();
             load();
           }}
         />

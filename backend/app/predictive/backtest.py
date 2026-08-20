@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Rolling-origin backtesting (Phase 4) — the credibility argument of the module.
 
 The question backtesting answers: *do the machines we flag actually fail more

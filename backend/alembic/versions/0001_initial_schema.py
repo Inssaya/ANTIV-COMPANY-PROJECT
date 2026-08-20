@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Initial schema: users, projects, lines, equipment, interventions, audit, kpi_targets, failure_types, and kpi_weekly materialized view.
 
 Consolidates:

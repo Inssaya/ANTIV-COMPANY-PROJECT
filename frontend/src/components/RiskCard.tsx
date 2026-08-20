@@ -1,3 +1,6 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 import type { PredictionList, PredictionRow, RiskLevel } from "../types";
 import { useI18n } from "../i18n";
 import { Card, DataTable, EmptyState, Icon, Pill, ProgressBar, type Column, type Tone } from "../ui";

@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Pure feature engineering for the predictive module (no DB access).
 
 One machine's failure history + an "as-of" date → a feature record. Keeping this

@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Pure reliability engineering math for the Level 1 risk engine (no DB access).
 
 This module is the statistical heart of the predictive module and — like

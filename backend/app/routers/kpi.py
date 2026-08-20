@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Admin KPI dashboards: summary per equipment/line/project, Pareto, weekly
 trend (from the kpi_weekly materialized view) and failure-type breakdown.
 

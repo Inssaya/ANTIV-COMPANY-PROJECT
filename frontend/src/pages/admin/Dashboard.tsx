@@ -1,3 +1,6 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -279,45 +282,43 @@ export default function Dashboard({ tab = "performance" }: { tab?: DashboardTab 
       {tab === "performance" && (
         <>
           <FilterBar
-        trailing={
-          <Segmented
-            value={tab}
-            options={TAB_OPTIONS}
-            onChange={(v) => navigate(v === "risk" ? "/risk" : "/")}
-            ariaLabel="Board view"
-          />
-        }
-        groups={[
-          {
-            label: t("board.time"),
-            controls: (
-              <>
-                <Select
-                  label={t("board.period")}
-                  value={periodMode}
-                  onChange={(e) => setPeriodMode(e.target.value as PeriodMode)}
-                >
-                  <option value="month">{t("board.byMonth")}</option>
-                  <option value="custom">{t("board.customRange")}</option>
-                </Select>
-                {periodMode === "month" && (
-                  <TextInput type="month" label={t("common.month")} value={month} onChange={(e) => setMonth(e.target.value)} />
-                )}
-                {periodMode === "custom" && (
+            trailing={
+              <Segmented
+                value={tab}
+                options={TAB_OPTIONS}
+                onChange={(v) => navigate(v === "risk" ? "/risk" : "/")}
+                ariaLabel="Board view"
+              />
+            }
+            groups={[
+              {
+                controls: (
                   <>
-                    <TextInput type="date" label={t("common.from")} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-                    <TextInput type="date" label={t("common.to")} value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                    <Select
+                      label={t("board.period")}
+                      value={periodMode}
+                      onChange={(e) => setPeriodMode(e.target.value as PeriodMode)}
+                    >
+                      <option value="month">{t("board.byMonth")}</option>
+                      <option value="custom">{t("board.customRange")}</option>
+                    </Select>
+                    {periodMode === "month" && (
+                      <TextInput type="month" label={t("common.month")} value={month} onChange={(e) => setMonth(e.target.value)} />
+                    )}
+                    {periodMode === "custom" && (
+                      <>
+                        <TextInput type="date" label={t("common.from")} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                        <TextInput type="date" label={t("common.to")} value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                      </>
+                    )}
                   </>
-                )}
-              </>
-            ),
-          },
-          {
-            label: t("board.scope"),
-            controls: <CascadeFilter value={scopeFilter} onChange={setScopeFilter} />,
-          },
-        ]}
-      />
+                ),
+              },
+              {
+                controls: <CascadeFilter value={scopeFilter} onChange={setScopeFilter} />,
+              },
+            ]}
+          />
 
       {error && <div className="error">{error}</div>}
 

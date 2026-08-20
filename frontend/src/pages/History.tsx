@@ -1,6 +1,10 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { readDraft, useDraftAutosave } from "../cache";
 import CascadeFilter, { EMPTY_SCOPE, type Scope } from "../components/CascadeFilter";
 import PartsEditor, { type PartDraft, toDrafts } from "../components/PartsEditor";
 import ManualEntry from "./ManualEntry";
@@ -31,6 +35,15 @@ const KIND_OPTIONS = [
   { value: "preventive" as const, label: "Preventive" },
 ];
 
+/** The filter set, kept across page changes so a narrowed log stays narrowed. */
+interface FilterDraft {
+  scope: Scope;
+  technicianId: string;
+  dateFrom: string;
+  dateTo: string;
+}
+const FILTERS_DRAFT = "log:filters";
+
 /**
  * Intervention list. Technicians see their own history; admins see all
  * technicians' interventions with a technician filter/column. Both can
@@ -45,11 +58,20 @@ export default function History() {
   const [technicians, setTechnicians] = useState<User[]>([]);
   const [error, setError] = useState("");
 
-  // Filters
-  const [scope, setScope] = useState<Scope>(EMPTY_SCOPE);
-  const [technicianId, setTechnicianId] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  // Filters. Narrowing the log, opening an intervention, then coming back used
+  // to dump you at "all interventions, no dates" — so the filter set is kept
+  // alongside the rows it selects.
+  const [restoredFilters] = useState(() => readDraft<FilterDraft>(FILTERS_DRAFT));
+  const [scope, setScope] = useState<Scope>(restoredFilters?.scope ?? EMPTY_SCOPE);
+  const [technicianId, setTechnicianId] = useState(restoredFilters?.technicianId ?? "");
+  const [dateFrom, setDateFrom] = useState(restoredFilters?.dateFrom ?? "");
+  const [dateTo, setDateTo] = useState(restoredFilters?.dateTo ?? "");
+
+  useDraftAutosave(
+    FILTERS_DRAFT,
+    { scope, technicianId, dateFrom, dateTo },
+    Boolean(scope.projectId || scope.lineId || scope.equipmentId || technicianId || dateFrom || dateTo),
+  );
 
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortAsc, setSortAsc] = useState(false);
@@ -265,24 +287,17 @@ export default function History() {
           console strip, so the table starts as high as possible. */}
       <FilterBar
         trailing={
-          <>
-            <Pill tone="neutral">
-              {t("log.loaded", { n: sorted.length })}{hasMore ? ` · ${t("log.more")}` : ""}
-            </Pill>
-            {isAdmin && (
-              <Button variant="primary" icon="plus" onClick={() => setManualOpen(true)}>
-                {t("log.manualEntry")}
-              </Button>
-            )}
-          </>
+          isAdmin && (
+            <Button variant="primary" icon="plus" onClick={() => setManualOpen(true)}>
+              {t("log.manualEntry")}
+            </Button>
+          )
         }
         groups={[
           {
-            label: t("board.scope"),
             controls: <CascadeFilter value={scope} onChange={setScope} includeInactiveEquipment />,
           },
           {
-            label: t("log.whoWhen"),
             controls: (
               <>
                 {isAdmin && (

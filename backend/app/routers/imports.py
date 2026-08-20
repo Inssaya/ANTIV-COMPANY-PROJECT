@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Admin bulk-import (Excel workbook or CSV) + test-data wipe.
 
 WHAT THE FILE MUST LOOK LIKE
@@ -14,7 +17,10 @@ sheet, in any column order:
                   H.SHIFT      → defaults to 7.67
 
 2. INTERVENTIONS HISTORY — one row per repair (the site's GLOBAL sheet)
-       required : Date + Équipement + Heure fin
+       required : Date + Équipement + a Heure fin column (the column must
+                  exist so repairs can be closed out, but a blank cell is
+                  fine — that row is imported as still in progress rather
+                  than rejected)
        optional : PROJECT (falls back to the machine's existing project),
                   CW, Type, Heure l'arrêt, Heure début, Description De
                   Problem, Action, Technicien (matricule), Pièces de
@@ -71,6 +77,7 @@ from ..models import (
     InterventionStatus,
     KpiTarget,
     Line,
+    Prediction,
     Project,
     User,
     UserRole,
@@ -652,11 +659,15 @@ def _import_interventions(db: DbSession, cat: _Catalogue, grid: _Grid, header_ro
     rep = ImportReport(sheet=grid.title)
 
     failure_types = {ft.name for ft in db.scalars(select(FailureType))}
-    existing = {
-        (eq_id, _utc(stop))
-        for eq_id, stop in db.execute(select(Intervention.equipment_id, Intervention.stop_time))
+    existing: dict[tuple[int, datetime], tuple[int, InterventionStatus]] = {
+        (eq_id, _utc(stop)): (iv_id, iv_status)
+        for iv_id, eq_id, stop, iv_status in db.execute(
+            select(Intervention.id, Intervention.equipment_id, Intervention.stop_time, Intervention.status)
+        )
     }
     new_equipment = 0
+    still_open = 0
+    closed_out = 0
 
     for row_num, row in grid.rows(header_row + 1):
         vals = reader.read(row)
@@ -677,11 +688,13 @@ def _import_interventions(db: DbSession, cat: _Catalogue, grid: _Grid, header_ro
 
         raw_end, raw_start, raw_stop = vals.get("end"), vals.get("start"), vals.get("stop")
         end_t, start_t, stop_t = _as_time(raw_end), _as_time(raw_start), _as_time(raw_stop)
-        if end_t is None:
-            rep.problem(row_num, "end", raw_end,
-                        "unreadable end time" if raw_end is not None
-                        else "no end time — only finished repairs can be imported")
+        if end_t is None and raw_end is not None:
+            rep.problem(row_num, "end", raw_end, "unreadable end time")
             continue
+        # A genuinely blank end time (not an unreadable one) means the repair
+        # hasn't finished yet — imported as in_progress instead of rejected, so
+        # it shows up for takeover like any other open repair (FR: "waiting
+        # takeover" already handles active_technician_id = None).
         if start_t is None:
             start_t = stop_t  # repair start unknown → assume it began at the stop
             if raw_start is not None and start_t is not None:
@@ -696,21 +709,24 @@ def _import_interventions(db: DbSession, cat: _Catalogue, grid: _Grid, header_ro
 
         stop_dt = datetime.combine(day, stop_t, tzinfo=tz)
         start_dt = datetime.combine(day, start_t, tzinfo=tz)
-        end_dt = datetime.combine(day, end_t, tzinfo=tz)
         if start_dt < stop_dt:  # repair started after midnight
             start_dt += timedelta(days=1)
-        if end_dt < start_dt:  # repair finished after midnight
-            end_dt += timedelta(days=1)
 
-        downtime_h = (end_dt - stop_dt).total_seconds() / 3600
-        if downtime_h <= 0:
-            rep.problem(row_num, "end", end_t.isoformat(),
-                        f"ends at the same instant it stopped ({stop_t.isoformat()}) — zero downtime")
-            continue
-        if downtime_h > 24:
-            rep.problem(row_num, "end", end_t.isoformat(),
-                        f"downtime of {downtime_h:.1f} h from {stop_t.isoformat()} exceeds the 24 h limit")
-            continue
+        end_dt: datetime | None = None
+        if end_t is not None:
+            end_dt = datetime.combine(day, end_t, tzinfo=tz)
+            if end_dt < start_dt:  # repair finished after midnight
+                end_dt += timedelta(days=1)
+
+            downtime_h = (end_dt - stop_dt).total_seconds() / 3600
+            if downtime_h <= 0:
+                rep.problem(row_num, "end", end_t.isoformat(),
+                            f"ends at the same instant it stopped ({stop_t.isoformat()}) — zero downtime")
+                continue
+            if downtime_h > 24:
+                rep.problem(row_num, "end", end_t.isoformat(),
+                            f"downtime of {downtime_h:.1f} h from {stop_t.isoformat()} exceeds the 24 h limit")
+                continue
 
         # Attach to an existing machine when the sheet has no PROJECT column.
         project_name = _text(vals.get("project"))[:120]
@@ -728,10 +744,24 @@ def _import_interventions(db: DbSession, cat: _Catalogue, grid: _Grid, header_ro
                 continue
 
         key = (equipment.id, _utc(stop_dt))
-        if key in existing:
-            rep.skipped_duplicates += 1
+        prior = existing.get(key)
+        if prior is not None:
+            prior_id, prior_status = prior
+            if prior_status == InterventionStatus.in_progress and end_dt is not None:
+                # The row that was previously imported as still-open now has an
+                # end time in the re-uploaded file — close it out instead of
+                # skipping it as a duplicate.
+                db.execute(
+                    update(Intervention)
+                    .where(Intervention.id == prior_id)
+                    .values(end_time=end_dt, status=InterventionStatus.finished)
+                )
+                closed_out += 1
+                rep.updated += 1
+            else:
+                rep.skipped_duplicates += 1
             continue
-        existing.add(key)
+        existing[key] = (-1, InterventionStatus.finished if end_dt is not None else InterventionStatus.in_progress)
 
         failure = _text(vals.get("type"))[:60] or "Other"
         if failure not in failure_types:
@@ -744,6 +774,9 @@ def _import_interventions(db: DbSession, cat: _Catalogue, grid: _Grid, header_ro
         if vals.get("cw") is not None and cw_val is not None and not (1 <= cw_val <= 53):
             rep.problem(row_num, "cw", vals.get("cw"), f"not a week number 1-53 — used week {cw}", fatal=False)
 
+        if end_dt is None:
+            still_open += 1
+
         intervention = Intervention(
             equipment_id=equipment.id,
             technician_id=techs.resolve(_text(vals.get("tech"))).id,
@@ -752,7 +785,7 @@ def _import_interventions(db: DbSession, cat: _Catalogue, grid: _Grid, header_ro
             stop_time=stop_dt,
             start_time=start_dt,
             end_time=end_dt,
-            status=InterventionStatus.finished,
+            status=InterventionStatus.finished if end_dt is not None else InterventionStatus.in_progress,
             problem_description=_text(vals.get("problem")),
             action_taken=_text(vals.get("action")),
             failure_type=failure,
@@ -778,6 +811,13 @@ def _import_interventions(db: DbSession, cat: _Catalogue, grid: _Grid, header_ro
         rep.notes.append(f"{techs.unnamed} row(s) had no technician — attributed to “Imported (no technician)”")
     if new_equipment:
         rep.notes.append(f"{new_equipment} machine(s) were created from this sheet (not in the catalogue)")
+    if still_open:
+        rep.notes.append(
+            f"{still_open} row(s) had no end time and were imported as still in progress — "
+            "they show up as waiting for takeover, not as finished repairs"
+        )
+    if closed_out:
+        rep.notes.append(f"{closed_out} previously-open repair(s) were closed out using the end time in this file")
     if reader.fills:
         rep.notes.append(f"{reader.fills} row(s) inherited date/project/machine from the row above (merged cells)")
     return rep.finish()
@@ -1038,6 +1078,10 @@ def wipe_data(admin: AdminUser, db: DbSession) -> WipeReport:
     db.execute(delete(InterventionPart))
     db.execute(delete(InterventionSegment))
     n_interventions = db.execute(delete(Intervention)).rowcount or 0
+    # Predictions reference equipment.id — deleting equipment first would hit
+    # the foreign key and 500 the whole wipe. A prediction for equipment that
+    # no longer exists is meaningless anyway, so it goes with the rest.
+    db.execute(delete(Prediction))
     n_equipment = db.execute(delete(Equipment)).rowcount or 0
     n_lines = db.execute(delete(Line)).rowcount or 0
     n_projects = db.execute(delete(Project)).rowcount or 0

@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Synthetic maintenance-history generator (Phase 1).
 
 Produces a realistic, reproducible 24-month dataset written **directly into the

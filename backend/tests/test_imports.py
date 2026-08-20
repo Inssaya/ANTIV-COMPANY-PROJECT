@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Import: the messy real-world shapes an admin actually uploads.
 
 Every test here is a file that USED to fail: a header that isn't on row 1, a

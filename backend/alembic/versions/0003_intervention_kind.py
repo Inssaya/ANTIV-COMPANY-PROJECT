@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Add intervention_kind (corrective / preventive) to interventions.
 
 First-class distinction between an unplanned breakdown (corrective = a failure)

@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Chronometer state-transition tests: start → in_progress (server timestamp),
 single in_progress per technician, resume-on-load, finish → finished."""
 from datetime import datetime, timedelta, timezone

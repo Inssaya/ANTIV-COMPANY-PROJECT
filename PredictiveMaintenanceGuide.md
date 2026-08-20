@@ -1,3 +1,6 @@
+<!-- Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier -->
+<!-- Development period: 1 July 2026 - 21 August 2026 -->
+
 # Predictive Maintenance Module — How It Works
 
 *A guide to the failure-risk scoring module added to the platform. Two parts:*

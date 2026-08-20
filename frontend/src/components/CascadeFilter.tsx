@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
-import { api } from "../api";
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
+import { useCached } from "../cache";
 import type { Equipment, Line, Project } from "../types";
 import { useI18n } from "../i18n";
 import { Field, Select } from "../ui";
@@ -29,17 +31,14 @@ export default function CascadeFilter({
   includeInactiveEquipment?: boolean;
 }) {
   const { t } = useI18n();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [equipment, setEquipment] = useState<Equipment[]>([]);
-
-  useEffect(() => {
-    api.get<Project[]>("/api/catalogue/projects").then(setProjects);
-    api.get<Line[]>("/api/catalogue/lines").then(setLines);
-    api
-      .get<Equipment[]>(`/api/catalogue/equipment${includeInactiveEquipment ? "?include_inactive=true" : ""}`)
-      .then(setEquipment);
-  }, [includeInactiveEquipment]);
+  // Cached: these three lists are re-requested by every page that mounts a
+  // filter bar, and they are the same lists every time.
+  const [projects] = useCached<Project[]>("/api/catalogue/projects", []);
+  const [lines] = useCached<Line[]>("/api/catalogue/lines", []);
+  const [equipment] = useCached<Equipment[]>(
+    `/api/catalogue/equipment${includeInactiveEquipment ? "?include_inactive=true" : ""}`,
+    [],
+  );
 
   const filteredLines = value.projectId ? lines.filter((l) => l.project_id === Number(value.projectId)) : lines;
   const filteredEquipment = value.lineId ? equipment.filter((e) => e.line_id === Number(value.lineId)) : equipment;

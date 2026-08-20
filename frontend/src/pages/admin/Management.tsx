@@ -1,3 +1,6 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
@@ -34,12 +37,12 @@ export default function Management({ section = "plant" }: { section?: MgmtSectio
   const [plantQuery, setPlantQuery] = useState("");
   const [plantGlobalOpen, setPlantGlobalOpen] = useState(false);
   const [plantVocabOpen, setPlantVocabOpen] = useState(false);
+  const [usersCreateOpen, setUsersCreateOpen] = useState(false);
 
   return (
     <>
       {/* Section nav sits on the LEFT — it is where you are, so it reads first.
-          Section-specific actions sit on the right, or inside the section's own
-          card header (Users puts "Create user" there). */}
+          Section-specific actions sit on the right, in the same row. */}
       <div className="mgmt-header-row">
         <nav className="mgmt-nav" aria-label="Management sections">
           {SECTIONS.map((s) => (
@@ -71,6 +74,15 @@ export default function Management({ section = "plant" }: { section?: MgmtSectio
               <Button size="sm" icon="settings" onClick={() => setPlantVocabOpen(true)}>{t("mgmt.failureTypes")}</Button>
             </div>
           </div>
+        ) : section === "users" ? (
+          <div className="mgmt-topbar">
+            <div className="mgmt-topbar-spacer" />
+            <div className="row mgmt-topbar-actions">
+              <Button variant="primary" size="sm" icon="plus" onClick={() => setUsersCreateOpen(true)}>
+                Create user
+              </Button>
+            </div>
+          </div>
         ) : <div className="mgmt-topbar-spacer" />}
       </div>
 
@@ -82,7 +94,9 @@ export default function Management({ section = "plant" }: { section?: MgmtSectio
           onCloseVocab={() => setPlantVocabOpen(false)}
         />
       )}
-      {section === "users" && <Users />}
+      {section === "users" && (
+        <Users createOpen={usersCreateOpen} onCloseCreate={() => setUsersCreateOpen(false)} />
+      )}
       {section === "data" && <DataSection />}
       {section === "reports" && <Reports />}
     </>
@@ -158,7 +172,7 @@ function Plant({
   );
 
   return (
-    <div className="stack" style={{ gap: "var(--space-3)" }}>
+    <div className="stack cat-fill" style={{ gap: "var(--space-3)" }}>
       {error && <div className="error">{error}</div>}
 
       {globalOpen && (

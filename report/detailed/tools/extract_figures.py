@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Extract the technical diagrams from the internship report at 300 DPI.
 
 Run from this directory:  python extract_figures.py [path-to-source.pdf]

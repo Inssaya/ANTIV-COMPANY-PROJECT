@@ -1,5 +1,9 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, getToken, setToken } from "./api";
+import { clearCachedData, clearDrafts } from "./cache";
 import type { User } from "./types";
 
 interface AuthState {
@@ -30,7 +34,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const onExpired = () => setUser(null);
+    const onExpired = () => {
+      // Same clean-up as a deliberate logout: whoever logs in next on this
+      // machine must not inherit cached lists or half-typed forms.
+      clearCachedData();
+      clearDrafts();
+      setUser(null);
+    };
     window.addEventListener("auth-expired", onExpired);
     return () => window.removeEventListener("auth-expired", onExpired);
   }, []);
@@ -46,6 +56,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     setToken(null);
+    clearCachedData();
+    clearDrafts();
     setUser(null);
   }, []);
 

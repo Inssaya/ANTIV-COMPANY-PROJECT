@@ -1,3 +1,6 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 /** The design system. Every page composes these — no page invents its own. */
 export { default as Button } from "./Button";
 export { default as Card } from "./Card";

@@ -1,3 +1,6 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 import { useEffect, useState } from "react";
 
 /** Subscribe to a media query. Breakpoints: sm 640 / md 768 / lg 1024 / xl 1280. */

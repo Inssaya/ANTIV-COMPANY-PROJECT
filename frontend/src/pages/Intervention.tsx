@@ -1,5 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
+import { clearDraft, readDraft, useCached, useDraftAutosave } from "../cache";
 import Chronometer from "../components/Chronometer";
 import PartsEditor, { type PartDraft, toDrafts } from "../components/PartsEditor";
 import { useAuth } from "../auth";
@@ -40,30 +44,68 @@ function localDateStr(d = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/* Nothing in either form below exists on the server until it is submitted, so
+   both are mirrored to a draft — checking the log mid-entry and coming back used
+   to land on a blank form. */
+
+/** The "new intervention" form, before Start Repair commits it. */
+interface NewEntryDraft {
+  projectId: number | "";
+  lineId: number | "";
+  equipmentId: number | "";
+  stopDate: string;
+  stopHour: number;
+  stopMinute: number;
+  stopAmPm: "AM" | "PM";
+  problem: string;
+  failureType: string;
+  kind: InterventionKind;
+}
+const NEW_ENTRY_DRAFT = "intervention:new";
+
+/** Edits made to a repair that is already running, since the last save. */
+interface LiveDraft {
+  problem: string;
+  action: string;
+  failureType: string;
+  kind: InterventionKind;
+  parts: PartDraft[];
+}
+const liveDraftKey = (id: number) => `intervention:live:${id}`;
+
 export default function InterventionPage() {
   const { user } = useAuth();
   const [inProgress, setInProgress] = useState<Intervention | null>(null);
   const [loaded, setLoaded] = useState(false);
 
-  // Catalogue data
-  const [lines, setLines] = useState<Line[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [equipment, setEquipment] = useState<Equipment[]>([]);
-  const [failureTypes, setFailureTypes] = useState<string[]>([]);
+  // Whatever was typed here last time this page was mounted. Read once, before
+  // any state exists, so every field below can seed itself from it.
+  const [restored] = useState(() => readDraft<NewEntryDraft>(NEW_ENTRY_DRAFT));
+
+  // Catalogue data — cached, so a page change no longer empties the dropdowns
+  // while the server is asked for lists that almost never change.
+  const [lines] = useCached<Line[]>("/api/catalogue/lines", []);
+  const [projects] = useCached<Project[]>("/api/catalogue/projects", []);
+  const [failureTypes] = useCached<string[]>("/api/interventions/failure-types", []);
 
   // Form state — cascade: project → line → equipment
-  const [projectId, setProjectId] = useState<number | "">("");
-  const [lineId, setLineId] = useState<number | "">("");
-  const [equipmentId, setEquipmentId] = useState<number | "">("");
-  const [stopDate, setStopDate] = useState(localDateStr());
-  const [stopHour, setStopHour] = useState(12);
-  const [stopMinute, setStopMinute] = useState(0);
-  const [stopAmPm, setStopAmPm] = useState<"AM" | "PM">("AM");
-  const [problem, setProblem] = useState("");
+  const [projectId, setProjectId] = useState<number | "">(restored?.projectId ?? "");
+  const [lineId, setLineId] = useState<number | "">(restored?.lineId ?? "");
+  const [equipmentId, setEquipmentId] = useState<number | "">(restored?.equipmentId ?? "");
+  const [stopDate, setStopDate] = useState(restored?.stopDate ?? localDateStr());
+  const [stopHour, setStopHour] = useState(restored?.stopHour ?? 12);
+  const [stopMinute, setStopMinute] = useState(restored?.stopMinute ?? 0);
+  const [stopAmPm, setStopAmPm] = useState<"AM" | "PM">(restored?.stopAmPm ?? "AM");
+  const [problem, setProblem] = useState(restored?.problem ?? "");
   const [action, setAction] = useState("");
-  const [failureType, setFailureType] = useState("Other");
-  const [kind, setKind] = useState<InterventionKind>("corrective");
+  const [failureType, setFailureType] = useState(restored?.failureType ?? "Other");
+  const [kind, setKind] = useState<InterventionKind>(restored?.kind ?? "corrective");
   const [parts, setParts] = useState<PartDraft[]>([]);
+
+  const [equipment] = useCached<Equipment[]>(
+    lineId ? `/api/catalogue/equipment?line_id=${lineId}` : null,
+    [],
+  );
 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,37 +120,55 @@ export default function InterventionPage() {
   };
 
   useEffect(() => {
-    // Resume-on-load: server state drives the chronometer.
+    // Resume-on-load: server state drives the chronometer, so this one is never
+    // cached — a stale "active repair" would show the wrong elapsed time.
     api.get<Intervention | null>("/api/interventions/me/active").then((iv) => {
       setInProgress(iv);
-      if (iv) hydrateFrom(iv);
+      if (iv) {
+        hydrateFrom(iv);
+        // Anything typed since the last save is newer than what the server last
+        // heard, so it goes on top of the hydrated values.
+        const live = readDraft<LiveDraft>(liveDraftKey(iv.id));
+        if (live) {
+          setProblem(live.problem);
+          setAction(live.action);
+          setFailureType(live.failureType);
+          setKind(live.kind);
+          setParts(live.parts);
+        }
+      }
       setLoaded(true);
     });
-    api.get<Line[]>("/api/catalogue/lines").then(setLines);
-    api.get<Project[]>("/api/catalogue/projects").then(setProjects);
-    api.get<string[]>("/api/interventions/failure-types").then((ft) => {
-      setFailureTypes(ft);
-      if (ft.length) setFailureType(ft.includes("Other") ? "Other" : ft[0]);
-    });
-    // Default the stop-time picker to the current local time.
-    const now = new Date();
-    const h24 = now.getHours();
-    setStopAmPm(h24 >= 12 ? "PM" : "AM");
-    setStopHour(h24 % 12 === 0 ? 12 : h24 % 12);
-    setStopMinute(now.getMinutes());
-  }, []);
-
-  // Load equipment whenever the chosen line changes.
-  useEffect(() => {
-    if (!lineId) {
-      setEquipment([]);
-      setEquipmentId("");
-      return;
+    // Default the stop-time picker to the current local time — unless a draft
+    // already carries the moment the technician picked.
+    if (!restored) {
+      const now = new Date();
+      const h24 = now.getHours();
+      setStopAmPm(h24 >= 12 ? "PM" : "AM");
+      setStopHour(h24 % 12 === 0 ? 12 : h24 % 12);
+      setStopMinute(now.getMinutes());
     }
-    api.get<Equipment[]>(`/api/catalogue/equipment?line_id=${lineId}`).then((eq) => {
-      setEquipment(eq);
-      setEquipmentId("");
-    });
+  }, [restored]);
+
+  // Keep the category on a real option. "Other" is only a placeholder until the
+  // server's list lands, and a value that came from a draft or from a hydrated
+  // intervention has to survive that arrival untouched — hence "keep it if the
+  // list has it" rather than an unconditional default.
+  useEffect(() => {
+    if (!failureTypes.length) return;
+    setFailureType((cur) =>
+      failureTypes.includes(cur) ? cur : failureTypes.includes("Other") ? "Other" : failureTypes[0],
+    );
+  }, [failureTypes]);
+
+  // Picking a different line invalidates the chosen equipment — but only on a
+  // real change. On mount `lineId` may have come straight from a draft, and
+  // clearing then would discard the machine already picked.
+  const knownLine = useRef(lineId);
+  useEffect(() => {
+    if (knownLine.current === lineId) return;
+    knownLine.current = lineId;
+    setEquipmentId("");
   }, [lineId]);
 
   // Lines available for the chosen project.
@@ -138,6 +198,21 @@ export default function InterventionPage() {
 
   const stopTimeIso = (): string => stopMoment().toISOString();
 
+  // --- Draft persistence -------------------------------------------------
+  // Kept only while there is something worth keeping, so clearing or submitting
+  // a form disposes of its draft without anyone having to remember to. An empty
+  // draft is not harmless: it would suppress the defaults a blank form needs.
+  useDraftAutosave(
+    NEW_ENTRY_DRAFT,
+    { projectId, lineId, equipmentId, stopDate, stopHour, stopMinute, stopAmPm, problem, failureType, kind },
+    !inProgress && Boolean(projectId || lineId || equipmentId || problem.trim()),
+  );
+  useDraftAutosave(
+    inProgress ? liveDraftKey(inProgress.id) : "intervention:live:none",
+    { problem, action, failureType, kind, parts },
+    Boolean(inProgress),
+  );
+
   const resetForm = () => {
     setInProgress(null);
     setConfirmFinish(false);
@@ -166,6 +241,8 @@ export default function InterventionPage() {
         failure_type: failureType,
         kind,
       });
+      // Committed to the server — the new-entry draft has done its job.
+      clearDraft(NEW_ENTRY_DRAFT);
       setInProgress(iv);
       hydrateFrom(iv);
     } catch (e) {
@@ -189,6 +266,7 @@ export default function InterventionPage() {
         parts,
       });
       await api.post(`/api/interventions/${inProgress.id}/handover`, {});
+      clearDraft(liveDraftKey(inProgress.id)); // the server now has all of it
       resetForm();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to hand over");
@@ -209,6 +287,7 @@ export default function InterventionPage() {
         kind,
         parts,
       });
+      clearDraft(liveDraftKey(inProgress.id));
       resetForm();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to finish");

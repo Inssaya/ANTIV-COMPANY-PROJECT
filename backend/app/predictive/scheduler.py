@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Nightly risk-scoring job (Phase 5), driven by APScheduler.
 
 Runs at a fixed off-peak hour (default 02:00 in the plant's local timezone) and

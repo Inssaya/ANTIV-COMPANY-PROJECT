@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Render a stored weekly report as a PDF.
 
 The report row already holds everything: `data` (figures and chart series, all

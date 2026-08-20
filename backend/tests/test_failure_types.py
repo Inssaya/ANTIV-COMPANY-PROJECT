@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Failure-type management: admin CRUD, rename cascade, no hard delete once used."""
 import pytest
 

@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """The agentic loop: the model reasons, calls tools, reads results, answers.
 
 The dashboard answers WHAT is happening; the assistant answers WHY. The system
@@ -27,10 +30,8 @@ import json
 import time
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import Equipment, Intervention, InterventionStatus
 from . import llm
 from .tools import TOOLS, execute_tool
 
@@ -57,38 +58,22 @@ HARD RULES:
 - Performance ("why was this week bad"): get_kpi_summary / compare_periods / get_pareto / get_failure_type_breakdown.
 - What to service next: get_current_risks, and explain the driving factors.
 - Machines are named, not numbered: call find_equipment first when you need an id.
+- Any count of "how many" (machines, projects, lines, technicians, open repairs): call get_plant_summary. Never infer a total from find_equipment's match list — it is capped and not a count.
 - Tool argument conventions: dates are "YYYY-MM-DD" and default to the last 30 days; project_id / line_id / equipment_id are optional filters that default to the whole plant.
 - Answer in the language of the question (English or French). Be concise and practical — a supervisor reads this on the floor. Short paragraphs or bullets, no headers unless the answer is long."""
 
 
-# Corpus stats are shown to the model as context, not used for control flow, so
-# a slightly stale value is harmless — but three aggregates per question is real
-# latency on a large table. Refreshed at most once a minute.
-_stats_cache: tuple[float, str] | None = None
-_STATS_TTL_S = 60.0
+def _corpus_context() -> str:
+    """Volatile facts, appended AFTER the cached prefix (never inside it).
 
-
-def _corpus_context(db: Session) -> str:
-    """Volatile facts, appended AFTER the cached prefix (never inside it)."""
-    global _stats_cache
-    now = time.monotonic()
-    if _stats_cache is not None and now - _stats_cache[0] < _STATS_TTL_S:
-        cached = _stats_cache[1]
-    else:
-        n_iv = db.scalar(
-            select(func.count()).select_from(Intervention).where(Intervention.status == InterventionStatus.finished)
-        ) or 0
-        n_eq = db.scalar(select(func.count()).select_from(Equipment)) or 0
-        bounds = db.execute(
-            select(func.min(Intervention.date), func.max(Intervention.date)).where(
-                Intervention.status == InterventionStatus.finished
-            )
-        ).one()
-        span = f"{bounds[0]} to {bounds[1]}" if bounds[0] else "no data yet"
-        cached = f"{n_iv} finished interventions across {n_eq} machines, covering {span}"
-        _stats_cache = (now, cached)
+    Deliberately carries NO figures (no row counts, no machine counts): a
+    number stated here would sit outside the tool-call trace, so the UI could
+    never show what it was grounded on — indistinguishable from a hallucination
+    even when the number happened to be correct. Any figure the model states
+    must come from an actual tool call instead, so it always appears in trace.
+    """
     today = datetime.now(timezone.utc).date().isoformat()
-    return f"Context: today is {today}. The database holds {cached}."
+    return f"Context: today is {today}."
 
 
 def _shrink(value, rows: int):
@@ -136,7 +121,7 @@ def run_agent(db: Session, conversation: list[dict]) -> dict:
         if role in ("user", "assistant") and m.get("content"):
             limit = MAX_USER_CHARS if role == "user" else MAX_ASSISTANT_CHARS
             messages.append({"role": role, "content": str(m["content"])[:limit]})
-    messages.append({"role": "system", "content": _corpus_context(db)})
+    messages.append({"role": "system", "content": _corpus_context()})
 
     trace: list[dict] = []
     seen: dict[str, str] = {}  # (tool, args) → the round it was answered in

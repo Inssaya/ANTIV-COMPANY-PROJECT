@@ -1,3 +1,6 @@
+/* Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier */
+/* Development period: 1 July 2026 - 21 August 2026 */
+
 /* ================================================================
    ANTIV CONSOLE — industrial control-room design language.
 
@@ -751,7 +754,9 @@ select {
 }
 .filter-group-label::before { content: "▸ "; color: var(--ink3); }
 .filter-controls { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: end; }
-.filter-controls .field { min-width: 130px; }
+.filter-controls .field { min-width: 110px; max-width: 190px; }
+.filter-controls .field select,
+.filter-controls .field input { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filter-trailing { margin-left: auto; display: flex; align-items: flex-end; gap: var(--space-2); }
 
 /* ================================================================
@@ -1077,12 +1082,42 @@ td.has-rail { padding-left: var(--space-4); }
 .entry-layout { display: grid; grid-template-columns: 1fr; gap: var(--space-5); align-items: start; }
 .entry-form { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
 .entry-rail { position: sticky; top: var(--space-5); }
+
+/* Desktop: an entry page is ONE instrument panel, so it gets a measured column
+   centred in the window. Full-bleed is for the data-dense pages (log, board),
+   where another pixel is another column of real data — here it just stretched a
+   single "Project" select across a whole 1080p monitor.
+   Below 1100px nothing changes: one full-width column, exactly as on phone. */
 @media (min-width: 1100px) {
-  .entry-layout:not(.is-embedded) { grid-template-columns: 1fr 300px; }
+  .entry-layout:not(.is-embedded) {
+    max-width: 920px;
+    margin-inline: auto;
+  }
+  /* Only manual entry ships a right rail. Handing `1fr 300px` to EVERY entry
+     layout left the live-repair page — which has no rail — with a 300px column
+     of dead air down its right edge, so the card read as cut off, pinned
+     off-centre. Match on the rail actually being there instead. */
+  .entry-layout:not(.is-embedded):has(.entry-rail) {
+    max-width: 1240px;
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
 }
 
 /* Takeover: a floating signal, top-right */
 .takeover { position: fixed; top: var(--space-4); right: var(--space-4); z-index: 70; }
+/* On a desktop window that fixed bell sat ON TOP of the page's top-right corner
+   — over the log's date filters, over the repair card — hiding whatever was
+   under it. Sticky instead: it still rides along as you scroll, but it takes a
+   row of its own in the page flow, so it can never cover content. Phone keeps
+   the fixed overlay; there is no room there to spend a row on it. */
+@media (min-width: 1024px) {
+  .takeover {
+    position: sticky;
+    top: var(--space-3);
+    right: auto;
+    align-self: flex-end;
+  }
+}
 .takeover-pop {
   position: absolute;
   top: calc(100% + 10px);
@@ -1207,6 +1242,12 @@ td.has-rail { padding-left: var(--space-4); }
   flex-wrap: nowrap;
   margin-bottom: var(--space-2);
   width: 100%;
+  /* Fixed on purpose, not just "currently 44px search input + border": .cat-fill
+     below computes its own height as 100vh minus this row, so this needs to be a
+     stable, authored constant — not an emergent one a future padding tweak could
+     silently drift out from under. */
+  height: 45px;
+  flex-shrink: 0;
 }
 .mgmt-topbar-spacer {
   flex: 1;
@@ -1292,12 +1333,16 @@ td.has-rail { padding-left: var(--space-4); }
 }
 
 /* The miller columns: Projects | Lines | Machines side by side. Each column
-   scrolls on its own, so the page height never depends on plant size. */
+   scrolls on its own, filling whatever height the page has to give it —
+   .cat-fill (on the wrapping .stack) is what makes that height available;
+   without it flex:1 here has nothing to grow into. */
 .cat-cols {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
-  align-items: start;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
 }
 .reg-col {
   background: linear-gradient(180deg, color-mix(in srgb, var(--bg1) 92%, transparent), color-mix(in srgb, var(--bg2) 50%, transparent));
@@ -1306,6 +1351,33 @@ td.has-rail { padding-left: var(--space-4); }
   box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  /* A grid item's min-height defaults to auto, which lets it grow to fit
+     .reg-list's full content instead of respecting the row's stretched
+     height — that's what broke the per-column scrollbar and pushed the
+     whole page taller than the viewport. min-height: 0 lets it actually
+     be constrained, so overflow happens inside .reg-list instead. */
+  min-height: 0;
+}
+/* Opt-in: sizes a page's outer .stack to exactly the space left below the
+   header row, so a flex:1 child (.cat-cols) has a REAL height to fill.
+   flex:1 alone cannot do this here: .page uses min-height (so a page can grow
+   taller than the viewport when it has more content than fits — Dashboard and
+   Log both rely on that), and flex-grow only distributes space in a container
+   whose own height is definite, not content-derived. Inside a min-height
+   ancestor there is no such "extra space" to hand out, so flex:1 quietly no-ops
+   and every descendant just sizes to its content instead — which is exactly
+   what made the three columns grow to full content height and scroll the
+   whole page rather than scrolling internally. Anchoring directly to 100vh
+   sidesteps that: gutter (top padding) + 45px (.mgmt-header-row, fixed above)
+   + its margin-bottom + .page's gap to the next child + 99px (the floating
+   dock's real footprint — 67px tall + 16px off the viewport bottom + 16px
+   breathing room above it, measured directly; .page's own 140px bottom
+   padding is a much more generous, page-agnostic reserve that leaves a
+   visible dead gap once this element is a hard-anchored height instead of
+   naturally scrolling past it) is everything above and below this element. */
+.cat-fill {
+  height: calc(100vh - var(--gutter) - 45px - var(--space-2) - var(--space-4) - 99px);
   overflow: hidden;
 }
 .reg-head {
@@ -1323,7 +1395,7 @@ td.has-rail { padding-left: var(--space-4); }
 }
 .reg-title::before { content: ""; }
 .reg-count { font: 500 10.5px/1 var(--font-mono); color: var(--ink3); }
-.reg-list { max-height: calc(100vh - 360px); min-height: 240px; overflow-y: auto; display: flex; flex-direction: column; }
+.reg-list { flex: 1; min-height: 200px; overflow-y: auto; display: flex; flex-direction: column; }
 .reg-empty { padding: var(--space-5) var(--space-4); font-size: 12.5px; color: var(--ink3); text-align: center; }
 
 .outline-row {

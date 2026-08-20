@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Interventions + the server-authoritative chronometer + shift hand-over.
 
 Chronometer contract (crash-proof by design):

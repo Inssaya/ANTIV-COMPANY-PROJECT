@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """FastAPI entrypoint: API under /api, built React app served as static files."""
 import asyncio
 import contextlib
@@ -9,6 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
+from ._meta import BANNER
 from .config import get_settings
 from .database import engine
 from .predictive.scheduler import shutdown_scheduler, start_scheduler
@@ -51,6 +55,7 @@ async def _kpi_refresh_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
+    logger.info("%s", BANNER)
     task = asyncio.create_task(_kpi_refresh_loop())
     # Nightly predictive-maintenance risk scoring (APScheduler, off-peak cron).
     start_scheduler()

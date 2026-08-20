@@ -1,3 +1,6 @@
+<!-- Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier -->
+<!-- Development period: 1 July 2026 - 21 August 2026 -->
+
 # Maintenance Intervention Tracking & KPI Platform
 
 Centralized, multi-user web app for a wire-harness plant maintenance department:
@@ -16,6 +19,11 @@ JWT auth with role-based access (technician / admin) · Docker Compose (single o
 cp .env.example .env        # then EDIT .env: passwords + JWT secret
 docker compose up -d --build
 ```
+
+On Windows you can use `.\up.ps1` instead of the last line — same build and
+start, but it prints the maintainer/support banner when it finishes (see
+section 12). Any extra arguments are passed straight through to
+`docker compose up`.
 
 Open `http://localhost` (or the port you set in `APP_PORT`). Log in with the
 admin credentials from `.env` (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) — the admin
@@ -178,3 +186,28 @@ backend/
 frontend/
   src/pages/           Profile · Intervention (chronometer) · History · admin/*
 ```
+
+---
+
+## 12. Authorship & support
+
+**Built by Yassine Sinif** — AI & Data Engineer
+AI/Data Software Engineer Intern — **Aptiv, Tangier (Morocco)**
+Development period: **1 July 2026 – 21 August 2026**
+
+Designed and developed end to end: PostgreSQL schema and migrations, FastAPI
+backend (auth, RBAC, KPI engine, imports/exports, weekly reports), React +
+TypeScript console, the predictive-maintenance risk module, and the AI
+assistant layer.
+
+Feel free to reach out for questions, handover, or support on any part of this
+system:
+
+| | |
+|---|---|
+| Email | yassinsinif4@gmail.com |
+| Phone | +212 623842535 |
+| Website | https://yassine-sinif.vercel.app/ |
+
+The same details are declared in code at `backend/app/_meta.py` and logged once
+on application startup.

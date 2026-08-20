@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """The AI maintenance assistant (admin-only).
 
 POST /chat runs the agentic loop: the model calls platform tools (KPIs,

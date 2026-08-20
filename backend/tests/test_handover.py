@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Shift hand-over: segments, per-technician repair time, pause time, takeover,
 waiting list, and spare-parts persistence.
 

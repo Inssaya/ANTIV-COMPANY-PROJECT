@@ -1,3 +1,6 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 import { useState } from "react";
 import { api, getToken } from "../../api";
 import { useI18n } from "../../i18n";
@@ -335,16 +338,21 @@ export function DangerZone() {
       )}
 
       {confirmWipe && (
-        <Modal maxWidth={400} title="Delete ALL data?" onClose={() => setConfirmWipe(false)}>
+        <Modal maxWidth={400} title="Delete ALL data?" onClose={wiping ? undefined : () => setConfirmWipe(false)}>
           <p className="muted">
             Every intervention, equipment, line, project, KPI target, failure type and user account (except
             yours) will be permanently deleted. This cannot be undone.
           </p>
+          {wiping && (
+            <p className="note">
+              Deleting all data<span className="dots">…</span>
+            </p>
+          )}
           <div className="modal-actions">
             <Button variant="danger" block onClick={wipe} disabled={wiping}>
               {wiping ? "Deleting…" : "Yes, delete everything"}
             </Button>
-            <Button block onClick={() => setConfirmWipe(false)}>
+            <Button block onClick={() => setConfirmWipe(false)} disabled={wiping}>
               Cancel
             </Button>
           </div>
@@ -374,10 +382,12 @@ function HowToUse({ onClose }: { onClose: () => void }) {
           </li>
           <li>
             <strong className="strong">Interventions history</strong> — required: <code>Date</code> +{" "}
-            <code>Équipement</code> + <code>Heure fin</code>. Optional: <code>PROJECT</code>, <code>CW</code>,{" "}
-            <code>Type</code>, <code>Heure l'arrêt</code>, <code>Heure début</code>,{" "}
-            <code>Description De Problem</code>, <code>Action</code>, <code>Technicien</code>,{" "}
-            <code>Pièces de rechange</code>, <code>QTY</code>.
+            <code>Équipement</code> + a <code>Heure fin</code> column. A blank <code>Heure fin</code> cell is fine —
+            that row is imported as a still-open repair (waiting for takeover) instead of being rejected, and gets
+            closed out automatically if you re-upload the file once the end time is filled in. Optional:{" "}
+            <code>PROJECT</code>, <code>CW</code>, <code>Type</code>, <code>Heure l'arrêt</code>,{" "}
+            <code>Heure début</code>, <code>Description De Problem</code>, <code>Action</code>,{" "}
+            <code>Technicien</code>, <code>Pièces de rechange</code>, <code>QTY</code>.
           </li>
         </ul>
       </div>

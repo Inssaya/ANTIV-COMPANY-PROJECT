@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Test fixtures: in-memory SQLite DB + FastAPI TestClient with auth helpers.
 
 SQLite is close enough for these tests (it even honours the partial unique

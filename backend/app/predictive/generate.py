@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """CLI entry point for the synthetic data generator (Phase 1).
 
 Usage (inside the app container):

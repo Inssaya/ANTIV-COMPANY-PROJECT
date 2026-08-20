@@ -1,3 +1,6 @@
+// Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+// Development period: 1 July 2026 - 21 August 2026
+
 // Thin typed fetch wrapper. The JWT lives in localStorage so a technician who
 // closes the browser mid-repair comes back still authenticated and the
 // chronometer resumes (server-side state is the source of truth).
@@ -43,6 +46,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     }
     throw new ApiError(res.status, detail);
   }
+  // Anything that isn't a plain read may have changed a list someone else has
+  // cached. Announce it rather than importing the cache here, so api.ts stays
+  // the leaf module it is (same reason "auth-expired" is an event).
+  if (options.method && options.method !== "GET") {
+    window.dispatchEvent(new Event("api-write"));
+  }
+
   if (res.status === 204) return undefined as T;
   return res.json();
 }

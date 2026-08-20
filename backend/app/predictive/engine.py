@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Level 1 risk engine — the DATA layer (loads interventions, scores machines).
 
 Analogous to ``routers/kpi.py``: it pulls interventions from the DB, delegates

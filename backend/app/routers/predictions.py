@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Predictive Maintenance endpoints (admin-only, reuse the platform auth).
 
 Read path (fast, < 500 ms — NFR-03): the ranked list and machine detail read the

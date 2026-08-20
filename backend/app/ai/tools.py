@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """The assistant's toolbox — every number the AI can cite comes from here.
 
 Each tool is a plain Python function over the database, reusing the SAME query
@@ -17,7 +20,7 @@ from typing import Any, Callable
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from ..models import Equipment, Intervention, InterventionStatus, Line, User
+from ..models import Equipment, Intervention, InterventionStatus, Line, Project, User, UserRole
 from ..routers import kpi as kpi_router
 from ..routers.predictions import list_predictions
 from . import clustering as clustering_mod
@@ -164,24 +167,71 @@ def get_parts_by_equipment(db: Session, **args) -> dict:
 
 
 # ---------------------------------------------------------- catalogue tools
+def get_plant_summary(db: Session, **args) -> dict:
+    """Whole-plant counts: total equipment, projects, lines, technicians,
+    interventions by status. The ONLY correct source for "how many machines/
+    projects/lines do we have" — find_equipment truncates to 20 matches and
+    must never be used to answer a count question."""
+    n_eq_total = db.scalar(select(func.count()).select_from(Equipment)) or 0
+    n_eq_active = db.scalar(
+        select(func.count()).select_from(Equipment).where(Equipment.is_active.is_(True))
+    ) or 0
+    n_projects = db.scalar(select(func.count()).select_from(Project)) or 0
+    n_lines = db.scalar(select(func.count()).select_from(Line)) or 0
+    n_tech = db.scalar(
+        select(func.count()).select_from(User).where(User.role == UserRole.technician, User.is_active.is_(True))
+    ) or 0
+    n_iv_finished = db.scalar(
+        select(func.count()).select_from(Intervention).where(Intervention.status == InterventionStatus.finished)
+    ) or 0
+    n_iv_open = db.scalar(
+        select(func.count()).select_from(Intervention).where(Intervention.status == InterventionStatus.in_progress)
+    ) or 0
+    bounds = db.execute(
+        select(func.min(Intervention.date), func.max(Intervention.date)).where(
+            Intervention.status == InterventionStatus.finished
+        )
+    ).one()
+    return {
+        "total_equipment": n_eq_total,
+        "active_equipment": n_eq_active,
+        "inactive_equipment": n_eq_total - n_eq_active,
+        "projects": n_projects,
+        "lines": n_lines,
+        "active_technicians": n_tech,
+        "finished_interventions": n_iv_finished,
+        "open_interventions_waiting_or_in_progress": n_iv_open,
+        "history_span": {
+            "from": bounds[0].isoformat() if bounds[0] else None,
+            "to": bounds[1].isoformat() if bounds[1] else None,
+        },
+    }
+
+
 def find_equipment(db: Session, **args) -> dict:
-    """Fuzzy machine lookup so the model can map 'crimpmatic 7' to an id."""
+    """Fuzzy machine lookup so the model can map 'crimpmatic 7' to an id.
+
+    NOT a count tool: matches are capped at MAX_LIST_ROWS. Called with no name
+    it still only returns the first page — use get_plant_summary for "how many
+    machines do we have" questions, never this list's length."""
     q = (args.get("name") or "").strip().lower()
     query = (
         select(Equipment)
         .options(joinedload(Equipment.line).joinedload(Line.project))
         .order_by(Equipment.name)
     )
-    rows = [
+    all_matches = [
         eq for eq in db.scalars(query)
         if not q or q in eq.name.lower() or (eq.serial_no and q in eq.serial_no.lower())
-    ][:MAX_LIST_ROWS]
+    ]
+    rows = all_matches[:MAX_LIST_ROWS]
     return {
+        "total_matches": len(all_matches),
         "matches": [
             {"equipment_id": eq.id, "machine": eq.name, "line": eq.line.name,
              "project": eq.line.project.name, "serial_no": eq.serial_no, "active": eq.is_active}
             for eq in rows
-        ]
+        ],
     }
 
 
@@ -401,7 +451,12 @@ TOOLS: list[dict[str, Any]] = [
           {**_PERIOD_PROPS, "top": _INT, **_SCOPE_PROPS}),
     _spec("get_parts_by_equipment", "Which machines consume the most spare parts.",
           {**_PERIOD_PROPS, "top": _INT, "project_id": _INT, "line_id": _INT}),
-    _spec("find_equipment", "Machine lookup by partial name/serial -> equipment_id.", {"name": _STR}),
+    _spec("get_plant_summary",
+          "Whole-plant totals: how many machines, projects, lines, technicians, open/finished interventions. "
+          "The only correct tool for a count question — never infer a total from find_equipment's list.",
+          {}),
+    _spec("find_equipment", "Machine lookup by partial name/serial -> equipment_id. Capped list, not a count tool.",
+          {"name": _STR}),
     _spec("get_machine_profile", "One machine: identity, shifts, lifetime stats, top failure types and parts.",
           {"equipment_id": _INT}, required=["equipment_id"]),
     _spec("list_interventions", "Recent interventions with problem/action text and parts.",
@@ -428,6 +483,7 @@ _IMPLEMENTATIONS: dict[str, Callable[..., dict]] = {
     "get_failure_type_breakdown": get_failure_type_breakdown,
     "get_parts_usage": get_parts_usage,
     "get_parts_by_equipment": get_parts_by_equipment,
+    "get_plant_summary": get_plant_summary,
     "find_equipment": find_equipment,
     "get_machine_profile": get_machine_profile,
     "list_interventions": list_interventions_tool,

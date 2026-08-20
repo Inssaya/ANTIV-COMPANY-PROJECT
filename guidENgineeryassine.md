@@ -1,3 +1,6 @@
+<!-- Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier -->
+<!-- Development period: 1 July 2026 - 21 August 2026 -->
+
 # Engineer's Architecture Guide
 
 *For the next engineer who inherits this codebase. This explains **how it is built and how the pieces talk to each other** — the machine, not the business. Read this once end-to-end and you'll be able to change anything with confidence.*

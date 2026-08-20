@@ -1,3 +1,6 @@
+<!-- Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier -->
+<!-- Development period: 1 July 2026 - 21 August 2026 -->
+
 # SYSTEM OVERHAUL: UX/UI REDESIGN REPORT FOR CLAUDE CODE
 
 > **Scope guardrail for the implementing agent:** Do **not** change data models, routes, business logic, calculations (MTTR/MTBF/availability/downtime), or feature behavior. This is a **presentation-layer refactor only** — layout, spacing, typography, color, component structure, and responsiveness. Every existing page, filter, table column, form field, and action must survive the redesign 1:1.

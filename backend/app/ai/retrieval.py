@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Similar-case retrieval over past maintenance reports (the "R" in RAG).
 
 Method: TF-IDF over character n-grams (3-5) of each finished intervention's

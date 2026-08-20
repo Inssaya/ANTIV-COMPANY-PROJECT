@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """On-demand database backup, and the empty-dump detection.
 
 Context: the nightly backup service was silently producing 20-byte files —

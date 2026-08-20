@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Idempotent startup seed: creates the initial admin user if no admin exists.
 
 Also seeds test data: 2 projects, 2 lines per project, 5 equipment per line,

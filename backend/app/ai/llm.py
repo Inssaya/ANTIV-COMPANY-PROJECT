@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Thin LLM client for any OpenAI-COMPATIBLE chat-completions API.
 
 Uses httpx directly (already a dependency) instead of a vendor SDK: the endpoint

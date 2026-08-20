@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """AI module tests — everything runs WITHOUT network: the LLM is monkeypatched,
 the tools/retrieval/clustering/report layers are exercised against the in-memory
 SQLite DB. The invariant under test: all numbers come from the platform, and the

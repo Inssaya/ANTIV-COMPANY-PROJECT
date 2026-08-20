@@ -1,3 +1,6 @@
+# Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+# Development period: 1 July 2026 - 21 August 2026
+
 """Transport selection, and turning a bare errno into an actionable message.
 
 The bug these guard against was found in production: SMTP on Render fails with
