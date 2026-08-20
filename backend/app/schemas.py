@@ -72,6 +72,10 @@ class VerifyEmailRequest(BaseModel):
     code: str = Field(min_length=4, max_length=12)
 
 
+class ChangeEmailRequest(BaseModel):
+    new_email: str = Field(min_length=3, max_length=255)
+
+
 class CodeSentOut(BaseModel):
     """Whether a code actually left the building. `sent=False` means SMTP is
     unconfigured or refused — the caller is waiting for an email that is not

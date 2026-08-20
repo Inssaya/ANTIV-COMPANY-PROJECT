@@ -4,6 +4,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
 import TakeoverBanner from "./components/TakeoverBanner";
+import VerifyAccountPrompt from "./components/VerifyAccountPrompt";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
 import InterventionPage from "./pages/Intervention";
@@ -66,6 +67,7 @@ function Shell() {
 
   return (
     <>
+      <VerifyAccountPrompt />
       <main className={wide ? "page wide" : "page"}>
         {/* Technicians see paused interventions waiting to be taken over. */}
         {!isAdmin && <TakeoverBanner />}

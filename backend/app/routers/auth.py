@@ -31,6 +31,7 @@ from ..ratelimit import (
     limit_by_user,
 )
 from ..schemas import (
+    ChangeEmailRequest,
     CodeSentOut,
     ForgotPasswordRequest,
     LoginRequest,
@@ -241,4 +242,47 @@ def verify_email(payload: VerifyEmailRequest, user: CurrentUser, db: DbSession) 
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired code")
     user.is_verified = True
     db.commit()
+
+
+@router.post(
+    "/change-email",
+    response_model=CodeSentOut,
+    # Keyed on the account, same limiter as request-verification: both send a
+    # code on demand and share the same abuse shape.
+    dependencies=[limit_by_user(REQUEST_CODE_PER_USER, "verify-request", "verification code requests")],
+)
+def change_email(payload: ChangeEmailRequest, user: CurrentUser, db: DbSession) -> CodeSentOut:
+    """Correct one's own address and immediately send it a fresh code.
+
+    Mistyping the address during account setup is the one case a technician
+    cannot fix themselves otherwise — an admin creates every account, so the
+    email field is not self-editable anywhere else. Changing it re-locks
+    verification: reaching the inbox is exactly what verification proves, and
+    that stops being true the moment the address does.
+    """
+    new_email = payload.new_email.strip()
+    existing = _by_email(db, new_email)
+    if existing is not None and existing.id != user.id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This email address is already in use.")
+    if not mailer.email_configured():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Email is not configured on this server, so no code can be sent.",
+        )
+
+    user.email = new_email
+    user.is_verified = False
+    db.commit()
+
+    code, minutes = issue_code(db, user_id=user.id, purpose=CodePurpose.email_verification)
+    sent = mailer.send_email_verification(user.email, user.full_name, code, minutes)
+    return CodeSentOut(
+        sent=sent,
+        expires_in_minutes=minutes,
+        detail=(
+            f"A code was sent to {_mask_email(user.email)}."
+            if sent
+            else "The mail server refused the message — check the SMTP settings."
+        ),
+    )
 
