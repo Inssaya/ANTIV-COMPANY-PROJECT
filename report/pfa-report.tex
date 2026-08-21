@@ -1,0 +1,783 @@
+% ============================================================
+% Rapport de Projet de Fin d'Année (PFA)
+% 4ème Année en Ingénierie Informatique et Réseaux
+% ============================================================
+\documentclass[a4paper,12pt]{report}
+
+% --- Encodage et langue ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{times}
+
+% --- Mise en page ---
+\usepackage[top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parindent}{0.8cm}
+\usepackage{parskip}
+\setlength{\parskip}{6pt}
+
+% --- Graphiques et couleurs ---
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{float}
+
+% --- Tableaux ---
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{colortbl}
+
+% --- Liens hypertextes ---
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+    colorlinks=false,
+    pdfauthor={Prénom Nom},
+    pdftitle={Projet de Fin d'Année},
+    pdfsubject={PFA - 4ème Année Ingénierie Informatique et Réseaux}
+}
+
+% --- En-tête et pied de page ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.5pt}
+\fancyhead[L]{\leftmark}
+\fancyfoot[C]{\thepage}
+\fancyfoot[L]{\footnotesize Projet de Fin d'Année}
+
+% --- Titres des chapitres ---
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries}
+  {Chapitre \thechapter}{20pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-20pt}{40pt}
+
+% --- Listes ---
+\usepackage{enumitem}
+
+% --- Code source (optionnel) ---
+\usepackage{listings}
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny,
+    tabsize=4,
+    captionpos=b
+}
+
+% --- Diagrammes (optionnel) ---
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows,positioning}
+
+% --- Table des matières cliquable ---
+\usepackage{tocbibind}
+
+% --- Glossaire / Acronymes (optionnel) ---
+\usepackage[acronym]{glossaries}
+
+% --- Bibliographie ---
+\usepackage[numbers]{natbib}
+
+% ============================================================
+\begin{document}
+
+% ============================================================
+% PAGE DE GARDE
+% ============================================================
+\begin{titlepage}
+\begin{center}
+
+\vspace*{1cm}
+
+% Logo de l'établissement (remplacer par le vrai logo)
+% \includegraphics[width=0.3\textwidth]{images/logo-etablissement.png}
+
+\vspace{1cm}
+
+{\Large \textbf{Nom de l'Établissement}}\\[0.3cm]
+{\large Département Informatique et Réseaux}
+
+\vspace{2cm}
+
+\rule{\textwidth}{1.5pt}\\[0.5cm]
+{\Huge \textbf{PROJET DE FIN D'ANNÉE}}\\[0.3cm]
+{\Large 4\textsuperscript{ème} Année en Ingénierie Informatique et Réseaux}\\[0.5cm]
+\rule{\textwidth}{1.5pt}
+
+\vspace{1.5cm}
+
+{\LARGE \textbf{Titre du Projet}}
+
+\vspace{2cm}
+
+\begin{minipage}{0.45\textwidth}
+\begin{flushleft}
+{\large \textbf{Réalisé par :}}\\[0.3cm]
+Prénom \& Nom
+\end{flushleft}
+\end{minipage}
+\hfill
+\begin{minipage}{0.45\textwidth}
+\begin{flushright}
+{\large \textbf{Tuteur(s) :}}\\[0.3cm]
+\textbf{Encadrant Professionnel :}\\
+Prénom NOM\\[0.2cm]
+\textbf{Encadrant Pédagogique :}\\
+Prénom NOM
+\end{flushright}
+\end{minipage}
+
+\vspace{2cm}
+
+{\large Au sein de :}\\[0.3cm]
+% \includegraphics[width=0.25\textwidth]{images/logo-entreprise.png}\\[0.3cm]
+{\Large \textbf{Nom de l'Organisme d'Accueil}}
+
+\vfill
+
+{\large Année universitaire : 20xx/20xx}
+
+\end{center}
+\end{titlepage}
+
+% ============================================================
+% Pages préliminaires (numérotation romaine)
+% ============================================================
+\pagenumbering{roman}
+
+% ============================================================
+% DÉDICACES
+% ============================================================
+\chapter*{Dédicaces}
+\addcontentsline{toc}{chapter}{Dédicaces}
+\thispagestyle{fancy}
+
+\vspace*{3cm}
+\begin{flushright}
+\textit{À mes chers parents,}\\[0.3cm]
+\textit{À mes frères et s\oe urs,}\\[0.3cm]
+\textit{À toute ma famille,}\\[0.3cm]
+\textit{À tous mes amis,}\\[0.3cm]
+\textit{À tous ceux qui me sont chers\ldots}
+\end{flushright}
+\vfill
+
+\newpage
+
+% ============================================================
+% REMERCIEMENTS
+% ============================================================
+\chapter*{Remerciements}
+\addcontentsline{toc}{chapter}{Remerciements}
+\thispagestyle{fancy}
+
+Nous tenons à exprimer nos sincères remerciements à toutes les personnes qui ont contribué à la réalisation de ce projet.
+
+Nous remercions tout d'abord notre encadrant professionnel, \textbf{M./Mme Prénom NOM}, pour son suivi régulier, ses conseils précieux et sa disponibilité tout au long de la période du stage.
+
+Nous remercions également notre encadrant pédagogique, \textbf{M./Mme Prénom NOM}, pour son encadrement, ses orientations et ses recommandations qui nous ont guidé dans la réalisation de ce travail.
+
+Nous adressons aussi nos remerciements à l'ensemble du personnel de \textbf{[Organisme d'accueil]} pour leur accueil chaleureux et leur collaboration.
+
+Enfin, nous remercions tous nos enseignants pour la qualité de la formation dispensée tout au long de notre cursus universitaire.
+
+\newpage
+
+% ============================================================
+% TABLE DES MATIÈRES
+% ============================================================
+\tableofcontents
+\thispagestyle{fancy}
+
+\newpage
+
+% ============================================================
+% LISTE DES FIGURES
+% ============================================================
+\listoffigures
+\addcontentsline{toc}{chapter}{Liste des figures}
+\thispagestyle{fancy}
+
+\newpage
+
+% ============================================================
+% LISTE DES TABLEAUX
+% ============================================================
+\listoftables
+\addcontentsline{toc}{chapter}{Liste des tableaux}
+\thispagestyle{fancy}
+
+\newpage
+
+% ============================================================
+% INTRODUCTION GÉNÉRALE
+% ============================================================
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+\thispagestyle{fancy}
+
+% Première partie : présentation du sujet et problématique
+Dans un contexte où [décrire le contexte général du domaine], les entreprises font face à [décrire la problématique]. C'est dans ce cadre que s'inscrit notre projet de fin d'année, réalisé au sein de [Organisme d'accueil].
+
+L'objectif principal de ce projet est de [décrire l'objectif principal]. En effet, [développer la problématique à résoudre avec clarté].
+
+% Deuxième partie : plan du rapport
+Ce rapport est structuré en quatre chapitres :
+
+\begin{itemize}[label=$\bullet$]
+    \item Le \textbf{premier chapitre} présente le cadre général du projet, incluant la présentation de l'organisme d'accueil, l'étude de l'existant et la solution proposée.
+    \item Le \textbf{deuxième chapitre} détaille la spécification des besoins fonctionnels et non fonctionnels, ainsi que les diagrammes de cas d'utilisation.
+    \item Le \textbf{troisième chapitre} est consacré à la conception du système à travers les modélisations dynamique et statique.
+    \item Le \textbf{quatrième chapitre} présente la réalisation du système, l'environnement de développement et les principales interfaces graphiques.
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% CHAPITRE 1 : Présentation du cadre de projet
+% ============================================================
+\chapter{Présentation du cadre de projet}
+\thispagestyle{fancy}
+
+\vspace*{1cm}
+\noindent\fbox{\parbox{\textwidth}{
+\textbf{Objectifs du chapitre :} Ce chapitre présente le contexte général du projet, incluant la présentation de l'organisme d'accueil, l'étude de l'existant, la critique de l'existant et la solution proposée.
+}}
+\vspace{0.5cm}
+
+\section{Introduction}
+
+Ce chapitre a pour objectif de situer le projet dans son contexte général. Nous commencerons par présenter l'organisme d'accueil, puis nous procéderons à une étude de l'existant afin d'identifier les insuffisances du système actuel et de proposer une solution adéquate.
+
+\section{Présentation de l'organisme d'accueil}
+
+[Insérer ici une brève description de l'organisme d'accueil : secteur d'activité, historique, départements, organigramme. Insister sur le service ou département dans lequel le stage s'est déroulé.]
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.8\textwidth]{images/organigramme.png}
+%     \caption{Organigramme de [Organisme d'accueil]}
+%     \label{fig:organigramme}
+% \end{figure}
+
+\section{Étude de l'existant}
+
+\subsection{Description de l'existant}
+
+[Expliquer comment le travail s'effectue actuellement au sein de l'organisme, en rapport avec l'application qui sera développée.]
+
+\subsection{Critique de l'existant}
+
+[Évoquer les insuffisances et les points faibles de la solution actuelle.]
+
+\begin{itemize}[label=$\bullet$]
+    \item [Point faible 1],
+    \item [Point faible 2],
+    \item [Point faible 3].
+\end{itemize}
+
+\subsection{Solution proposée}
+
+[Présenter la ou les propositions possibles en indiquant les avantages et les inconvénients, puis justifier le choix de la solution adoptée.]
+
+\section{Choix du modèle de développement}
+
+[Donner la démarche adoptée pour développer l'application et justifier le choix du modèle de cycle de vie (en V, Agile/Scrum, itératif, etc.).]
+
+\section{Planning prévisionnel}
+
+Le tableau~\ref{tab:planning} présente le planning prévisionnel de notre projet.
+
+\begin{table}[H]
+\centering
+\caption{Planning prévisionnel}
+\label{tab:planning}
+\small
+\begin{tabularx}{\textwidth}{|l|*{16}{>{\centering\arraybackslash}X|}}
+\hline
+\rowcolor{gray!30}
+\multirow{2}{*}{\textbf{Étape}} & \multicolumn{4}{c|}{\textbf{Mois 1}} & \multicolumn{4}{c|}{\textbf{Mois 2}} & \multicolumn{4}{c|}{\textbf{Mois 3}} & \multicolumn{4}{c|}{\textbf{Mois 4}} \\
+\cline{2-17}
+\rowcolor{gray!30}
+ & S1 & S2 & S3 & S4 & S1 & S2 & S3 & S4 & S1 & S2 & S3 & S4 & S1 & S2 & S3 & S4 \\
+\hline
+Étude préalable & \cellcolor{blue!30} & \cellcolor{blue!30} & \cellcolor{blue!30} & \cellcolor{blue!30} & & & & & & & & & & & & \\
+\hline
+Conception & & & & & \cellcolor{green!30} & \cellcolor{green!30} & \cellcolor{green!30} & \cellcolor{green!30} & & & & & & & & \\
+\hline
+Réalisation & & & & & & & & & \cellcolor{orange!30} & \cellcolor{orange!30} & \cellcolor{orange!30} & \cellcolor{orange!30} & \cellcolor{orange!30} & \cellcolor{orange!30} & & \\
+\hline
+Test et Validation & & & & & & & & & & & & & & & \cellcolor{red!30} & \cellcolor{red!30} \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Conclusion}
+
+Dans ce chapitre, nous avons présenté le contexte général de notre projet. Nous avons introduit l'organisme d'accueil, étudié l'existant et proposé notre solution. Dans le chapitre suivant, nous détaillerons les spécifications des besoins fonctionnels et non fonctionnels.
+
+\newpage
+
+% ============================================================
+% CHAPITRE 2 : Spécification des besoins
+% ============================================================
+\chapter{Spécification des besoins}
+\thispagestyle{fancy}
+
+\vspace*{1cm}
+\noindent\fbox{\parbox{\textwidth}{
+\textbf{Objectifs du chapitre :} Ce chapitre présente les besoins fonctionnels et non fonctionnels du système, ainsi que les diagrammes de cas d'utilisation.
+}}
+\vspace{0.5cm}
+
+\section{Introduction}
+
+Ce chapitre est consacré à l'analyse et à la spécification des besoins de notre application. Nous ferons la distinction entre les besoins fonctionnels, qui répondent aux exigences du cahier des charges, et les besoins non fonctionnels, liés aux contraintes d'implémentation et de qualité.
+
+\section{Spécification des besoins fonctionnels}
+
+Les besoins fonctionnels décrivent les fonctionnalités indispensables auxquelles doit répondre l'application.
+
+\subsection{Besoin fonctionnel : [Besoin global 1]}
+
+\subsubsection{[Sous-besoin 1]}
+[Description du sous-besoin 1]
+
+\subsubsection{[Sous-besoin 2]}
+[Description du sous-besoin 2]
+
+\subsection{Besoin fonctionnel : [Besoin global 2]}
+
+\subsubsection{[Sous-besoin 1]}
+[Description du sous-besoin 1]
+
+\subsubsection{[Sous-besoin 2]}
+[Description du sous-besoin 2]
+
+\section{Spécification des besoins non fonctionnels}
+
+Les besoins non fonctionnels permettent d'améliorer la qualité des services de l'application :
+
+\begin{itemize}[label=$\bullet$]
+    \item \textbf{Performance :} [Décrire les exigences de performance],
+    \item \textbf{Sécurité :} [Décrire les exigences de sécurité],
+    \item \textbf{Ergonomie :} [Décrire les exigences d'ergonomie et de convivialité],
+    \item \textbf{Fiabilité :} [Décrire les exigences de fiabilité],
+    \item \textbf{Maintenabilité :} [Décrire les exigences de maintenabilité].
+\end{itemize}
+
+\section{Présentation des cas d'utilisation}
+
+\subsection{Présentation des acteurs}
+
+Les acteurs identifiés dans notre système sont :
+
+\begin{itemize}[label=$\bullet$]
+    \item \textbf{Acteur 1 :} [Description du rôle de l'acteur 1],
+    \item \textbf{Acteur 2 :} [Description du rôle de l'acteur 2],
+    \item \textbf{Acteur 3 :} [Description du rôle de l'acteur 3].
+\end{itemize}
+
+\subsection{Description des cas d'utilisation}
+
+Le tableau~\ref{tab:cas-utilisation} présente la description textuelle d'un cas d'utilisation.
+
+\begin{table}[H]
+\centering
+\caption{Description du cas d'utilisation \og xxx \fg{} pour l'acteur x}
+\label{tab:cas-utilisation}
+\begin{tabular}{|p{4cm}|p{10cm}|}
+\hline
+\rowcolor{gray!30}
+\textbf{Champ} & \textbf{Description} \\
+\hline
+\textbf{Cas n°} & [Numéro du cas d'utilisation] \\
+\hline
+\textbf{Acteur(s)} & [Nom(s) de(s) acteur(s)] \\
+\hline
+\textbf{Objectif} & [But du cas d'utilisation] \\
+\hline
+\textbf{Pré-condition(s)} & [Condition(s) devant être remplie(s) pour exécuter le cas d'utilisation] \\
+\hline
+\textbf{Post-condition(s)} & [Condition(s) nécessaire(s) pour que le cas d'utilisation soit considéré comme achevé] \\
+\hline
+\textbf{Scénario nominal} &
+\begin{enumerate}[label=\arabic*., nosep]
+    \item [Étape 1]
+    \item [Étape 2]
+    \item [Étape 3]
+\end{enumerate} \\
+\hline
+\textbf{Scénario alternatif} & [Étapes alternatives liées aux choix de l'utilisateur] \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Diagramme des cas d'utilisation global}
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.9\textwidth]{images/diagramme-cas-utilisation.png}
+%     \caption{Diagramme des cas d'utilisation global}
+%     \label{fig:cas-utilisation}
+% \end{figure}
+
+[Insérer ici le diagramme de cas d'utilisation global réalisé avec un outil de modélisation UML.]
+
+\section{Conclusion}
+
+Dans ce chapitre, nous avons identifié et analysé les besoins fonctionnels et non fonctionnels de notre système. Nous avons également présenté les acteurs et les cas d'utilisation. Le chapitre suivant sera consacré à la conception du système.
+
+\newpage
+
+% ============================================================
+% CHAPITRE 3 : Conception du système
+% ============================================================
+\chapter{Conception du système}
+\thispagestyle{fancy}
+
+\vspace*{1cm}
+\noindent\fbox{\parbox{\textwidth}{
+\textbf{Objectifs du chapitre :} Ce chapitre présente la solution conceptuelle proposée. Il répond à la question : \textit{Comment faire ?}
+}}
+\vspace{0.5cm}
+
+\section{Introduction}
+
+Ce chapitre est dédié à la modélisation de notre application d'un point de vue dynamique et statique. La modélisation dynamique comprend les diagrammes de séquences, de collaboration, d'états et d'activité. La modélisation statique comprend le diagramme de classes, le modèle relationnel et l'architecture de l'application.
+
+\section{Modélisation dynamique}
+
+\subsection{Diagrammes de séquences}
+
+Un diagramme de séquence décrit comment les objets collaborent au cours du temps et quelles responsabilités ils assument. Il décrit un scénario d'un cas d'utilisation~\cite{ref1}.
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.85\textwidth]{images/diag-sequence-authentification.png}
+%     \caption{Diagramme de séquences \og Authentification \fg{}}
+%     \label{fig:seq-auth}
+% \end{figure}
+
+[Insérer ici les diagrammes de séquences modélisés avec UML 2 (10 diagrammes maximum). Ne mettre qu'un seul diagramme parmi ceux qui se ressemblent du point de vue scénario.]
+
+\subsection{Diagrammes de collaboration}
+
+Les diagrammes de collaboration montrent les interactions entre objets en privilégiant l'aspect spatial (objets et liens entre eux)~\cite{ref3}.
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.85\textwidth]{images/diag-collaboration.png}
+%     \caption{Diagramme de collaboration \og [Nom] \fg{}}
+%     \label{fig:collab}
+% \end{figure}
+
+[Insérer ici les diagrammes de collaboration.]
+
+\subsection{Diagrammes d'états-transitions}
+
+Les diagrammes d'états-transitions décrivent le comportement interne d'un objet à l'aide d'un automate à états finis. Ils présentent les séquences possibles d'états et d'actions qu'une instance de classe peut traiter au cours de son cycle de vie~\cite{ref4}.
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.85\textwidth]{images/diag-etats.png}
+%     \caption{Diagramme d'états-transitions \og [Nom] \fg{}}
+%     \label{fig:etats}
+% \end{figure}
+
+[Insérer ici les diagrammes d'états-transitions.]
+
+\subsection{Diagrammes d'activité}
+
+Les diagrammes d'activité permettent de mettre l'accent sur les traitements et sont adaptés à la modélisation du cheminement des flots de contrôle et de données~\cite{ref5}.
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.85\textwidth]{images/diag-activite.png}
+%     \caption{Diagramme d'activité \og [Nom] \fg{}}
+%     \label{fig:activite}
+% \end{figure}
+
+[Insérer ici les diagrammes d'activité.]
+
+\section{Modélisation statique}
+
+\subsection{Diagramme de classes}
+
+[Insérer ici le diagramme de classes avec les attributs (nom + type de données) et les méthodes.]
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.95\textwidth]{images/diag-classes.png}
+%     \caption{Diagramme de classes}
+%     \label{fig:classes}
+% \end{figure}
+
+\subsection{Modèle relationnel}
+
+[Expliquer les règles de passage du diagramme de classes au modèle relationnel, puis présenter le modèle relationnel.]
+
+Les règles de passage appliquées sont :
+\begin{itemize}[label=$\bullet$]
+    \item Chaque classe devient une table,
+    \item Chaque attribut de classe devient une colonne de la table correspondante,
+    \item L'identifiant de la classe devient la clé primaire de la table,
+    \item Une association de type 1..* se traduit par l'ajout d'une clé étrangère du côté "plusieurs".
+\end{itemize}
+
+Le modèle relationnel résultant est le suivant :
+
+\begin{itemize}[label=$\bullet$]
+    \item \textbf{Table1} (\underline{id\_table1}, attribut1, attribut2, \ldots),
+    \item \textbf{Table2} (\underline{id\_table2}, attribut1, attribut2, \#id\_table1, \ldots).
+\end{itemize}
+
+\subsection{Dictionnaire de données}
+
+Le tableau~\ref{tab:dictionnaire} présente le dictionnaire de données.
+
+\begin{table}[H]
+\centering
+\caption{Dictionnaire de données}
+\label{tab:dictionnaire}
+\small
+\begin{tabular}{|l|l|c|c|l|l|c|c|l|}
+\hline
+\rowcolor{gray!30}
+\textbf{Colonne} & \textbf{Type} & \textbf{Taille} & \textbf{Oblig.} & \textbf{Défaut} & \textbf{Valeurs} & \textbf{PK} & \textbf{FK} & \textbf{Table} \\
+\hline
+id & INT & -- & Oui & AUTO & -- & Oui & Non & Table1 \\
+\hline
+nom & VARCHAR & 50 & Oui & -- & -- & Non & Non & Table1 \\
+\hline
+id\_ref & INT & -- & Oui & -- & -- & Non & Oui & Table2 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Architecture de l'application}
+
+\subsubsection{Architecture logicielle}
+
+[Présenter le diagramme de composants qui donne un aperçu de l'architecture logicielle de l'application.]
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.8\textwidth]{images/architecture-logicielle.png}
+%     \caption{Architecture logicielle de l'application}
+%     \label{fig:archi-logicielle}
+% \end{figure}
+
+\subsubsection{Architecture matérielle}
+
+[Présenter le diagramme de déploiement qui donne un aperçu de l'architecture matérielle.]
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.8\textwidth]{images/architecture-materielle.png}
+%     \caption{Architecture matérielle (diagramme de déploiement)}
+%     \label{fig:archi-materielle}
+% \end{figure}
+
+\section{Conclusion}
+
+Dans ce chapitre, nous avons présenté la conception de notre système à travers les modélisations dynamique et statique. Les différents diagrammes UML nous ont permis de définir l'architecture et le comportement de notre application. Le chapitre suivant sera consacré à la réalisation du système.
+
+\newpage
+
+% ============================================================
+% CHAPITRE 4 : Réalisation du système
+% ============================================================
+\chapter{Réalisation du système}
+\thispagestyle{fancy}
+
+\vspace*{1cm}
+\noindent\fbox{\parbox{\textwidth}{
+\textbf{Objectifs du chapitre :} Ce chapitre présente la solution logicielle, l'environnement de développement utilisé et les principales interfaces graphiques de l'application.
+}}
+\vspace{0.5cm}
+
+\section{Introduction}
+
+Ce chapitre est consacré à la mise en \oe uvre de notre application. Nous présenterons dans un premier temps l'environnement de développement matériel et logiciel, puis nous exposerons les principales interfaces graphiques de l'application réalisée.
+
+\section{Environnement de développement}
+
+\subsection{Environnement matériel}
+
+Le développement de notre application a été réalisé sur un ordinateur ayant les caractéristiques suivantes :
+
+\begin{itemize}[label=$\bullet$]
+    \item \textbf{Processeur :} [Modèle et fréquence],
+    \item \textbf{Mémoire RAM :} [Taille],
+    \item \textbf{Disque dur :} [Taille et type],
+    \item \textbf{Système d'exploitation :} [Nom et version].
+\end{itemize}
+
+\subsection{Environnement logiciel}
+
+Les outils logiciels utilisés pour le développement sont :
+
+\begin{table}[H]
+\centering
+\caption{Environnement logiciel}
+\label{tab:env-logiciel}
+\begin{tabular}{|l|l|l|}
+\hline
+\rowcolor{gray!30}
+\textbf{Outil} & \textbf{Version} & \textbf{Description} \\
+\hline
+[IDE/Éditeur] & [Version] & Environnement de développement \\
+\hline
+[Langage] & [Version] & Langage de programmation \\
+\hline
+[Framework] & [Version] & Framework de développement \\
+\hline
+[SGBD] & [Version] & Système de gestion de base de données \\
+\hline
+[Outil UML] & [Version] & Modélisation UML \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Principales interfaces graphiques}
+
+[Présenter les principales interfaces graphiques de l'application. Chaque interface doit être accompagnée d'un paragraphe de 2 à 3 lignes expliquant son contenu. Ne placer que les interfaces les plus importantes ; les autres seront en annexes.]
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.9\textwidth]{images/interface-login.png}
+%     \caption{Interface d'authentification}
+%     \label{fig:login}
+% \end{figure}
+%
+% La figure~\ref{fig:login} présente l'interface d'authentification de l'application.
+% L'utilisateur doit saisir son identifiant et son mot de passe pour accéder au système.
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.9\textwidth]{images/interface-dashboard.png}
+%     \caption{Interface du tableau de bord}
+%     \label{fig:dashboard}
+% \end{figure}
+%
+% La figure~\ref{fig:dashboard} présente le tableau de bord principal de l'application.
+% Il offre une vue d'ensemble sur les principales fonctionnalités et statistiques du système.
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.9\textwidth]{images/interface-gestion.png}
+%     \caption{Interface de gestion de [module]}
+%     \label{fig:gestion}
+% \end{figure}
+%
+% La figure~\ref{fig:gestion} présente l'interface de gestion de [module].
+% Elle permet à l'utilisateur de [décrire les fonctionnalités principales].
+
+[Insérer ici les captures d'écran des interfaces principales avec leurs descriptions.]
+
+\section{Conclusion}
+
+Dans ce chapitre, nous avons présenté l'environnement de développement et les principales interfaces graphiques de notre application. Les interfaces réalisées répondent aux exigences fonctionnelles définies dans le cahier des charges.
+
+\newpage
+
+% ============================================================
+% CONCLUSION GÉNÉRALE
+% ============================================================
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+\thispagestyle{fancy}
+
+Ce projet de fin d'année, réalisé au sein de [Organisme d'accueil], avait pour objectif principal de [rappeler l'objectif du projet].
+
+Au terme de ce travail, nous avons pu [récapituler les résultats obtenus et les réponses apportées aux problèmes posés initialement].
+
+Ce projet nous a permis d'acquérir une expérience enrichissante dans le domaine de [domaine]. Nous avons pu mettre en pratique les connaissances théoriques acquises tout au long de notre formation et développer de nouvelles compétences techniques et professionnelles.
+
+Néanmoins, certaines améliorations pourraient être envisagées pour enrichir davantage l'application, telles que :
+\begin{itemize}[label=$\bullet$]
+    \item [Amélioration 1],
+    \item [Amélioration 2],
+    \item [Amélioration 3].
+\end{itemize}
+
+Ces perspectives d'amélioration constituent des pistes intéressantes pour de futurs travaux de développement.
+
+\newpage
+
+% ============================================================
+% BIBLIOGRAPHIE ET NÉTOGRAPHIE
+% ============================================================
+\chapter*{Bibliographie et Nétographie}
+\addcontentsline{toc}{chapter}{Bibliographie et Nétographie}
+\thispagestyle{fancy}
+
+\section*{Bibliographie}
+
+\begin{thebibliography}{99}
+
+\bibitem{ref1}
+ROQUES, Pascal. \textit{UML 2 par la pratique -- Études de cas et exercices corrigés}, 5\textsuperscript{ème} Édition, Eyrolles, 2006, p.~54.
+
+\bibitem{ref2}
+[NOM\_AUTEUR, Prénom. \textit{Titre de l'ouvrage}, lieu de publication, nom de l'éditeur, année de publication, nombre de pages.]
+
+\end{thebibliography}
+
+\section*{Nétographie}
+
+\begin{description}
+    \item[\lbrack 3\rbrack] \url{http://uml.free.fr/cours/p18.html} : Diagrammes de collaboration UML.
+    \item[\lbrack 4\rbrack] \url{http://laurent-audibert.developpez.com/Cours-UML/?page=diagramme-etats-transitions} : Diagrammes d'états-transitions UML.
+    \item[\lbrack 5\rbrack] \url{http://laurent-audibert.developpez.com/Cours-UML/?page=diagramme-activites} : Diagrammes d'activités UML.
+\end{description}
+
+\newpage
+
+% ============================================================
+% ANNEXES
+% ============================================================
+\appendix
+\chapter*{ANNEXES}
+\addcontentsline{toc}{chapter}{ANNEXES}
+\thispagestyle{fancy}
+
+\section*{ANNEXE A : Interfaces complémentaires}
+\addcontentsline{toc}{section}{ANNEXE A : Interfaces complémentaires}
+
+[Placer ici les interfaces graphiques complémentaires qui n'ont pas été présentées dans le chapitre de réalisation.]
+
+\newpage
+
+\section*{ANNEXE B : Code source}
+\addcontentsline{toc}{section}{ANNEXE B : Code source}
+
+[Placer ici les extraits de code source illustrant la difficulté de l'implémentation ou l'originalité liée au codage.]
+
+% \begin{lstlisting}[language=Java, caption={Exemple de code}]
+% public class Main {
+%     public static void main(String[] args) {
+%         System.out.println("Hello World");
+%     }
+% }
+% \end{lstlisting}
+
+\newpage
+
+\section*{ANNEXE C : Documents complémentaires}
+\addcontentsline{toc}{section}{ANNEXE C : Documents complémentaires}
+
+[Placer ici les documents complémentaires : fiches, formulaires, diagrammes supplémentaires, etc.]
+
+\end{document}
