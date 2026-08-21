@@ -1,0 +1,14 @@
+# Artefacts de compilation LaTeX
+*.aux
+*.log
+*.toc
+*.lof
+*.lot
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+missfont.log
+mfput.*

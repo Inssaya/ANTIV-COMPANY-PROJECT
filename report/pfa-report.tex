@@ -1,6 +1,9 @@
 % ============================================================
 % Rapport de Projet de Fin d'Année (PFA)
 % 4ème Année en Ingénierie Informatique et Réseaux
+% ------------------------------------------------------------
+% Compilation : pdflatex pfa-report.tex  (2 fois pour la table
+% des matières, la liste des figures et la liste des tableaux)
 % ============================================================
 \documentclass[a4paper,12pt]{report}
 
@@ -8,19 +11,18 @@
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage[french]{babel}
-\usepackage{times}
+\usepackage{mathptmx}          % Times New Roman (texte + maths)
 
 % --- Mise en page ---
 \usepackage[top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm]{geometry}
 \usepackage{setspace}
-\onehalfspacing
-\setlength{\parindent}{0.8cm}
-\usepackage{parskip}
-\setlength{\parskip}{6pt}
+\onehalfspacing                 % Interligne 1.5
+\setlength{\parindent}{0.8cm}   % Première ligne : 0.8 cm
+\setlength{\parskip}{6pt}       % Espacement avant/après paragraphe : 6 pts
 
 % --- Graphiques et couleurs ---
 \usepackage{graphicx}
-\usepackage[table]{xcolor}
+\usepackage[table]{xcolor}      % l'option [table] fournit \rowcolor / \cellcolor
 \usepackage{float}
 
 % --- Tableaux ---
@@ -29,33 +31,6 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{tabularx}
-\usepackage{colortbl}
-
-% --- Liens hypertextes ---
-\usepackage[hidelinks]{hyperref}
-\hypersetup{
-    colorlinks=false,
-    pdfauthor={Prénom Nom},
-    pdftitle={Projet de Fin d'Année},
-    pdfsubject={PFA - 4ème Année Ingénierie Informatique et Réseaux}
-}
-
-% --- En-tête et pied de page ---
-\usepackage{fancyhdr}
-\pagestyle{fancy}
-\fancyhf{}
-\renewcommand{\headrulewidth}{0.5pt}
-\renewcommand{\footrulewidth}{0.5pt}
-\fancyhead[L]{\leftmark}
-\fancyfoot[C]{\thepage}
-\fancyfoot[L]{\footnotesize Projet de Fin d'Année}
-
-% --- Titres des chapitres ---
-\usepackage{titlesec}
-\titleformat{\chapter}[display]
-  {\normalfont\huge\bfseries}
-  {Chapitre \thechapter}{20pt}{\Huge}
-\titlespacing*{\chapter}{0pt}{-20pt}{40pt}
 
 % --- Listes ---
 \usepackage{enumitem}
@@ -76,14 +51,46 @@
 \usepackage{tikz}
 \usetikzlibrary{shapes,arrows,positioning}
 
-% --- Table des matières cliquable ---
-\usepackage{tocbibind}
+% --- Liens hypertextes (charger après la plupart des paquets) ---
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}               % permet la césure des URL longues (nétographie)
+\hypersetup{
+    pdfauthor={Prénom Nom},
+    pdftitle={Projet de Fin d'Année},
+    pdfsubject={PFA - 4ème Année Ingénierie Informatique et Réseaux}
+}
 
-% --- Glossaire / Acronymes (optionnel) ---
-\usepackage[acronym]{glossaries}
+% --- En-tête et pied de page ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.5pt}
+\fancyhead[L]{\leftmark}
+\fancyfoot[C]{\thepage}
+\fancyfoot[L]{\footnotesize Projet de Fin d'Année}
+% En-tête propre pour les chapitres non numérotés
+\newcommand{\entete}[1]{\markboth{#1}{#1}}
 
-% --- Bibliographie ---
-\usepackage[numbers]{natbib}
+% --- Titres des chapitres ---
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries}
+  {Chapitre \thechapter}{20pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-20pt}{40pt}
+
+% --- Numérotation conforme au guide de l'ISET ---
+% Sections numérotées 1, 2, 3... et réinitialisées à chaque chapitre
+% (sans préfixe de chapitre), sur 3 niveaux : 1 / 2.1 / 2.1.1
+\renewcommand{\thesection}{\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
+\setcounter{secnumdepth}{3}   % numéroter jusqu'aux sous-sous-sections
+\setcounter{tocdepth}{3}      % table des matières sur 3 niveaux
+% Figures et tableaux : numérotation continue (Figure 1, Tableau 1, 2, 3...)
+\usepackage{chngcntr}
+\counterwithout{figure}{chapter}
+\counterwithout{table}{chapter}
 
 % ============================================================
 \begin{document}
@@ -117,14 +124,14 @@
 
 \vspace{2cm}
 
-\begin{minipage}{0.45\textwidth}
+\begin{minipage}[t]{0.45\textwidth}
 \begin{flushleft}
 {\large \textbf{Réalisé par :}}\\[0.3cm]
 Prénom \& Nom
 \end{flushleft}
 \end{minipage}
 \hfill
-\begin{minipage}{0.45\textwidth}
+\begin{minipage}[t]{0.45\textwidth}
 \begin{flushright}
 {\large \textbf{Tuteur(s) :}}\\[0.3cm]
 \textbf{Encadrant Professionnel :}\\
@@ -157,6 +164,7 @@ Prénom NOM
 % ============================================================
 \chapter*{Dédicaces}
 \addcontentsline{toc}{chapter}{Dédicaces}
+\entete{Dédicaces}
 \thispagestyle{fancy}
 
 \vspace*{3cm}
@@ -176,6 +184,7 @@ Prénom NOM
 % ============================================================
 \chapter*{Remerciements}
 \addcontentsline{toc}{chapter}{Remerciements}
+\entete{Remerciements}
 \thispagestyle{fancy}
 
 Nous tenons à exprimer nos sincères remerciements à toutes les personnes qui ont contribué à la réalisation de ce projet.
@@ -191,39 +200,37 @@ Enfin, nous remercions tous nos enseignants pour la qualité de la formation dis
 \newpage
 
 % ============================================================
-% TABLE DES MATIÈRES
+% TABLE DES MATIÈRES / LISTES
 % ============================================================
 \tableofcontents
+\entete{Table des matières}
 \thispagestyle{fancy}
 
 \newpage
 
-% ============================================================
-% LISTE DES FIGURES
-% ============================================================
-\listoffigures
 \addcontentsline{toc}{chapter}{Liste des figures}
+\listoffigures
+\entete{Liste des figures}
 \thispagestyle{fancy}
 
 \newpage
 
-% ============================================================
-% LISTE DES TABLEAUX
-% ============================================================
-\listoftables
 \addcontentsline{toc}{chapter}{Liste des tableaux}
+\listoftables
+\entete{Liste des tableaux}
 \thispagestyle{fancy}
 
 \newpage
 
 % ============================================================
-% INTRODUCTION GÉNÉRALE
+% INTRODUCTION GÉNÉRALE (début de la pagination arabe : page 1)
 % ============================================================
 \pagenumbering{arabic}
 \setcounter{page}{1}
 
 \chapter*{Introduction générale}
 \addcontentsline{toc}{chapter}{Introduction générale}
+\entete{Introduction générale}
 \thispagestyle{fancy}
 
 % Première partie : présentation du sujet et problématique
@@ -250,7 +257,7 @@ Ce rapport est structuré en quatre chapitres :
 \thispagestyle{fancy}
 
 \vspace*{1cm}
-\noindent\fbox{\parbox{\textwidth}{
+\noindent\fbox{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{
 \textbf{Objectifs du chapitre :} Ce chapitre présente le contexte général du projet, incluant la présentation de l'organisme d'accueil, l'étude de l'existant, la critique de l'existant et la solution proposée.
 }}
 \vspace{0.5cm}
@@ -303,13 +310,14 @@ Le tableau~\ref{tab:planning} présente le planning prévisionnel de notre proje
 \caption{Planning prévisionnel}
 \label{tab:planning}
 \small
+\renewcommand{\arraystretch}{1.3}
 \begin{tabularx}{\textwidth}{|l|*{16}{>{\centering\arraybackslash}X|}}
 \hline
 \rowcolor{gray!30}
-\multirow{2}{*}{\textbf{Étape}} & \multicolumn{4}{c|}{\textbf{Mois 1}} & \multicolumn{4}{c|}{\textbf{Mois 2}} & \multicolumn{4}{c|}{\textbf{Mois 3}} & \multicolumn{4}{c|}{\textbf{Mois 4}} \\
+\multirow{2}{*}{\textbf{Étape}} & \multicolumn{4}{c|}{\textbf{Février}} & \multicolumn{4}{c|}{\textbf{Mars}} & \multicolumn{4}{c|}{\textbf{Avril}} & \multicolumn{4}{c|}{\textbf{Mai}} \\
 \cline{2-17}
 \rowcolor{gray!30}
- & S1 & S2 & S3 & S4 & S1 & S2 & S3 & S4 & S1 & S2 & S3 & S4 & S1 & S2 & S3 & S4 \\
+ & 1 & 2 & 3 & 4 & 1 & 2 & 3 & 4 & 1 & 2 & 3 & 4 & 1 & 2 & 3 & 4 \\
 \hline
 Étude préalable & \cellcolor{blue!30} & \cellcolor{blue!30} & \cellcolor{blue!30} & \cellcolor{blue!30} & & & & & & & & & & & & \\
 \hline
@@ -335,7 +343,7 @@ Dans ce chapitre, nous avons présenté le contexte général de notre projet. N
 \thispagestyle{fancy}
 
 \vspace*{1cm}
-\noindent\fbox{\parbox{\textwidth}{
+\noindent\fbox{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{
 \textbf{Objectifs du chapitre :} Ce chapitre présente les besoins fonctionnels et non fonctionnels du système, ainsi que les diagrammes de cas d'utilisation.
 }}
 \vspace{0.5cm}
@@ -396,7 +404,8 @@ Le tableau~\ref{tab:cas-utilisation} présente la description textuelle d'un cas
 \centering
 \caption{Description du cas d'utilisation \og xxx \fg{} pour l'acteur x}
 \label{tab:cas-utilisation}
-\begin{tabular}{|p{4cm}|p{10cm}|}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{4cm}|p{9.5cm}|}
 \hline
 \rowcolor{gray!30}
 \textbf{Champ} & \textbf{Description} \\
@@ -412,7 +421,7 @@ Le tableau~\ref{tab:cas-utilisation} présente la description textuelle d'un cas
 \textbf{Post-condition(s)} & [Condition(s) nécessaire(s) pour que le cas d'utilisation soit considéré comme achevé] \\
 \hline
 \textbf{Scénario nominal} &
-\begin{enumerate}[label=\arabic*., nosep]
+\begin{enumerate}[label=\arabic*., nosep, leftmargin=*]
     \item [Étape 1]
     \item [Étape 2]
     \item [Étape 3]
@@ -432,7 +441,7 @@ Le tableau~\ref{tab:cas-utilisation} présente la description textuelle d'un cas
 %     \label{fig:cas-utilisation}
 % \end{figure}
 
-[Insérer ici le diagramme de cas d'utilisation global réalisé avec un outil de modélisation UML.]
+[Insérer ici le diagramme de cas d'utilisation global réalisé avec un outil de modélisation UML (Visual Paradigm, StarUML, PowerAMC, etc.).]
 
 \section{Conclusion}
 
@@ -447,7 +456,7 @@ Dans ce chapitre, nous avons identifié et analysé les besoins fonctionnels et 
 \thispagestyle{fancy}
 
 \vspace*{1cm}
-\noindent\fbox{\parbox{\textwidth}{
+\noindent\fbox{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{
 \textbf{Objectifs du chapitre :} Ce chapitre présente la solution conceptuelle proposée. Il répond à la question : \textit{Comment faire ?}
 }}
 \vspace{0.5cm}
@@ -460,7 +469,7 @@ Ce chapitre est dédié à la modélisation de notre application d'un point de v
 
 \subsection{Diagrammes de séquences}
 
-Un diagramme de séquence décrit comment les objets collaborent au cours du temps et quelles responsabilités ils assument. Il décrit un scénario d'un cas d'utilisation~\cite{ref1}.
+Un diagramme de séquence décrit comment les objets collaborent au cours du temps et quelles responsabilités ils assument. Il décrit un scénario d'un cas d'utilisation~[1]. Le diagramme de séquence système constitue une excellente solution pour représenter ces interactions~[2].
 
 % \begin{figure}[H]
 %     \centering
@@ -473,7 +482,7 @@ Un diagramme de séquence décrit comment les objets collaborent au cours du tem
 
 \subsection{Diagrammes de collaboration}
 
-Les diagrammes de collaboration montrent les interactions entre objets en privilégiant l'aspect spatial (objets et liens entre eux)~\cite{ref3}.
+Les diagrammes de collaboration montrent les interactions entre objets en privilégiant l'aspect spatial (objets et liens entre eux)~[3].
 
 % \begin{figure}[H]
 %     \centering
@@ -486,7 +495,7 @@ Les diagrammes de collaboration montrent les interactions entre objets en privil
 
 \subsection{Diagrammes d'états-transitions}
 
-Les diagrammes d'états-transitions décrivent le comportement interne d'un objet à l'aide d'un automate à états finis. Ils présentent les séquences possibles d'états et d'actions qu'une instance de classe peut traiter au cours de son cycle de vie~\cite{ref4}.
+Les diagrammes d'états-transitions décrivent le comportement interne d'un objet à l'aide d'un automate à états finis. Ils présentent les séquences possibles d'états et d'actions qu'une instance de classe peut traiter au cours de son cycle de vie~[4].
 
 % \begin{figure}[H]
 %     \centering
@@ -499,7 +508,7 @@ Les diagrammes d'états-transitions décrivent le comportement interne d'un obje
 
 \subsection{Diagrammes d'activité}
 
-Les diagrammes d'activité permettent de mettre l'accent sur les traitements et sont adaptés à la modélisation du cheminement des flots de contrôle et de données~\cite{ref5}.
+Les diagrammes d'activité permettent de mettre l'accent sur les traitements et sont adaptés à la modélisation du cheminement des flots de contrôle et de données~[5].
 
 % \begin{figure}[H]
 %     \centering
@@ -532,7 +541,7 @@ Les règles de passage appliquées sont :
     \item Chaque classe devient une table,
     \item Chaque attribut de classe devient une colonne de la table correspondante,
     \item L'identifiant de la classe devient la clé primaire de la table,
-    \item Une association de type 1..* se traduit par l'ajout d'une clé étrangère du côté "plusieurs".
+    \item Une association de type 1..* se traduit par l'ajout d'une clé étrangère du côté « plusieurs ».
 \end{itemize}
 
 Le modèle relationnel résultant est le suivant :
@@ -551,7 +560,8 @@ Le tableau~\ref{tab:dictionnaire} présente le dictionnaire de données.
 \caption{Dictionnaire de données}
 \label{tab:dictionnaire}
 \small
-\begin{tabular}{|l|l|c|c|l|l|c|c|l|}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{|l|l|c|c|l|X|c|c|l|}
 \hline
 \rowcolor{gray!30}
 \textbf{Colonne} & \textbf{Type} & \textbf{Taille} & \textbf{Oblig.} & \textbf{Défaut} & \textbf{Valeurs} & \textbf{PK} & \textbf{FK} & \textbf{Table} \\
@@ -562,7 +572,7 @@ nom & VARCHAR & 50 & Oui & -- & -- & Non & Non & Table1 \\
 \hline
 id\_ref & INT & -- & Oui & -- & -- & Non & Oui & Table2 \\
 \hline
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 \subsection{Architecture de l'application}
@@ -602,7 +612,7 @@ Dans ce chapitre, nous avons présenté la conception de notre système à trave
 \thispagestyle{fancy}
 
 \vspace*{1cm}
-\noindent\fbox{\parbox{\textwidth}{
+\noindent\fbox{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{
 \textbf{Objectifs du chapitre :} Ce chapitre présente la solution logicielle, l'environnement de développement utilisé et les principales interfaces graphiques de l'application.
 }}
 \vspace{0.5cm}
@@ -626,12 +636,13 @@ Le développement de notre application a été réalisé sur un ordinateur ayant
 
 \subsection{Environnement logiciel}
 
-Les outils logiciels utilisés pour le développement sont :
+Les outils logiciels utilisés pour le développement sont présentés dans le tableau~\ref{tab:env-logiciel}.
 
 \begin{table}[H]
 \centering
 \caption{Environnement logiciel}
 \label{tab:env-logiciel}
+\renewcommand{\arraystretch}{1.3}
 \begin{tabular}{|l|l|l|}
 \hline
 \rowcolor{gray!30}
@@ -674,16 +685,6 @@ Les outils logiciels utilisés pour le développement sont :
 % La figure~\ref{fig:dashboard} présente le tableau de bord principal de l'application.
 % Il offre une vue d'ensemble sur les principales fonctionnalités et statistiques du système.
 
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.9\textwidth]{images/interface-gestion.png}
-%     \caption{Interface de gestion de [module]}
-%     \label{fig:gestion}
-% \end{figure}
-%
-% La figure~\ref{fig:gestion} présente l'interface de gestion de [module].
-% Elle permet à l'utilisateur de [décrire les fonctionnalités principales].
-
 [Insérer ici les captures d'écran des interfaces principales avec leurs descriptions.]
 
 \section{Conclusion}
@@ -697,6 +698,7 @@ Dans ce chapitre, nous avons présenté l'environnement de développement et les
 % ============================================================
 \chapter*{Conclusion générale}
 \addcontentsline{toc}{chapter}{Conclusion générale}
+\entete{Conclusion générale}
 \thispagestyle{fancy}
 
 Ce projet de fin d'année, réalisé au sein de [Organisme d'accueil], avait pour objectif principal de [rappeler l'objectif du projet].
@@ -705,14 +707,7 @@ Au terme de ce travail, nous avons pu [récapituler les résultats obtenus et le
 
 Ce projet nous a permis d'acquérir une expérience enrichissante dans le domaine de [domaine]. Nous avons pu mettre en pratique les connaissances théoriques acquises tout au long de notre formation et développer de nouvelles compétences techniques et professionnelles.
 
-Néanmoins, certaines améliorations pourraient être envisagées pour enrichir davantage l'application, telles que :
-\begin{itemize}[label=$\bullet$]
-    \item [Amélioration 1],
-    \item [Amélioration 2],
-    \item [Amélioration 3].
-\end{itemize}
-
-Ces perspectives d'amélioration constituent des pistes intéressantes pour de futurs travaux de développement.
+Néanmoins, certaines améliorations pourraient être envisagées pour enrichir davantage l'application, telles que [amélioration 1], [amélioration 2] et [amélioration 3]. Ces perspectives constituent des pistes intéressantes pour de futurs travaux de développement.
 
 \newpage
 
@@ -721,27 +716,24 @@ Ces perspectives d'amélioration constituent des pistes intéressantes pour de f
 % ============================================================
 \chapter*{Bibliographie et Nétographie}
 \addcontentsline{toc}{chapter}{Bibliographie et Nétographie}
+\entete{Bibliographie et Nétographie}
 \thispagestyle{fancy}
 
 \section*{Bibliographie}
 
-\begin{thebibliography}{99}
-
-\bibitem{ref1}
-ROQUES, Pascal. \textit{UML 2 par la pratique -- Études de cas et exercices corrigés}, 5\textsuperscript{ème} Édition, Eyrolles, 2006, p.~54.
-
-\bibitem{ref2}
-[NOM\_AUTEUR, Prénom. \textit{Titre de l'ouvrage}, lieu de publication, nom de l'éditeur, année de publication, nombre de pages.]
-
-\end{thebibliography}
+\begin{itemize}[label={}, leftmargin=1.4cm]
+    \item[{[2]}] ROQUES, Pascal. \textit{UML 2 par la pratique -- Études de cas et exercices corrigés}, 5\textsuperscript{ème} Édition, Eyrolles, 2006, p.~54.
+    \item[{[6]}] [NOM\_AUTEUR, Prénom. \textit{Titre de l'ouvrage}, lieu de publication, éditeur, année, nombre de pages.]
+\end{itemize}
 
 \section*{Nétographie}
 
-\begin{description}
-    \item[\lbrack 3\rbrack] \url{http://uml.free.fr/cours/p18.html} : Diagrammes de collaboration UML.
-    \item[\lbrack 4\rbrack] \url{http://laurent-audibert.developpez.com/Cours-UML/?page=diagramme-etats-transitions} : Diagrammes d'états-transitions UML.
-    \item[\lbrack 5\rbrack] \url{http://laurent-audibert.developpez.com/Cours-UML/?page=diagramme-activites} : Diagrammes d'activités UML.
-\end{description}
+\begin{itemize}[label={}, leftmargin=1.4cm]
+    \item[{[1]}] \url{http://tvaira.free.fr/dev/uml/UML-DiagrammesDeSequence.pdf} : diagrammes de séquence UML.
+    \item[{[3]}] \url{http://uml.free.fr/cours/p18.html} : diagrammes de collaboration UML.
+    \item[{[4]}] \url{http://laurent-audibert.developpez.com/Cours-UML/?page=diagramme-etats-transitions} : diagrammes d'états-transitions UML.
+    \item[{[5]}] \url{http://laurent-audibert.developpez.com/Cours-UML/?page=diagramme-activites} : diagrammes d'activités UML.
+\end{itemize}
 
 \newpage
 
@@ -751,6 +743,7 @@ ROQUES, Pascal. \textit{UML 2 par la pratique -- Études de cas et exercices cor
 \appendix
 \chapter*{ANNEXES}
 \addcontentsline{toc}{chapter}{ANNEXES}
+\entete{Annexes}
 \thispagestyle{fancy}
 
 \section*{ANNEXE A : Interfaces complémentaires}
