@@ -121,7 +121,7 @@ def _finished_interventions(
         query = query.where(Equipment.line_id == line_id)
     if project_id is not None:
         query = query.where(Line.project_id == project_id)
-    return list(db.scalars(query))
+    return list(db.scalars(query).unique())
 
 
 def _scoped_equipment(db, project_id, line_id, equipment_id) -> list[Equipment]:
@@ -137,7 +137,7 @@ def _scoped_equipment(db, project_id, line_id, equipment_id) -> list[Equipment]:
         query = query.where(Equipment.line_id == line_id)
     if project_id is not None:
         query = query.where(Line.project_id == project_id)
-    return list(db.scalars(query))
+    return list(db.scalars(query).unique())
 
 
 @router.get("/summary", response_model=list[KpiRow])

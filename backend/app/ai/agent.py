@@ -35,10 +35,10 @@ from sqlalchemy.orm import Session
 from . import llm
 from .tools import TOOLS, execute_tool
 
-# A TOKEN BUDGET, not arbitrary caps. Most questions resolve in one tool round;
-# the third round exists for follow-ups and is offered without tools so the
-# model is forced to conclude.
-MAX_ROUNDS = 3           # tool-call rounds before we force a final answer
+# A TOKEN BUDGET, not arbitrary caps. Most questions need two tool rounds: one
+# to resolve a name to an id, one for the actual query. The last round is
+# offered without tools so the model is forced to conclude.
+MAX_ROUNDS = 4           # tool-call rounds before we force a final answer
 MAX_RESULT_CHARS = 1500  # per tool result fed back to the model
 MAX_ROWS_IN_RESULT = 12  # rows kept in any list inside a tool result
 MAX_HISTORY = 6          # user/assistant messages kept from the conversation
@@ -58,7 +58,7 @@ HARD RULES:
 - Detailed failure report ("what are the specific problems", "break down the failures", "analyze problems in X"): analyze_failure_details — it groups every intervention by failure type, then by problem description, with frequencies, repair times, affected machines, common actions, and parts consumed. Present the results as a clear numbered report.
 - Performance ("why was this week bad"): get_kpi_summary / compare_periods / get_pareto / get_failure_type_breakdown.
 - What to service next: get_current_risks, and explain the driving factors.
-- Machines are named, not numbered: call find_equipment first when you need an id.
+- Scoping by name: the user says project/line/machine names, but tools need numeric IDs. Call get_plant_summary FIRST whenever a question mentions a project name (it returns every project with its id). Call find_equipment when you need an equipment_id. ALWAYS pass the resolved project_id / line_id / equipment_id to every subsequent tool call so the answer is scoped correctly — an unscoped call returns plant-wide data, not project-specific data.
 - Any count ("how many") or listing ("what projects do we have", "list all projects"): call get_plant_summary — it returns every project with its id, name, and intervention count. Never infer a total from find_equipment's match list — it is capped and not a count.
 - Tool argument conventions: dates are "YYYY-MM-DD" and default to the last 30 days; project_id / line_id / equipment_id are optional filters that default to the whole plant.
 - Answer in the language of the question (English or French). Be concise and practical — a supervisor reads this on the floor. Short paragraphs or bullets, no headers unless the answer is long."""

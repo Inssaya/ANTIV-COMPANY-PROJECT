@@ -254,7 +254,7 @@ def find_equipment(db: Session, **args) -> dict:
         .order_by(Equipment.name)
     )
     all_matches = [
-        eq for eq in db.scalars(query)
+        eq for eq in db.scalars(query).unique()
         if not q or q in eq.name.lower() or (eq.serial_no and q in eq.serial_no.lower())
         or q in eq.line.name.lower() or q in eq.line.project.name.lower()
     ]
