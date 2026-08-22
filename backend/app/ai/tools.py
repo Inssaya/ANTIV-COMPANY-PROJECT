@@ -398,29 +398,28 @@ def analyze_failure_details(db: Session, **args) -> dict:
         Intervention.date >= date_from,
         Intervention.date <= date_to,
     ]
-    if args.get("project_id"):
-        filters.append(Line.project_id == int(args["project_id"]))
-    if args.get("line_id"):
-        filters.append(Equipment.line_id == int(args["line_id"]))
-    if args.get("equipment_id"):
-        filters.append(Intervention.equipment_id == int(args["equipment_id"]))
-    if args.get("failure_type"):
-        filters.append(Intervention.failure_type == args["failure_type"])
-
-    ivs = list(
-        db.scalars(
-            select(Intervention)
-            .join(Equipment, Intervention.equipment_id == Equipment.id)
-            .join(Line, Equipment.line_id == Line.id)
-            .options(
-                joinedload(Intervention.equipment).joinedload(Equipment.line),
-                selectinload(Intervention.parts),
-                selectinload(Intervention.segments),
-            )
-            .where(*filters)
-            .order_by(Intervention.date.desc())
+    query = (
+        select(Intervention)
+        .join(Intervention.equipment)
+        .join(Equipment.line)
+        .options(
+            joinedload(Intervention.equipment).joinedload(Equipment.line),
+            selectinload(Intervention.parts),
+            selectinload(Intervention.segments),
         )
+        .where(*filters)
+        .order_by(Intervention.date.desc())
     )
+    if args.get("project_id") is not None:
+        query = query.where(Line.project_id == int(args["project_id"]))
+    if args.get("line_id") is not None:
+        query = query.where(Equipment.line_id == int(args["line_id"]))
+    if args.get("equipment_id") is not None:
+        query = query.where(Intervention.equipment_id == int(args["equipment_id"]))
+    if args.get("failure_type"):
+        query = query.where(Intervention.failure_type == args["failure_type"])
+
+    ivs = list(db.scalars(query).unique())
     if not ivs:
         return {"error": "No finished interventions found for the given filters and period."}
 
