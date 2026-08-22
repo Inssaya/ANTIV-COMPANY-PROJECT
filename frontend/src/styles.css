@@ -1646,6 +1646,21 @@ td.has-rail { padding-left: var(--space-4); }
   .bubble-user, .bubble-assistant { max-width: 94%; }
 }
 
+@property --orbit-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* Round trip, then rest at the top. The ease-in-out spans the whole
+   lap (0 -> 75%), so the light accelerates away from the top and
+   decelerates back into it; 75% -> 100% is the pause. */
+@keyframes login-orbit {
+  0%   { --orbit-angle: 0deg; animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+  75%  { --orbit-angle: 360deg; }
+  100% { --orbit-angle: 360deg; }
+}
+
 /* ================================================================
    Login on a phone — colour back into the collapsed split
 
@@ -1676,21 +1691,53 @@ td.has-rail { padding-left: var(--space-4); }
     position: relative;
     padding: var(--space-6) var(--space-5) var(--space-5);
     background: color-mix(in srgb, var(--bg1) 88%, transparent);
-    border: 1px solid var(--line2);
+    border: 1px solid var(--line);
     border-radius: var(--r-lg);
     box-shadow: var(--shadow-pop);
     backdrop-filter: blur(10px);
     gap: var(--space-4);
   }
-  /* Hairline of accent across the top of the card — the same cue the
-     panels on the console use to say "this is the active surface". */
-  .login-form-box::before {
+  /* A single point of light running the card's outline, the way a
+     status light sweeps a machine panel. Both layers are the same
+     conic gradient — one comet head with a tail behind it — clipped
+     to a ring by an xor mask, so it tracks the rounded corners on
+     its own. ::before is the hairline; ::after is a blurred, wider
+     band behind it that reads as the bloom.
+
+     The animation carries the head all the way round in the first
+     three quarters of the cycle on a symmetric ease-in-out, so it
+     eases out of the top, runs, and settles back into the top
+     without a jolt; the last quarter (1.5s) holds it there. Start
+     and end are the same angle, so the loop has no seam. */
+  .login-form-box::before,
+  .login-form-box::after {
     content: "";
     position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 2px;
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    background: linear-gradient(90deg, var(--accent), var(--accent-hi) 42%, transparent 92%);
+    inset: -1px;
+    border-radius: calc(var(--r-lg) + 1px);
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--orbit-angle),
+      transparent 0deg 320deg,
+      color-mix(in srgb, var(--accent) 28%, transparent) 341deg,
+      var(--accent) 354deg,
+      var(--accent-hi) 360deg);
+    /* Punch out everything but the outline: paint minus content-box. */
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    animation: login-orbit 6s infinite;
+  }
+  .login-form-box::before {
+    padding: 1.5px;
+  }
+  .login-form-box::after {
+    inset: -5px;
+    border-radius: calc(var(--r-lg) + 5px);
+    padding: 7px;
+    filter: blur(5px);
+    opacity: 0.55;
   }
   .login-form-box .field-label { color: var(--ink2); }
   .login-form-box .link-button { color: color-mix(in srgb, var(--accent) 70%, var(--ink2)); }
