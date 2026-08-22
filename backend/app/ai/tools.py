@@ -168,15 +168,15 @@ def get_parts_by_equipment(db: Session, **args) -> dict:
 
 # ---------------------------------------------------------- catalogue tools
 def get_plant_summary(db: Session, **args) -> dict:
-    """Whole-plant counts: total equipment, projects, lines, technicians,
-    interventions by status. The ONLY correct source for "how many machines/
-    projects/lines do we have" — find_equipment truncates to 20 matches and
-    must never be used to answer a count question."""
+    """Whole-plant counts AND a per-project breakdown with names, IDs, and
+    intervention totals. The ONLY correct source for "how many machines /
+    projects / lines do we have" and for "list all projects" — find_equipment
+    truncates to 20 matches and must never be used to answer a count or
+    enumeration question."""
     n_eq_total = db.scalar(select(func.count()).select_from(Equipment)) or 0
     n_eq_active = db.scalar(
         select(func.count()).select_from(Equipment).where(Equipment.is_active.is_(True))
     ) or 0
-    n_projects = db.scalar(select(func.count()).select_from(Project)) or 0
     n_lines = db.scalar(select(func.count()).select_from(Line)) or 0
     n_tech = db.scalar(
         select(func.count()).select_from(User).where(User.role == UserRole.technician, User.is_active.is_(True))
@@ -192,11 +192,44 @@ def get_plant_summary(db: Session, **args) -> dict:
             Intervention.status == InterventionStatus.finished
         )
     ).one()
+
+    projects = list(db.scalars(select(Project).order_by(Project.name)))
+    iv_counts = dict(
+        db.execute(
+            select(Line.project_id, func.count(Intervention.id))
+            .join(Equipment, Equipment.line_id == Line.id)
+            .join(Intervention, Intervention.equipment_id == Equipment.id)
+            .group_by(Line.project_id)
+        ).all()
+    )
+    line_counts = dict(
+        db.execute(
+            select(Line.project_id, func.count(Line.id)).group_by(Line.project_id)
+        ).all()
+    )
+    eq_counts = dict(
+        db.execute(
+            select(Line.project_id, func.count(Equipment.id))
+            .join(Equipment, Equipment.line_id == Line.id)
+            .group_by(Line.project_id)
+        ).all()
+    )
+
     return {
         "total_equipment": n_eq_total,
         "active_equipment": n_eq_active,
         "inactive_equipment": n_eq_total - n_eq_active,
-        "projects": n_projects,
+        "projects": len(projects),
+        "project_list": [
+            {
+                "project_id": p.id,
+                "name": p.name,
+                "lines": line_counts.get(p.id, 0),
+                "equipment": eq_counts.get(p.id, 0),
+                "total_interventions": iv_counts.get(p.id, 0),
+            }
+            for p in projects
+        ],
         "lines": n_lines,
         "active_technicians": n_tech,
         "finished_interventions": n_iv_finished,
@@ -223,6 +256,7 @@ def find_equipment(db: Session, **args) -> dict:
     all_matches = [
         eq for eq in db.scalars(query)
         if not q or q in eq.name.lower() or (eq.serial_no and q in eq.serial_no.lower())
+        or q in eq.line.name.lower() or q in eq.line.project.name.lower()
     ]
     rows = all_matches[:MAX_LIST_ROWS]
     return {
@@ -452,10 +486,10 @@ TOOLS: list[dict[str, Any]] = [
     _spec("get_parts_by_equipment", "Which machines consume the most spare parts.",
           {**_PERIOD_PROPS, "top": _INT, "project_id": _INT, "line_id": _INT}),
     _spec("get_plant_summary",
-          "Whole-plant totals: how many machines, projects, lines, technicians, open/finished interventions. "
-          "The only correct tool for a count question — never infer a total from find_equipment's list.",
+          "Whole-plant totals AND a per-project breakdown (names, IDs, line/equipment/intervention counts). "
+          "The only correct tool for a count or 'list all projects' question — never infer a total from find_equipment.",
           {}),
-    _spec("find_equipment", "Machine lookup by partial name/serial -> equipment_id. Capped list, not a count tool.",
+    _spec("find_equipment", "Machine lookup by partial name, serial, line name or project name -> equipment_id. Capped list, not a count tool.",
           {"name": _STR}),
     _spec("get_machine_profile", "One machine: identity, shifts, lifetime stats, top failure types and parts.",
           {"equipment_id": _INT}, required=["equipment_id"]),

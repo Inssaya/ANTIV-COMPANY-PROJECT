@@ -58,7 +58,7 @@ HARD RULES:
 - Performance ("why was this week bad"): get_kpi_summary / compare_periods / get_pareto / get_failure_type_breakdown.
 - What to service next: get_current_risks, and explain the driving factors.
 - Machines are named, not numbered: call find_equipment first when you need an id.
-- Any count of "how many" (machines, projects, lines, technicians, open repairs): call get_plant_summary. Never infer a total from find_equipment's match list — it is capped and not a count.
+- Any count ("how many") or listing ("what projects do we have", "list all projects"): call get_plant_summary — it returns every project with its id, name, and intervention count. Never infer a total from find_equipment's match list — it is capped and not a count.
 - Tool argument conventions: dates are "YYYY-MM-DD" and default to the last 30 days; project_id / line_id / equipment_id are optional filters that default to the whole plant.
 - Answer in the language of the question (English or French). Be concise and practical — a supervisor reads this on the floor. Short paragraphs or bullets, no headers unless the answer is long."""
 
