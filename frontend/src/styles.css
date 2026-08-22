@@ -1646,6 +1646,56 @@ td.has-rail { padding-left: var(--space-4); }
   .bubble-user, .bubble-assistant { max-width: 94%; }
 }
 
+/* ================================================================
+   Login on a phone — colour back into the collapsed split
+
+   Under `md` the split collapses to one column, which drops the
+   brand field's gradient and headline with it: what is left is a
+   wordmark and three controls on a flat page plane. These rules
+   only run on that narrow layout — the desktop split is untouched.
+   The colour comes from the same two lights as the hero (safety
+   orange, cool blue), plus a real card around the form so the
+   inputs sit on a surface instead of on the page.
+   ================================================================ */
+@media (max-width: 900px) {
+  .login-split {
+    background:
+      radial-gradient(560px 380px at 0% 0%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%),
+      radial-gradient(520px 420px at 100% 100%, color-mix(in srgb, var(--info) 24%, transparent), transparent 62%),
+      radial-gradient(420px 300px at 90% 8%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 66%),
+      var(--bg0);
+  }
+  .login-hero {
+    padding-bottom: var(--space-2);
+    gap: var(--space-2);
+  }
+  .login-panel {
+    padding: var(--space-4) var(--space-5) var(--space-7);
+  }
+  .login-form-box {
+    position: relative;
+    padding: var(--space-6) var(--space-5) var(--space-5);
+    background: color-mix(in srgb, var(--bg1) 88%, transparent);
+    border: 1px solid var(--line2);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-pop);
+    backdrop-filter: blur(10px);
+    gap: var(--space-4);
+  }
+  /* Hairline of accent across the top of the card — the same cue the
+     panels on the console use to say "this is the active surface". */
+  .login-form-box::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    background: linear-gradient(90deg, var(--accent), var(--accent-hi) 42%, transparent 92%);
+  }
+  .login-form-box .field-label { color: var(--ink2); }
+  .login-form-box .link-button { color: color-mix(in srgb, var(--accent) 70%, var(--ink2)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
