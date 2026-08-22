@@ -389,6 +389,115 @@ def cluster_failure_modes(db: Session, **args) -> dict:
     )
 
 
+def analyze_failure_details(db: Session, **args) -> dict:
+    """Deep breakdown of every failure type into its distinct problems, each with
+    frequency, repair time, downtime, affected machines, and common fixes."""
+    date_from, date_to = _period(args)
+    filters = [
+        Intervention.status == InterventionStatus.finished,
+        Intervention.date >= date_from,
+        Intervention.date <= date_to,
+    ]
+    if args.get("project_id"):
+        filters.append(Line.project_id == int(args["project_id"]))
+    if args.get("line_id"):
+        filters.append(Equipment.line_id == int(args["line_id"]))
+    if args.get("equipment_id"):
+        filters.append(Intervention.equipment_id == int(args["equipment_id"]))
+    if args.get("failure_type"):
+        filters.append(Intervention.failure_type == args["failure_type"])
+
+    ivs = list(
+        db.scalars(
+            select(Intervention)
+            .join(Equipment, Intervention.equipment_id == Equipment.id)
+            .join(Line, Equipment.line_id == Line.id)
+            .options(
+                joinedload(Intervention.equipment).joinedload(Equipment.line),
+                selectinload(Intervention.parts),
+                selectinload(Intervention.segments),
+            )
+            .where(*filters)
+            .order_by(Intervention.date.desc())
+        )
+    )
+    if not ivs:
+        return {"error": "No finished interventions found for the given filters and period."}
+
+    from collections import defaultdict
+    by_type: dict[str, list[Intervention]] = defaultdict(list)
+    for iv in ivs:
+        by_type[iv.failure_type or "Unknown"].append(iv)
+
+    def _normalize(text: str) -> str:
+        return " ".join(text.lower().split())
+
+    def _problem_key(problem: str) -> str:
+        norm = _normalize(problem)
+        words = sorted(set(norm.split()))
+        return " ".join(words) if words else norm
+
+    failure_types = []
+    for ftype, type_ivs in sorted(by_type.items(), key=lambda x: -len(x[1])):
+        repairs = [iv.repair_time_seconds for iv in type_ivs if iv.repair_time_seconds]
+        downtimes = [iv.downtime_seconds for iv in type_ivs if iv.downtime_seconds]
+        machines = set()
+        for iv in type_ivs:
+            machines.add(iv.equipment.name)
+
+        problems: dict[str, list[Intervention]] = defaultdict(list)
+        for iv in type_ivs:
+            key = _problem_key(iv.problem_description or "no description")
+            problems[key].append(iv)
+
+        problem_list = []
+        for _key, p_ivs in sorted(problems.items(), key=lambda x: -len(x[1])):
+            p_repairs = [iv.repair_time_seconds for iv in p_ivs if iv.repair_time_seconds]
+            p_downtimes = [iv.downtime_seconds for iv in p_ivs if iv.downtime_seconds]
+            p_machines = sorted({iv.equipment.name for iv in p_ivs})
+            actions = defaultdict(int)
+            parts_used = defaultdict(float)
+            for iv in p_ivs:
+                if iv.action_taken:
+                    actions[_normalize(iv.action_taken)] += 1
+                for p in iv.parts:
+                    parts_used[p.part_name] += float(p.quantity)
+            problem_list.append({
+                "description": (p_ivs[0].problem_description or "no description")[:TEXT_TRUNCATE],
+                "occurrences": len(p_ivs),
+                "avg_repair_minutes": round(sum(p_repairs) / len(p_repairs) / 60, 1) if p_repairs else None,
+                "avg_downtime_minutes": round(sum(p_downtimes) / len(p_downtimes) / 60, 1) if p_downtimes else None,
+                "total_downtime_hours": round(sum(p_downtimes) / 3600, 1) if p_downtimes else 0,
+                "machines_affected": p_machines[:8],
+                "common_actions": sorted(
+                    ({"action": a[:TEXT_TRUNCATE], "times": c} for a, c in actions.items()),
+                    key=lambda x: -x["times"],
+                )[:5],
+                "parts_consumed": sorted(
+                    ({"part": p, "total_qty": round(q, 1)} for p, q in parts_used.items()),
+                    key=lambda x: -x["total_qty"],
+                )[:5],
+            })
+
+        failure_types.append({
+            "failure_type": ftype,
+            "total_interventions": len(type_ivs),
+            "avg_repair_minutes": round(sum(repairs) / len(repairs) / 60, 1) if repairs else None,
+            "avg_downtime_minutes": round(sum(downtimes) / len(downtimes) / 60, 1) if downtimes else None,
+            "total_downtime_hours": round(sum(downtimes) / 3600, 1) if downtimes else 0,
+            "machines_affected": len(machines),
+            "distinct_problems": len(problem_list),
+            "problems": problem_list[:10],
+        })
+
+    return {
+        "period": {"from": date_from.isoformat(), "to": date_to.isoformat()},
+        "total_interventions": len(ivs),
+        "failure_types_analyzed": len(failure_types),
+        "failure_types": failure_types,
+    }
+
+
 # --------------------------------------------------------- predictive tool
 def get_current_risks(db: Session, **args) -> dict:
     result = list_predictions(None, db)
@@ -503,6 +612,11 @@ TOOLS: list[dict[str, Any]] = [
     _spec("cluster_failure_modes",
           "Recurring failure modes of a scope (terms, cases, downtime): 'what usually goes wrong with X'.",
           {**_SCOPE_PROPS, "n_clusters": _INT}),
+    _spec("analyze_failure_details",
+          "Deep breakdown of each failure type into its distinct problems with frequency, avg repair/downtime, "
+          "affected machines, common actions taken, and parts consumed. The go-to tool for 'what are the specific "
+          "problems behind Mechanical failures' or 'give me a detailed failure report'.",
+          {**_PERIOD_PROPS, **_SCOPE_PROPS, "failure_type": _STR}),
     _spec("get_current_risks", "Predictive risk ranking: machines likely to fail next, with why-factors.",
           {"top": _INT}),
     _spec("get_technician_stats", "A technician's interventions, average repair time, machines worked on.",
@@ -524,6 +638,7 @@ _IMPLEMENTATIONS: dict[str, Callable[..., dict]] = {
     "get_intervention_detail": get_intervention_detail,
     "find_similar_cases": find_similar_cases,
     "cluster_failure_modes": cluster_failure_modes,
+    "analyze_failure_details": analyze_failure_details,
     "get_current_risks": get_current_risks,
     "get_technician_stats": get_technician_stats,
 }
