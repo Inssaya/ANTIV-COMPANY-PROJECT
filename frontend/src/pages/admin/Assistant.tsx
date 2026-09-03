@@ -45,6 +45,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_intervention_detail: "intervention detail",
   find_similar_cases: "similar past cases",
   cluster_failure_modes: "failure-mode clusters",
+  analyze_failure_details: "failure detail analysis",
   get_current_risks: "current risk scores",
   get_technician_stats: "technician stats",
 };
