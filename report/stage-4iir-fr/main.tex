@@ -1,0 +1,2274 @@
+% Built by Yassine Sinif - AI & Data Engineer Intern - Aptiv, Tangier
+% Development period: 1 July 2026 - 21 August 2026
+
+% =====================================================================
+%  Rapport de Projet de Fin d'Annee (4IIR) — EMSI
+%  Structure et table des matieres : imposees par le guide de redaction
+%  de l'ecole (chapitres, sections, annexes).
+%  Mise en forme : identique aux rapports report/brief et report/detailed
+%  du meme projet (meme palette, meme typographie, meme traitement de
+%  couverture) — le gabarit Word fourni par l'ecole ne fixe QUE le plan,
+%  pas le design.
+%
+%  Compilation : tectonic -X compile main.tex
+% =====================================================================
+\documentclass[11pt,a4paper]{report}
+\usepackage[french]{babel}
+\input{preamble}
+
+% Chapitres en chiffres arabes (1, 2, 3, 4) — le rapport n'a que 4 chapitres
+% et le guide de l'ecole demande explicitement "Chapitre 1 : ...", pas de
+% numerotation romaine (reservee au rapport technique complet, qui a 9
+% chapitres). Tout le reste de preamble.tex (couleurs, polices, table des
+% matieres) est inchange.
+\renewcommand{\thechapter}{\arabic{chapter}}
+
+\newcommand{\figmissing}{figure non fournie}
+
+\begin{document}
+
+% ===================================================================== couverture
+\thispagestyle{empty}
+\coverbackdrop
+
+\vspace*{0.8cm}
+\noindent\IfFileExists{figures/logo-emsi.png}{%
+  \includegraphics[height=1.55cm]{figures/logo-emsi.png}%
+}{\aptivmark[20pt]}
+
+\vspace{1.2cm}
+\noindent{\sffamily\color{ink3}\normalsize PROJET DE FIN D'ANNEE\\[2pt]
+4\textsuperscript{e} Ann\'ee en Ing\'enierie Informatique et R\'eseaux\par}
+
+\vspace{1.6cm}
+\noindent{\sffamily\bfseries\fontsize{27}{33}\selectfont\color{ink}
+Plateforme de suivi des interventions\\[2pt] de maintenance et de pr\'ediction des pannes\par}
+
+\vspace{0.8cm}
+\noindent\curverule[aptivorange]{7.2}
+
+\vfill
+
+\noindent
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+  \inforow{R\'ealis\'e par}{\textbf{Yassine SINIF}}
+  \inforow{Encadrant Professionnel}{Lahcen BOUHRAM, Responsable M\'ethode}
+  \inforow{Encadrante P\'edagogique}{Fatima Zahra FAGROUD}
+  \inforow{Au sein de}{APTIV --- Tanger, D\'epartement Maintenance}
+  \inforow{Ann\'ee universitaire}{2025 / 2026}
+\end{tabularx}
+
+\vspace{1.0cm}
+\noindent
+\begin{minipage}[c]{0.42\linewidth}
+  \centering
+  \IfFileExists{figures/logo-emsi.png}{%
+    \includegraphics[width=0.92\linewidth,height=1.9cm,keepaspectratio]{figures/logo-emsi.png}%
+  }{\textcolor{rule}{\ttfamily\footnotesize [logo EMSI]}}
+\end{minipage}%
+\hspace{1.1cm}%
+\begin{minipage}[c]{0.42\linewidth}
+  \centering
+  \IfFileExists{figures/logo-aptiv.png}{%
+    \includegraphics[width=0.92\linewidth,height=1.9cm,keepaspectratio]{figures/logo-aptiv.png}%
+  }{\aptivmark[18pt]}
+\end{minipage}
+
+\clearpage
+
+% ================================================================ dedicaces
+\pagestyle{frontmatter}
+\pagenumbering{gobble}
+
+\chapter*{D\'edicaces}
+\noindent\curverule[aptivorange!60]{4.5}
+\vspace{0.6cm}
+
+\noindent \`A mes chers parents, dont l'amour, les sacrifices et les encouragements
+n'ont jamais manqu\'e depuis le premier jour de mes \'etudes~; vous avez su
+m'inculquer les valeurs de pers\'ev\'erance et de rigueur qui m'accompagnent
+aujourd'hui dans chacun de mes projets. Aucune d\'edicace ne saurait exprimer
+\`a sa juste valeur l'amour et le respect que je vous porte.
+
+\medskip
+\noindent \`A mes fr\`eres et s\oe{}urs, pour leur soutien indéfectible, leur
+patience et leurs mots d'encouragement dans les moments de doute~; \`a toute ma
+famille, proche et \'elargie, pour avoir toujours cru en moi et suivi mon
+parcours avec fiert\'e.
+
+\medskip
+\noindent \`A mes amis et camarades de promotion, avec qui j'ai partag\'e quatre
+ann\'ees de travail, de d\'ecouvertes et de r\'eussites~; ces ann\'ees pass\'ees
+\`a l'EMSI resteront parmi les plus marquantes de mon parcours.
+
+\medskip
+\noindent Et \`a toute personne ayant, de pr\`es ou de loin, contribu\'e \`a ma
+formation et \`a l'aboutissement de ce projet de fin d'ann\'ee~: qu'elle trouve
+ici l'expression de ma sinc\`ere reconnaissance.
+
+\clearpage
+
+% ============================================================= remerciements
+\chapter*{Remerciements}
+\noindent\curverule[aptivorange!60]{4.5}
+\vspace{0.6cm}
+
+\noindent Au terme de ce stage de fin d'\'etudes, nous tenons \`a exprimer notre
+profonde gratitude \`a toutes les personnes qui, par leur disponibilit\'e, leurs
+conseils et leur confiance, ont contribu\'e \`a la r\'eussite de ce projet.
+
+\medskip
+\noindent Nous adressons nos remerciements les plus sinc\`eres \`a Monsieur
+Lahcen BOUHRAM, Responsable M\'ethode au sein du d\'epartement Maintenance
+d'APTIV Tanger, pour son encadrement attentif, sa disponibilit\'e sans faille
+et la confiance qu'il nous a accord\'ee tout au long de ce stage. Ses
+remarques toujours pertinentes et son exp\'erience du terrain nous ont
+\'et\'e d'une aide pr\'ecieuse \`a chaque \'etape de ce projet.
+
+\medskip
+\noindent Nous remercions \'egalement, du fond du c\oe{}ur, Madame Fatima Zahra
+FAGROUD, notre encadrante p\'edagogique \`a l'EMSI, pour son suivi r\'egulier,
+ses conseils avis\'es et la bienveillance avec laquelle elle a accompagn\'e
+l'avancement de ce travail depuis le cadrage initial jusqu'\`a la r\'edaction
+de ce rapport.
+
+\medskip
+\noindent Notre reconnaissance va aussi \`a l'ensemble de l'\'equipe Maintenance
+d'APTIV Tanger, pour son accueil chaleureux, sa disponibilit\'e \`a r\'epondre
+\`a nos nombreuses questions sur le terrain et le partage sans r\'eserve de son
+expertise m\'etier, qui a \'et\'e essentielle \`a la bonne compr\'ehension des
+besoins de ce projet.
+
+\medskip
+\noindent Nous tenons \'egalement \`a remercier l'ensemble du corps professoral
+et administratif de l'EMSI pour la qualit\'e de la formation dispens\'ee
+durant ces quatre ann\'ees, qui nous a donn\'e les bases n\'ecessaires pour
+mener \`a bien ce projet dans de bonnes conditions.
+
+\medskip
+\noindent Enfin, que toute personne ayant, de pr\`es ou de loin, apport\'e son
+aide, ses encouragements ou simplement son soutien moral durant cette
+p\'eriode, trouve ici l'expression de notre sinc\`ere gratitude.
+
+\clearpage
+
+% ========================================================== liste des abreviations
+\chapter*{Liste des abr\'eviations}
+\addcontentsline{toc}{chapter}{Liste des abr\'eviations}
+\noindent\curverule[aptivorange!60]{4.5}
+\vspace{0.6cm}
+
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\textbf{API}      & Application Programming Interface (interface de programmation) \\
+\textbf{CRUD}     & Create, Read, Update, Delete (op\'erations de base sur les donn\'ees) \\
+\textbf{CSV}      & Comma-Separated Values (format de fichier tabulaire) \\
+\textbf{JWT}      & JSON Web Token (jeton d'authentification) \\
+\textbf{KPI}      & Key Performance Indicator (indicateur cl\'e de performance) \\
+\textbf{MTBF}     & Mean Time Between Failures (temps moyen entre pannes) \\
+\textbf{MTTR}     & Mean Time To Repair (temps moyen de r\'eparation) \\
+\textbf{ORM}      & Object-Relational Mapping (mapping objet-relationnel) \\
+\textbf{PFA}      & Projet de Fin d'Ann\'ee \\
+\textbf{RAG}      & Retrieval-Augmented Generation (g\'en\'eration augment\'ee par recherche) \\
+\textbf{REST}     & Representational State Transfer (style d'architecture d'API) \\
+\textbf{SGBD}     & Syst\`eme de Gestion de Base de Donn\'ees \\
+\textbf{SQL}      & Structured Query Language (langage de requ\^etes de bases de donn\'ees) \\
+\textbf{UML}      & Unified Modeling Language (langage de mod\'elisation unifi\'e) \\
+\textbf{XLSX}     & Format de classeur Microsoft Excel \\
+\end{tabularx}
+
+\clearpage
+
+% ==================================================================== sommaire
+{\hypersetup{linkcolor=ink}
+\tableofcontents}
+\clearpage
+{\hypersetup{linkcolor=ink}
+\listoffigures}
+\clearpage
+{\hypersetup{linkcolor=ink}
+\listoftables}
+\clearpage
+
+% ================================================================ pagination
+% La pagination du corps du rapport d\'ebute ici, \`a l'introduction (page 1),
+% conform\'ement au guide de r\'edaction.
+\pagestyle{fancy}
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% =============================================================== introduction
+\chapter*{Introduction g\'en\'erale}
+\addcontentsline{toc}{chapter}{Introduction g\'en\'erale}
+\markboth{Introduction g\'en\'erale}{}
+
+\noindent APTIV est un \'equipementier automobile mondial, sp\'ecialis\'e dans
+la conception et la fabrication de syst\`emes \'electriques et \'electroniques,
+de c\^ablages et de logiciels embarqu\'es pour l'industrie automobile. Son site
+de Tanger regroupe plusieurs lignes de production r\'eparties en projets
+(c\^ablage, assemblage, moulage, pyrofusion), chacune \'equip\'ee de machines
+dont l'arr\^et, m\^eme bref, se r\'epercute directement sur la cadence de
+production. Le d\'epartement Maintenance y assure le suivi de ces arr\^ets, le
+calcul des indicateurs de performance (disponibilit\'e, MTTR, MTBF) et, plus
+r\'ecemment, l'anticipation des pannes avant qu'elles ne surviennent.
+
+\medskip
+\noindent Avant ce stage, ce suivi reposait enti\`erement sur un classeur
+Excel partag\'e, aliment\'e manuellement par les techniciens et consolid\'e
+chaque semaine par le Responsable M\'ethode pour produire les indicateurs.
+Cette organisation ne permettait ni une visibilit\'e en temps r\'eel de
+l'\'etat des machines, ni une tra\c{c}abilit\'e fiable de l'historique des
+pannes, condition pourtant indispensable \`a toute d\'emarche de maintenance
+pr\'edictive. C'est dans ce contexte que s'inscrit notre stage~: concevoir et
+d\'evelopper une plateforme web qui num\'erise l'ensemble de ce processus, du
+d\'emarrage d'une intervention par un technicien jusqu'au calcul automatique
+des indicateurs et \`a la pr\'ediction des pannes \`a venir.
+
+\medskip
+\noindent L'enjeu de ce projet d\'epasse la simple num\'erisation d'un
+processus papier~: il s'agit de construire, \`a partir de donn\'ees jusque-l\`a
+dispers\'ees dans un fichier bureautique, une base structur\'ee suffisamment
+fiable pour servir de fondation \`a un module d'anticipation des pannes ---
+une capacit\'e qu'aucune feuille de calcul, aussi bien organis\'ee soit-elle,
+ne peut offrir. Cette exigence a orient\'e de nombreux choix de conception
+d\'ecrits dans ce rapport~: la rigueur de la validation des donn\'ees \`a
+l'import, la journalisation syst\'ematique des corrections, ou encore la
+s\'eparation entre un mod\`ele statistique simple, exploitable d\`es les
+premi\`eres semaines de collecte, et un mod\`ele d'apprentissage automatique
+plus performant mais gourmand en donn\'ees d'entra\^inement.
+
+\medskip
+\noindent Ce rapport est structur\'e en quatre chapitres. Le premier pr\'esente
+le cadre du projet~: l'entreprise d'accueil, l'\'etude de l'existant et la
+d\'emarche de d\'eveloppement adopt\'ee. Le second d\'etaille la
+sp\'ecification des besoins fonctionnels et non fonctionnels ainsi que les cas
+d'utilisation. Le troisi\`eme expose la conception du syst\`eme \`a travers les
+diagrammes UML et l'architecture retenue. Le quatri\`eme, enfin, pr\'esente
+l'environnement de r\'ealisation et les principales interfaces d\'evelopp\'ees.
+
+\clearpage
+
+
+% =====================================================================
+\chapter{Chapitre 1~: Pr\'esentation du cadre de projet}\label{ch:cadre}
+
+\section{Introduction}
+Ce chapitre situe le projet dans son contexte~: pr\'esentation de
+l'entreprise d'accueil, analyse de l'organisation actuelle du suivi de
+maintenance et de ses limites, puis pr\'esentation de la solution retenue et
+de la d\'emarche de d\'eveloppement suivie.
+
+\section{Pr\'esentation d'APTIV}
+
+\subsection{Le groupe APTIV}
+APTIV est un \'equipementier automobile mondial, pr\'esent dans plus de 44
+pays, sp\'ecialis\'e dans la conception et la fabrication de syst\`emes
+\'electriques et \'electroniques, de c\^ablages et de logiciels embarqu\'es
+pour l'industrie automobile. N\'e en 2017 de la scission de Delphi
+Technologies et de Delphi Automotive, le groupe compte aujourd'hui plus de
+150~000 employ\'es et sert l'ensemble des grands constructeurs automobiles
+mondiaux. Son activit\'e se structure autour de deux grands p\^oles~: les
+syst\`emes de c\^ablage et de distribution \'electrique (\emph{Signal and
+Power Solutions}) et les syst\`emes \'electroniques et logiciels embarqu\'es
+(\emph{Advanced Safety and User Experience}), ce dernier portant notamment les
+briques li\'ees \`a la conduite assist\'ee et \`a la connectivit\'e du
+v\'ehicule.
+
+\subsection{Le site d'APTIV Tanger}
+Le site d'APTIV \`a Tanger, implant\'e dans la zone franche, emploie
+plusieurs milliers de personnes r\'eparties sur des lignes de production
+organis\'ees par projet client~: c\^ablage HSCA et SRS, assemblage de
+connecteurs, moulage plastique, pyrofusion, entre autres. Chaque projet
+regroupe plusieurs lignes, elles-m\^emes compos\'ees de plusieurs postes ou
+machines~; l'arr\^et, m\^eme bref, d'un seul de ces \'equipements se
+r\'epercute directement sur la cadence de la ligne enti\`ere, ce qui explique
+l'importance strat\'egique accord\'ee au suivi de la maintenance.
+
+\subsection{Le d\'epartement Maintenance}
+Le stage s'est d\'eroul\'e au sein du d\'epartement Maintenance, dont la
+mission est d'assurer la disponibilit\'e des \'equipements de production~:
+intervention en cas de panne, suivi des indicateurs de performance et, depuis
+peu, anticipation des d\'efaillances. Le d\'epartement s'organise autour
+d'\'equipes de techniciens r\'epartis par \'equipe de poste (2x8 ou 3x8 selon
+les lignes), encadr\'es par des chefs d'\'equipe, et d'un Responsable
+M\'ethode charg\'e de la consolidation des indicateurs et de l'am\'elioration
+continue des processus de maintenance. C'est ce dernier r\^ole, occup\'e par
+notre encadrant professionnel, qui a port\'e le besoin \`a l'origine de ce
+projet.
+
+\subsection{Les acteurs du projet}
+Le projet a associ\'e, tout au long des sept semaines de stage, plusieurs
+acteurs aux r\^oles compl\'ementaires. Le tableau ci-dessous pr\'ecise la
+responsabilit\'e de chacun dans la conduite du projet.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Acteur} & \textbf{R\^ole dans le projet} \\
+\midrule
+Yassine SINIF (stagiaire) & Analyse des besoins aupr\`es du d\'epartement
+  Maintenance, conception (mod\'elisation UML, mod\`ele de donn\'ees,
+  architecture) et d\'eveloppement de l'ensemble de la plateforme --- back-end,
+  front-end, module pr\'edictif et assistant conversationnel --- ainsi que la
+  r\'edaction de la documentation et du pr\'esent rapport. \\
+Lahcen BOUHRAM, Encadrant professionnel (Responsable M\'ethode, APTIV Tanger)
+  & Formulation du besoin initial \`a partir des limites concr\`etes du suivi
+  Excel (section~1.3.2), validation fonctionnelle de chaque version livrable
+  \`a l'issue des it\'erations (section~1.4), et apport de l'expertise m\'etier
+  n\'ecessaire \`a l'interpr\'etation des premi\`eres pr\'edictions du module
+  de maintenance pr\'edictive. \\
+Fatima Zahra FAGROUD, Encadrante p\'edagogique (EMSI) & Suivi r\'egulier de
+  l'avancement du projet du point de vue m\'ethodologique, conseils sur le
+  cadrage et la structuration de la d\'emarche adopt\'ee, et accompagnement
+  \`a la r\'edaction de ce rapport, du cadrage initial jusqu'\`a sa version
+  finale. \\
+D\'epartement Maintenance (\'equipes de techniciens) & Description, en d\'ebut
+  de stage, du processus r\'eel de saisie d'une intervention et de ses
+  contraintes de terrain~; utilisateurs finaux du module de suivi des
+  interventions, dont les retours d'usage sur les premi\`eres versions
+  (ergonomie de la saisie mobile, champs jug\'es superflus) ont directement
+  influenc\'e les ajustements d'interface effectu\'es en cours de stage. \\
+Responsables de production & Destinataires des indicateurs de performance
+  (disponibilit\'e, MTTR, MTBF) produits par la plateforme~; leur usage
+  hebdomadaire du rapport, jusque-l\`a diffus\'e manuellement par le
+  Responsable M\'ethode (section~1.3.1), a servi de r\'ef\'erence pour
+  valider que les indicateurs calcul\'es automatiquement correspondaient bien
+  aux chiffres qu'ils exploitaient auparavant. \\
+\bottomrule
+\end{tabularx}
+\caption{Acteurs du projet et leur r\^ole}
+\end{table}
+
+\noindent Cette r\'epartition des r\^oles refl\`ete le format m\^eme du stage~:
+un stagiaire unique assurant l'ensemble du d\'eveloppement, appuy\'e par un
+encadrement professionnel proche du terrain --- essentiel \`a la validation
+d'un outil m\'etier --- et un encadrement p\'edagogique garantissant la
+rigueur m\'ethodologique et la qualit\'e du livrable acad\'emique final. La
+d\'emarche it\'erative pr\'esent\'ee en section~1.4 doit d'ailleurs beaucoup \`a
+cette proximit\'e~: la disponibilit\'e r\'eguli\`ere de l'encadrant
+professionnel, malgr\'e une activit\'e de production par ailleurs prenante, a
+rendu possibles les cr\'eneaux de d\'emonstration courts qui ont rythm\'e
+chaque fin d'it\'eration.
+
+\section{\'Etude de l'existant}
+L'\'etude de l'existant porte sur trois aspects~: le mode de fonctionnement
+actuel, ses limites, puis la solution envisag\'ee pour y rem\'edier.
+
+\subsection{Description de l'existant}
+Chaque panne constat\'ee sur une ligne est consign\'ee par un technicien dans
+un classeur Excel partag\'e (feuille \guillemotleft~GLOBAL~\guillemotright)~:
+machine concern\'ee, heure d'arr\^et, heure de fin de r\'eparation, type de
+panne, action corrective et pi\`eces utilis\'ees. Ce classeur, h\'eberg\'e sur
+un lecteur r\'eseau partag\'e, est ouvert simultan\'ement par plusieurs
+techniciens au cours d'une m\^eme journ\'ee~: chacun ajoute une ligne \`a la
+fin de la feuille au moment de la cl\^oture de son intervention, sans
+validation automatique du contenu saisi. Chaque semaine, le Responsable
+M\'ethode extrait ces donn\'ees pour calculer manuellement les indicateurs de
+performance (disponibilit\'e, MTTR, MTBF) par projet et par ligne, \`a l'aide
+de formules et de tableaux crois\'es dynamiques construits directement dans
+le classeur, puis diffuse un rapport aux responsables de production sous
+forme de document imprim\'e ou de capture d'\'ecran envoy\'ee par courriel.
+Cette consolidation hebdomadaire repr\'esente, selon les estimations du
+Responsable M\'ethode, environ une demi-journ\'ee de travail manuel \`a
+chaque fin de semaine.
+
+\subsection{Critique de l'existant}
+Cette organisation pr\'esente plusieurs limites concr\`etes, r\'esum\'ees
+dans le tableau ci-dessous avec leur cons\'equence op\'erationnelle directe.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Limite constat\'ee} & \textbf{Cons\'equence} \\
+\midrule
+Saisie libre, sans validation de format (dates, heures, orthographe des noms
+  de machines) & Erreurs qui se propagent silencieusement jusque dans les
+  indicateurs calcul\'es en fin de semaine, sans moyen simple de les
+  d\'etecter a posteriori. \\
+Absence de mise \`a jour en temps r\'eel & Un responsable de ligne ne
+  d\'ecouvre l'\'etat de sa ligne sur la semaine \'ecoul\'ee qu'apr\`es la
+  consolidation manuelle du vendredi, trop tard pour r\'eagir sur les
+  probl\`emes r\'ecurrents identifi\'es. \\
+Historique pr\'esent mais non exploit\'e par un outil d'analyse & Aucune
+  anticipation possible des pannes \`a venir, alors que certaines
+  d\'efaillances suivent des sch\'emas r\'ep\'etitifs identifiables sur
+  l'historique. \\
+Aucune tra\c{c}abilit\'e des modifications & Une correction post\'erieure
+  d'une ligne (erreur de saisie corrig\'ee plus tard) \'ecrase la valeur
+  pr\'ec\'edente sans laisser de trace, rendant tout audit impossible en cas
+  de d\'esaccord sur une donn\'ee. \\
+Acc\`es concurrent non g\'er\'e au fichier partag\'e & Risque de conflit
+  d'\'edition lorsque plusieurs techniciens cl\^oturent une intervention au
+  m\^eme moment, pouvant conduire \`a la perte d'une ligne saisie. \\
+\bottomrule
+\end{tabularx}
+\caption{Limites de l'organisation existante et leurs cons\'equences}
+\end{table}
+
+\subsection{Solution propos\'ee}
+Deux orientations \'etaient envisageables~: am\'eliorer le classeur existant
+(macros, validation de saisie), ou d\'evelopper une application d\'edi\'ee. La
+premi\`ere solution aurait limit\'e les gains \`a la fiabilit\'e de la
+saisie, sans r\'esoudre l'absence de visibilit\'e en temps r\'eel ni permettre
+l'exploitation de l'historique \`a des fins pr\'edictives~; elle aurait de
+plus conserv\'e le probl\`eme structurel d'un fichier unique ouvert par
+plusieurs personnes simultan\'ement, source r\'ecurrente de conflits
+d'\'edition. Nous avons donc retenu le d\'eveloppement d'une plateforme web
+d\'edi\'ee~: saisie guid\'ee des interventions par les techniciens, calcul
+automatique des indicateurs, et un module de pr\'ediction des pannes
+s'appuyant sur l'historique d\'esormais structur\'e en base de donn\'ees.
+
+\noindent Ce choix engageait n\'eanmoins un effort de d\'eveloppement plus
+cons\'equent qu'une simple am\'elioration du classeur existant, \`a r\'ealiser
+dans le d\'elai contraint d'un stage de sept semaines. Ce compromis a
+\'et\'e jug\'e acceptable par le Responsable M\'ethode au regard du gain
+attendu~: une fois la base de donn\'ees historique constitu\'ee, elle devient
+r\'eutilisable pour toute analyse future (audit qualit\'e, comparaison
+inter-sites), alors qu'un classeur am\'elior\'e resterait, par construction,
+limit\'e \`a l'usage pour lequel il a \'et\'e con\c{c}u.
+
+\section{Choix du mod\`ele de d\'eveloppement}
+Le projet a \'et\'e men\'e selon une d\'emarche it\'erative et
+incr\'ementale inspir\'ee de Scrum~: le p\'erim\`etre a \'et\'e d\'ecoup\'e en
+versions livrables successives (suivi des interventions et tableaux de bord
+dans une premi\`ere version, module de pr\'ediction des pannes et assistant
+conversationnel dans une seconde), chacune d\'emontr\'ee et valid\'ee avec le
+Responsable M\'ethode avant de passer \`a la suivante. Cette approche a permis
+d'ajuster les besoins au fil de l'eau plut\^ot que de figer une
+sp\'ecification compl\`ete avant tout d\'eveloppement, adapt\'ee \`a un stage
+o\`u le p\'erim\`etre exact du module pr\'edictif ne pouvait \^etre connu
+qu'apr\`es avoir observ\'e les donn\'ees r\'eellement disponibles.
+
+\noindent Concr\`etement, chaque it\'eration a suivi le m\^eme cycle court~:
+cadrage des fonctionnalit\'es de la version \`a partir des retours de
+l'it\'eration pr\'ec\'edente, d\'eveloppement, tests, puis d\'emonstration au
+Responsable M\'ethode dans les locaux du d\'epartement Maintenance. Ce format
+de d\'emonstration r\'eguli\`ere s'est r\'ev\'el\'e particuli\`erement utile
+pour le module pr\'edictif~: c'est en observant, avec le Responsable
+M\'ethode, les premi\`eres pr\'edictions produites sur des machines dont le
+comportement \'etait bien connu du terrain que plusieurs ajustements du
+mod\`ele --- notamment sur les variables les plus pertinentes \`a retenir ---
+ont pu \^etre identifi\'es, ce qu'une sp\'ecification \'ecrite en d\'ebut de
+stage n'aurait pas pu anticiper. La priorisation du p\'erim\`etre de chaque
+version a suivi une logique de valeur~: les fonctionnalit\'es dont
+l'absence bloquait totalement l'usage quotidien (saisie d'une intervention,
+consultation des indicateurs) ont \'et\'e livr\'ees avant celles qui
+l'enrichissent sans le conditionner (pr\'ediction, assistant conversationnel).
+
+\section{Planning pr\'evisionnel}
+Le stage s'est d\'eroul\'e du 1\textsuperscript{er} juillet au 21 ao\^ut 2026
+(sept semaines), organis\'ees comme suit~:
+
+\begin{table}[htbp]\centering
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Semaine(s)} & \textbf{Phase} & \textbf{Livrable} \\
+\midrule
+S1 & Analyse de l'existant, sp\'ecification des besoins & Cahier des charges \\
+S2 & Conception (UML, mod\`ele de donn\'ees, architecture) & Diagrammes de conception \\
+S3--S4 & R\'ealisation~: catalogue, authentification, suivi des interventions & Module de suivi op\'erationnel \\
+S5 & R\'ealisation~: tableaux de bord et indicateurs KPI & Module KPI \\
+S6 & R\'ealisation~: module de pr\'ediction des pannes & Module pr\'edictif (V1) \\
+S7 & R\'ealisation~: assistant conversationnel, imports/exports, sauvegardes~; tests, corrections et documentation & Fonctionnalit\'es compl\'ementaires, version finale et rapport \\
+\bottomrule
+\end{tabularx}
+\caption{Planning pr\'evisionnel}
+\end{table}
+
+\noindent Le diagramme de Gantt ci-dessous illustre le recouvrement partiel
+entre certaines phases~: la conception d\'ebute avant la fin compl\`ete de
+l'analyse, et les tests se poursuivent en continu au fil des versions
+livr\'ees plut\^ot que d'\^etre concentr\'es sur la seule derni\`ere semaine.
+
+\figslot{15-planning-gantt.png}{Diagramme de Gantt du planning pr\'evisionnel}{0.26}
+
+\section{Analyse des risques du projet}
+Un stage de sept semaines, avec un p\'erim\`etre incluant un module
+pr\'edictif dont la faisabilit\'e d\'ependait des donn\'ees r\'eellement
+disponibles, pr\'esentait plusieurs risques identifi\'es d\`es le cadrage
+initial. Le tableau ci-dessous les r\'esume, avec la strat\'egie de mitigation
+retenue pour chacun.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.3cm}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Risque} & \textbf{Gravit\'e} & \textbf{Mitigation retenue} \\
+\midrule
+Historique de pannes insuffisant pour entra\^iner un mod\`ele pr\'edictif
+  fiable & \'Elev\'ee & Adopter une approche hybride~: mod\`ele statistique
+  de fiabilit\'e (Weibull) exploitable d\`es les premi\`eres semaines de
+  donn\'ees, compl\'et\'e par un classifieur d'apprentissage automatique une
+  fois un volume suffisant atteint. \\
+Fichiers Excel r\'eels du site non conformes au format attendu (colonnes
+  renomm\'ees, feuilles suppl\'ementaires, lignes d'ent\^ete d\'ecal\'ees)
+  & \'Elev\'ee & D\'etection du format par signature binaire et recherche
+  tol\'erante de l'en-t\^ete plut\^ot qu'un mappage rigide de colonnes~;
+  validation ligne par ligne avec rapport d'erreurs plut\^ot que rejet en bloc
+  du fichier. \\
+D\'elai r\'eduit (sept semaines) pour couvrir suivi, KPI, pr\'ediction et
+  assistant conversationnel & Moyenne & D\'ecoupage en versions livrables
+  successives (m\'ethode it\'erative, section~1.4)~: le suivi op\'erationnel,
+  fonctionnalit\'e la plus critique, est livr\'e en premier et reste utilisable
+  ind\'ependamment des modules suivants. \\
+Disponibilit\'e limit\'ee des techniciens et du Responsable M\'ethode pour les
+  s\'eances de validation, en parall\`ele de leur activit\'e de production
+  & Moyenne & Cr\'eneaux de d\'emonstration courts (30~minutes) plan\'ifi\'es
+  en fin de chaque it\'eration, avec un prototype fonctionnel plut\^ot qu'une
+  simple maquette pour rendre les retours plus concrets. \\
+Perte de donn\'ees en cas de panne du serveur h\'ebergeant la base de
+  donn\'ees unique & Moyenne & Sauvegarde automatique quotidienne (section
+  4.4) avec conservation glissante des derni\`eres sauvegardes. \\
+\bottomrule
+\end{tabularx}
+\caption{Analyse des risques du projet et mitigations retenues}
+\end{table}
+
+\section{Conclusion}
+Ce chapitre a pr\'esent\'e APTIV, le fonctionnement actuel du suivi de
+maintenance et ses limites, la solution retenue, la d\'emarche de
+d\'eveloppement suivie ainsi que les principaux risques identifi\'es en d\'ebut
+de projet. Le chapitre suivant d\'etaille la sp\'ecification des besoins
+fonctionnels et non fonctionnels de la plateforme.
+
+
+% =====================================================================
+\chapter{Chapitre 2~: Sp\'ecification des besoins}\label{ch:besoins}
+
+\section{Introduction}
+Nous distinguons dans ce chapitre les besoins fonctionnels, qui r\'epondent
+directement aux attentes exprim\'ees par le d\'epartement Maintenance, des
+besoins non fonctionnels, qui concernent la qualit\'e de service attendue de
+l'application (performance, s\'ecurit\'e, ergonomie).
+
+\section{Sp\'ecification des besoins fonctionnels}
+Ce sont les fonctionnalit\'es indispensables auxquelles doit r\'epondre la
+plateforme.
+
+\subsection{Suivi des interventions de maintenance}
+\paragraph{D\'emarrer, c\'eder et cl\^oturer une intervention.}
+Un technicien s\'electionne la machine en panne, saisit l'heure d'arr\^et et
+d\'emarre le chronom\`etre de r\'eparation~; il peut c\'eder l'intervention \`a
+un coll\`egue en cours de r\'eparation, puis la cl\^oturer en renseignant le
+type de panne, la description du probl\`eme, l'action corrective et les
+pi\`eces consomm\'ees.
+\paragraph{Saisir une intervention pass\'ee.}
+Lorsqu'une panne a \'et\'e trait\'ee sans acc\`es imm\'ediat \`a un poste
+informatique (zone d'atelier sans r\'eseau, panne de tr\`es courte dur\'ee),
+le technicien doit pouvoir saisir r\'etroactivement l'intervention avec ses
+horaires r\'eels, plut\^ot que d'\^etre contraint \`a une saisie en temps
+r\'eel stricte.
+\paragraph{Consulter et corriger l'historique des interventions.}
+Toute intervention cl\^otur\'ee reste consultable et modifiable~; chaque
+correction est journalis\'ee (auteur, ancienne valeur, nouvelle valeur),
+avec filtrage de l'historique par machine, technicien, type de panne ou
+p\'eriode.
+
+\subsection{Pilotage par indicateurs de performance (KPI)}
+Calculer et afficher, par projet, par ligne ou par machine, les indicateurs
+de disponibilit\'e, de MTTR (temps moyen de r\'eparation) et de MTBF (temps
+moyen entre pannes), avec comparaison \`a des objectifs cibles d\'efinis par
+l'administrateur. Ces trois indicateurs sont calcul\'es selon les formules
+usuelles en gestion de maintenance~:
+
+\begin{align*}
+\text{MTTR} &= \frac{\sum \text{dur\'ees de r\'eparation}}{\text{nombre d'interventions}} \\
+\text{MTBF} &= \frac{\text{temps total de fonctionnement}}{\text{nombre de pannes}} \\
+\text{Disponibilit\'e} &= \frac{\text{MTBF}}{\text{MTBF} + \text{MTTR}}
+\end{align*}
+
+\noindent La plateforme doit \'egalement permettre de comparer ces
+indicateurs entre deux p\'eriodes (par exemple mois courant contre mois
+pr\'ec\'edent) et de faire ressortir, par un diagramme de Pareto, les types de
+panne responsables de la plus grande part du temps d'arr\^et cumul\'e.
+
+\subsection{Gestion du catalogue des \'equipements}
+Cr\'eer, modifier et organiser la hi\'erarchie Projet~\textrightarrow~Ligne
+\textrightarrow~\'Equipement, ainsi que les types de panne utilis\'es pour
+cat\'egoriser les interventions. Un \'equipement retir\'e du service doit
+pouvoir \^etre marqu\'e comme tel plut\^ot que supprim\'e, afin de conserver
+l'historique des interventions qui lui sont rattach\'ees.
+
+\subsection{Pr\'ediction des pannes}
+Estimer, pour chaque machine, une probabilit\'e de panne \`a horizon
+configurable \`a partir de son historique d'interventions, et classer les
+machines par niveau de risque (rouge / orange / vert). Le score doit rester
+interpr\'etable~: l'administrateur doit pouvoir consulter, pour chaque
+machine, les facteurs explicatifs qui ont contribu\'e au niveau de risque
+affich\'e plut\^ot qu'un simple nombre sans justification.
+
+\subsection{Assistance \`a l'analyse par intelligence artificielle}
+Permettre \`a l'administrateur d'interroger en langage naturel l'historique
+des interventions (causes r\'ecurrentes, comparaison de p\'eriodes) et
+d'obtenir une r\'eponse appuy\'ee sur les donn\'ees r\'eelles de la
+plateforme. Chaque r\'eponse doit rester tra\c{c}able~: l'administrateur peut
+consulter la suite d'op\'erations (appels d'outils) qui a produit la
+r\'eponse, afin de v\'erifier qu'elle s'appuie effectivement sur des donn\'ees
+r\'eelles et non sur une extrapolation du mod\`ele de langage.
+
+\subsection{Import et export des donn\'ees}
+Importer un classeur Excel ou un fichier CSV existant (catalogue et
+historique des pannes) en tol\'erant les variations de mise en forme des
+fichiers r\'eels du site, et exporter les interventions ou les indicateurs
+vers Excel. L'import doit rester utilisable m\^eme lorsque le fichier fourni
+contient des erreurs~: les lignes valides doivent \^etre int\'egr\'ees et les
+lignes rejet\'ees signal\'ees individuellement, sans que l'ensemble du fichier
+soit refus\'e pour quelques lignes probl\'ematiques.
+
+\subsection{Gestion des comptes utilisateurs}
+Cr\'eer, activer, d\'esactiver les comptes techniciens et administrateurs et
+g\'erer leurs droits d'acc\`es.
+
+\subsection{Sauvegarde et restauration des donn\'ees}
+Permettre \`a l'administrateur de d\'eclencher une sauvegarde compl\`ete de la
+base de donn\'ees \`a tout moment, de consulter l'historique des sauvegardes
+automatiques quotidiennes, de t\'el\'echarger une sauvegarde donn\'ee et de la
+restaurer en cas de besoin, afin de garantir la continuit\'e du suivi en cas
+d'incident sur le serveur.
+
+\subsection{R\`egles de gestion}
+Au-del\`a des fonctionnalit\'es d\'ecrites ci-dessus, la plateforme applique un
+ensemble de r\`egles de gestion qui contraignent le comportement du syst\`eme
+ind\'ependamment de l'\'ecran utilis\'e~: certaines proviennent directement des
+pratiques du d\'epartement Maintenance, d'autres ont \'et\'e ajout\'ees pour
+garantir la coh\'erence des donn\'ees une fois celles-ci centralis\'ees en base,
+l\`a o\`u un classeur Excel tol\'erait l'incoh\'erence sans la signaler. Le
+tableau ci-dessous les r\'ecapitule, avec la justification retenue pour chacune.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.1cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{R\`egle de gestion} & \textbf{Justification} \\
+\midrule
+Une machine ne peut faire l'objet que d'une seule intervention au statut
+  \guillemotleft~en cours\guillemotright{} \`a la fois. & Deux interventions
+  simultan\'ees sur la m\^eme machine dupliqueraient le temps d'arr\^et dans
+  le calcul du MTTR et rendraient ambigu\"e la question de savoir laquelle des
+  deux d\'ecrit r\'eellement la panne en cours. \\
+Une intervention cl\^otur\'ee ne peut \^etre rouverte~; seule une correction
+  de ses champs reste possible, et elle est alors journalis\'ee. & La
+  r\'eouverture romprait le calcul d\'ej\`a effectu\'e des dur\'ees d'arr\^et
+  et de r\'eparation~; une correction trac\'ee pr\'eserve \`a la fois la
+  souplesse (erreur de saisie corrigible) et l'auditabilit\'e exig\'ee par le
+  besoin de tra\c{c}abilit\'e (section~2.3). \\
+Le champ type de panne est obligatoire \`a la cl\^oture d'une intervention. &
+  C'est la variable utilis\'ee pour le diagramme de Pareto et pour le
+  classement des modes de d\'efaillance~; une intervention cl\^otur\'ee sans
+  type de panne serait invisible dans ces deux analyses. \\
+Le nom d'une machine doit \^etre unique au sein d'une m\^eme ligne, de m\^eme
+  que le nom d'un projet dans l'ensemble du catalogue. & \'Evite la
+  cr\'eation accidentelle de doublons lors de la saisie manuelle ou de
+  l'import d'un fichier, qui fausseraient le regroupement des interventions
+  par machine. \\
+La cession d'une intervention (changement de technicien actif) ne cr\'ee pas
+  une nouvelle intervention~: elle met \`a jour le champ
+  \texttt{active\_technician\_id} sur l'intervention existante. &
+  Pr\'eserve la continuit\'e du chronom\'etrage de r\'eparation \`a travers un
+  changement d'\'equipe (2x8, 3x8), conform\'ement au diagramme
+  d'\'etats-transitions de la section~3.2.2. \\
+Un compte d\'esactiv\'e conserve son historique d'interventions mais ne peut
+  plus s'authentifier ni en d\'emarrer de nouvelles. & Le d\'epart d'un
+  technicien ne doit pas faire dispara\^itre les interventions qu'il a
+  trait\'ees~; seul l'acc\`es futur au syst\`eme est r\'evoqu\'e. \\
+Un fichier import\'e n'est jamais rejet\'e en bloc~: chaque ligne est valid\'ee
+  et int\'egr\'ee ind\'ependamment des autres. & Un fichier r\'eel du site
+  contient presque toujours quelques lignes probl\'ematiques (section~4.3)~;
+  bloquer l'import entier p\'enaliserait les centaines de lignes valides pour
+  quelques erreurs isol\'ees. \\
+Une machine ne peut \^etre retir\'ee du catalogue (statut \emph{retired})
+  tant qu'une intervention est en cours sur elle. & Une machine retir\'ee
+  n'appara\^it plus dans les listes de s\'election des techniciens~; la
+  retirer en cours d'intervention laisserait cette derni\`ere orpheline d'un
+  \'equipement actif. \\
+Les cibles de KPI (disponibilit\'e, MTTR, MTBF) sont d\'efinies au plus par
+  p\'erim\`etre (projet, ligne ou machine), jamais en double pour un m\^eme
+  p\'erim\`etre. & \'Evite toute ambigu\"it\'e sur la cible \`a afficher
+  lorsqu'un tableau de bord compare l'indicateur r\'eel \`a l'objectif fix\'e
+  par l'administrateur. \\
+Une pr\'ediction persist\'ee reste associ\'ee \`a la version du mod\`ele qui
+  l'a produite et n'est jamais recalcul\'ee r\'etroactivement. & Garantit que
+  l'historique des pr\'edictions refl\`ete fid\`element ce que chaque version
+  du mod\`ele a effectivement produit \`a l'\'epoque, condition n\'ecessaire
+  au backtesting par origine glissante d\'ecrit en section~3.4. \\
+\bottomrule
+\end{tabularx}
+\caption{R\`egles de gestion appliqu\'ees par la plateforme}
+\end{table}
+
+\noindent Ces r\`egles sont appliqu\'ees c\^ot\'e serveur, sur chaque point
+d'entr\'ee concern\'e de l'API, et non uniquement dans l'interface~: un
+contr\^ole effectu\'e seulement c\^ot\'e client pourrait \^etre contourn\'e par
+un appel direct \`a l'API, ce qui compromettrait l'int\'egrit\'e des donn\'ees
+que ces r\`egles ont pr\'ecis\'ement pour objet de garantir.
+
+\subsection{Contraintes du projet}
+Au-del\`a des risques identifi\'es au chapitre~1 --- qui portent sur ce qui
+pourrait compromettre la r\'eussite du stage --- le projet s'inscrivait dans
+un ensemble de contraintes fixes, impos\'ees par le contexte industriel et le
+format du stage, ind\'ependantes de toute d\'ecision de conception. Le
+tableau ci-dessous les recense, avec leur justification et leur incidence
+sur les choix retenus.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Contrainte} & \textbf{Justification et incidence} \\
+\midrule
+Budget nul en licences logicielles & Un stage n'engage aucun budget
+  d'acquisition~; l'ensemble de la cha\^ine technique
+  --- FastAPI, PostgreSQL, React, Docker --- devait donc reposer
+  exclusivement sur des outils open-source ou gratuits, sans service
+  infog\'er\'e payant ni biblioth\`eque sous licence commerciale, y compris
+  pour le module de pr\'ediction (scikit-learn) et l'h\'ebergement
+  (auto-h\'ebergement sur un serveur du site plut\^ot qu'un service cloud
+  facturé \`a l'usage). \\
+Confidentialit\'e des donn\'ees de production & L'historique des pannes et
+  des indicateurs de performance rel\`eve de donn\'ees industrielles
+  internes~; elles ne pouvaient transiter par un service tiers externe non
+  ma\^itris\'e par le site. Cette contrainte a directement motiv\'e le choix
+  d'un d\'eploiement auto-h\'eberg\'e sur le r\'eseau local plut\^ot qu'un
+  service cloud public, et impose que l'assistant
+  conversationnel transmette au mod\`ele de langage externe
+  uniquement les r\'esultats agr\'eg\'es n\'ecessaires \`a la r\'eponse, jamais
+  un acc\`es direct \`a la base de donn\'ees compl\`ete. \\
+Continuit\'e de service en cas de panne serveur & Le suivi papier de secours,
+  utilis\'e ponctuellement par les \'equipes avant ce projet, doit rester
+  possible en cas d'indisponibilit\'e totale du serveur applicatif~: la
+  plateforme ne devait donc pas rendre ce recours impossible en modifiant les
+  pratiques de terrain au point de les rendre irr\'eversibles. Cette
+  contrainte rejoint le besoin de sauvegarde et de restauration~: une panne
+  prolong\'ee doit rester r\'ecup\'erable sans perte d'historique, la reprise
+  de saisie papier n'\'etant qu'un palliatif temporaire en attendant le
+  r\'etablissement du service. \\
+Compatibilit\'e avec les postes existants du site & Les postes informatiques
+  d\'ej\`a d\'eploy\'es en atelier ne pouvaient recevoir l'installation d'un
+  logiciel lourd suppl\'ementaire, pour des raisons de gestion de parc
+  standardis\'ee par le service informatique du site. La plateforme devait
+  donc rester accessible par simple navigateur web, sans client lourd \`a
+  installer ni droit d'administration local requis --- contrainte
+  directement satisfaite par le choix d'une interface web (React)
+  plut\^ot qu'une application de bureau native. \\
+\bottomrule
+\end{tabularx}
+\caption{Contraintes du projet et leur incidence sur les choix retenus}
+\end{table}
+
+\noindent Ces contraintes, contrairement aux risques du chapitre~1,
+n'appelaient pas de strat\'egie de mitigation~: elles ont
+\'et\'e int\'egr\'ees d\`es le cadrage initial comme des donn\'ees fixes du
+probl\`eme, au m\^eme titre que le d\'elai de sept semaines du stage.
+
+\section{Sp\'ecification des besoins non fonctionnels}
+Ce sont les exigences de qualit\'e de service attendues de la plateforme,
+ind\'ependamment des fonctionnalit\'es elles-m\^emes. Elles ont \'et\'e
+discut\'ees avec le Responsable M\'ethode au d\'emarrage du projet, \`a
+partir des limites concr\`etes de l'organisation existante identifi\'ees en
+section~1.3.2, et sont d\'etaill\'ees ci-dessous.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}p{2.9cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Crit\`ere} & \textbf{Exigence} \\
+\midrule
+Performance & Temps de r\'eponse inf\'erieur \`a 500~ms pour les
+  consultations courantes (tableau de bord, liste des interventions), y
+  compris lorsque l'historique d\'epasse plusieurs milliers d'interventions. \\
+S\'ecurit\'e & Authentification par jeton JWT \`a dur\'ee de validit\'e
+  limit\'ee, mots de passe stock\'es hach\'es (bcrypt, sal\'es
+  individuellement), contr\^ole d'acc\`es selon le r\^ole (technicien /
+  administrateur) v\'erifi\'e c\^ot\'e serveur sur chaque point d'entr\'ee. \\
+Ergonomie & Interface exploitable sur poste fixe comme sur mobile, pens\'ee
+  pour une saisie rapide par un technicien en atelier (peu de champs
+  obligatoires, valeurs par d\'efaut intelligentes, grands boutons tactiles). \\
+Disponibilit\'e & Sauvegarde quotidienne automatique de la base de
+  donn\'ees, ind\'ependante du cycle de vie du conteneur applicatif, avec
+  possibilit\'e de restauration sans intervention technique lourde. \\
+Tra\c{c}abilit\'e & Toute correction apport\'ee \`a une intervention d\'ej\`a
+  cl\^otur\'ee est journalis\'ee (auteur, horodatage, ancienne et nouvelle
+  valeur), consultable depuis l'interface. \\
+Maintenabilit\'e & Code back-end typ\'e et valid\'e (Pydantic), migrations de
+  sch\'ema vers\'ees (Alembic), suite de tests automatis\'ee ex\'ecut\'ee \`a
+  chaque changement significatif. \\
+Portabilit\'e & D\'eploiement enti\`erement conteneuris\'e (Docker Compose),
+  reproductible sur tout serveur Linux sans d\'ependance \`a un fournisseur
+  cloud particulier. \\
+\bottomrule
+\end{tabularx}
+\caption{Besoins non fonctionnels retenus pour la plateforme}
+\end{table}
+
+\section{Pr\'esentation des cas d'utilisation}
+
+\subsection{Pr\'esentation des acteurs}
+Deux acteurs interagissent avec la plateforme. Le \textbf{Technicien}
+intervient sur le terrain~: il d\'emarre, c\`ede et cl\^oture les
+interventions de r\'eparation sur les machines dont il a la charge. Il
+consulte \'egalement, sur son propre p\'erim\`etre, l'historique des
+interventions qu'il a trait\'ees. L'\textbf{Administrateur} --- le
+Responsable M\'ethode et les responsables de production --- h\'erite de tous
+les cas d'utilisation du Technicien et dispose en plus des fonctions de
+pilotage~: gestion du catalogue, consultation des indicateurs et des
+pr\'edictions, import/export des donn\'ees, gestion des comptes et des
+sauvegardes. Cette relation d'h\'eritage, plut\^ot qu'une s\'eparation stricte
+des deux r\^oles, refl\`ete la r\'ealit\'e du terrain~: le Responsable
+M\'ethode intervient occasionnellement lui-m\^eme sur une machine et doit
+donc disposer des m\^emes actions qu'un technicien, en plus de ses
+pr\'erogatives de pilotage.
+
+\subsection{Description des cas d'utilisation}
+Le cas d'utilisation le plus structurant de la plateforme --- le
+d\'eroulement complet d'une intervention par un technicien --- est
+d\'etaill\'e ci-dessous.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\itshape}p{3.1cm}>{\itshape\raggedright\arraybackslash}X@{}}
+\toprule
+Cas n\textdegree & 1 \\
+Acteur(s) & Technicien \\
+Objectif & Signaler l'arr\^et d'une machine et d\'emarrer le
+  chronom\'etrage de sa r\'eparation. \\
+Pr\'e-condition(s) & Le technicien est authentifi\'e~; la machine ne fait
+  l'objet d'aucune intervention d\'ej\`a en cours. \\
+Post-condition(s) & Une intervention est cr\'e\'ee avec le statut
+  \guillemotleft~en cours\guillemotright{} et un chronom\`etre de
+  r\'eparation actif. \\
+Sc\'enario nominal & 1.~Le technicien s\'electionne la ligne puis la machine
+  en panne. 2.~Il saisit l'heure d'arr\^et. 3.~Il d\'emarre la r\'eparation.
+  4.~Le syst\`eme cr\'ee l'intervention et d\'emarre le chronom\`etre. \\
+Sc\'enario alternatif & Si une intervention est d\'ej\`a en cours sur la
+  machine s\'electionn\'ee, le syst\`eme refuse la cr\'eation et invite le
+  technicien \`a reprendre l'intervention existante. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \guillemotleft~D\'emarrer une intervention\guillemotright{} pour l'acteur Technicien}
+\end{table}
+
+\noindent Trois autres cas d'utilisation, jug\'es suffisamment structurants
+pour justifier une description d\'etaill\'ee, sont pr\'esent\'es ci-dessous~:
+la cl\^oture d'une intervention, l'import d'un fichier de donn\'ees et la
+consultation des pr\'edictions de pannes.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\itshape}p{3.1cm}>{\itshape\raggedright\arraybackslash}X@{}}
+\toprule
+Cas n\textdegree & 2 \\
+Acteur(s) & Technicien \\
+Objectif & Cl\^oturer une intervention en cours en renseignant le
+  diagnostic. \\
+Pr\'e-condition(s) & Une intervention est en cours sur la machine, avec le
+  technicien courant comme technicien actif. \\
+Post-condition(s) & L'intervention passe au statut \guillemotleft~termin\'ee
+  \guillemotright{}~; l'heure de fin et les dur\'ees (arr\^et, r\'eparation)
+  sont calcul\'ees automatiquement. \\
+Sc\'enario nominal & 1.~Le technicien s\'electionne le type de panne et
+  d\'ecrit le probl\`eme rencontr\'e. 2.~Il renseigne l'action corrective et
+  les pi\`eces consomm\'ees, le cas \'ech\'eant. 3.~Il confirme la cl\^oture.
+  4.~Le syst\`eme enregistre l'heure de fin, calcule les dur\'ees et passe
+  l'intervention au statut \guillemotleft~termin\'ee\guillemotright. \\
+Sc\'enario alternatif & Si le champ type de panne est laiss\'e vide, le
+  syst\`eme refuse la cl\^oture et signale le champ manquant sans perdre la
+  saisie d\'ej\`a effectu\'ee. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \guillemotleft~Cl\^oturer une intervention\guillemotright{} pour l'acteur Technicien}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\itshape}p{3.1cm}>{\itshape\raggedright\arraybackslash}X@{}}
+\toprule
+Cas n\textdegree & 3 \\
+Acteur(s) & Administrateur \\
+Objectif & Importer un fichier de catalogue ou d'historique des pannes
+  (Excel ou CSV) issu du site. \\
+Pr\'e-condition(s) & L'administrateur est authentifi\'e et dispose d'un
+  fichier \`a importer. \\
+Post-condition(s) & Les lignes valides du fichier sont int\'egr\'ees
+  (cr\'eation ou mise \`a jour) et un rapport d\'etaille les lignes
+  rejet\'ees. \\
+Sc\'enario nominal & 1.~L'administrateur d\'epose le fichier. 2.~Le
+  syst\`eme d\'etecte le format et localise l'en-t\^ete de chaque feuille.
+  3.~Chaque feuille est class\'ee catalogue ou historique. 4.~Chaque ligne est
+  valid\'ee et int\'egr\'ee. 5.~Un rapport de synth\`ese (lignes import\'ees,
+  ignor\'ees, rejet\'ees) est affich\'e. \\
+Sc\'enario alternatif & Si aucun en-t\^ete reconnu n'est trouv\'e dans une
+  feuille, celle-ci est ignor\'ee et signal\'ee comme telle, sans bloquer
+  l'import des autres feuilles du m\^eme fichier. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \guillemotleft~Importer un fichier\guillemotright{} pour l'acteur Administrateur}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\itshape}p{3.1cm}>{\itshape\raggedright\arraybackslash}X@{}}
+\toprule
+Cas n\textdegree & 4 \\
+Acteur(s) & Administrateur \\
+Objectif & Consulter le classement des machines par niveau de risque de
+  panne pr\'edit. \\
+Pr\'e-condition(s) & L'administrateur est authentifi\'e~; un mod\`ele
+  pr\'edictif a d\'ej\`a \'et\'e entra\^in\'e sur l'historique disponible. \\
+Post-condition(s) & Aucune (consultation seule). \\
+Sc\'enario nominal & 1.~L'administrateur ouvre la page des pr\'edictions.
+  2.~Le syst\`eme affiche la liste des machines tri\'ees par probabilit\'e de
+  panne d\'ecroissante, avec leur bande de risque. 3.~L'administrateur
+  s\'electionne une machine pour consulter les facteurs explicatifs de son
+  score. \\
+Sc\'enario alternatif & Si aucune pr\'ediction n'est disponible pour une
+  machine (historique insuffisant), celle-ci est signal\'ee comme
+  \guillemotleft~non \'evaluable\guillemotright{} plut\^ot que masqu\'ee
+  silencieusement. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \guillemotleft~Consulter les pr\'edictions\guillemotright{} pour l'acteur Administrateur}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\itshape}p{3.1cm}>{\itshape\raggedright\arraybackslash}X@{}}
+\toprule
+Cas n\textdegree & 5 \\
+Acteur(s) & Administrateur \\
+Objectif & Interroger l'assistant conversationnel en langage naturel sur
+  l'historique des interventions. \\
+Pr\'e-condition(s) & L'administrateur est authentifi\'e. \\
+Post-condition(s) & Aucune (consultation seule)~; la question et la r\'eponse
+  restent consultables dans l'historique de conversation de l'administrateur. \\
+Sc\'enario nominal & 1.~L'administrateur formule une question en langage
+  naturel (par exemple~: \guillemotleft~quelles sont les trois causes de
+  panne les plus fr\'equentes sur la ligne HSCA~2 ce trimestre~?\guillemotright).
+  2.~L'assistant d\'etermine les outils \`a appeler pour r\'epondre. 3.~Les
+  outils interrogent la base de donn\'ees. 4.~L'assistant r\'edige une
+  r\'eponse appuy\'ee sur les r\'esultats obtenus. 5.~L'administrateur
+  consulte, s'il le souhaite, la trace des outils appel\'es. \\
+Sc\'enario alternatif & Si la question ne peut trouver de r\'eponse dans les
+  donn\'ees de la plateforme (par exemple une question hors p\'erim\`etre),
+  l'assistant l'indique explicitement plut\^ot que de produire une r\'eponse
+  non v\'erifi\'ee. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \guillemotleft~Interroger l'assistant IA\guillemotright{} pour l'acteur Administrateur}
+\end{table}
+
+\subsection{Diagramme des cas d'utilisation global}
+Les figures suivantes pr\'esentent le diagramme de cas d'utilisation global,
+respectivement pour le p\'erim\`etre du Technicien et pour celui, plus
+\'etendu, de l'Administrateur.
+
+\figslot{06-usecase-technicien.png}{Diagramme de cas d'utilisation --- p\'erim\`etre Technicien}{0.42}
+\figslot{07-usecase-administrateur.png}{Diagramme de cas d'utilisation --- p\'erim\`etre Administrateur}{0.46}
+
+
+% =====================================================================
+\chapter{Chapitre 3~: Conception du syst\`eme}\label{ch:conception}
+
+\section{Introduction}
+Nous mod\'elisons dans ce chapitre le syst\`eme d'un point de vue dynamique
+--- comment les objets collaborent dans le temps --- puis statique, avant de
+pr\'esenter l'architecture logicielle et mat\'erielle retenue.
+
+\section{Mod\'elisation dynamique}
+
+\subsection{Diagrammes de s\'equences}
+Tous les diagrammes de s\'equences ci-apr\`es sont mod\'elis\'es en
+\guillemotleft~bo\^ite blanche\guillemotright{}~: ils d\'etaillent les
+\'echanges entre l'interface, l'API et la base de donn\'ees plut\^ot que de se
+limiter \`a un dialogue acteur/syst\`eme, afin de rendre visibles les
+d\'ecisions prises c\^ot\'e serveur (par exemple le refus de d\'emarrer une
+seconde intervention sur une machine d\'ej\`a en panne).
+
+\figslot{02-sequence-authentification.png}{Diagramme de s\'equences \guillemotleft~Authentification\guillemotright}{0.34}
+
+Le second sc\'enario d\'etaill\'e est le cas d'utilisation central de la
+plateforme~: la saisie compl\`ete d'une intervention par un technicien, de la
+s\'election de la machine jusqu'\`a la cl\^oture avec calcul automatique des
+dur\'ees.
+
+\figslot{09-sequence-boite-blanche.png}{Diagramme de s\'equences \guillemotleft~Enregistrer une intervention\guillemotright{} (bo\^ite blanche)}{0.50}
+
+\noindent Un troisi\`eme sc\'enario, la cession d'une intervention entre deux
+techniciens lors d'un changement d'\'equipe, illustre le r\^ole du champ
+\texttt{active\_technician\_id}~: l'intervention reste au statut \emph{en
+cours} pendant toute la p\'eriode de transition, seul le technicien actif
+change, ce qui \'evite de cr\'eer une nouvelle intervention et de perdre la
+continuit\'e du chronom\'etrage.
+
+\figslot{14-sequence-cession.png}{Diagramme de s\'equences \guillemotleft~C\'eder une intervention\guillemotright}{0.44}
+
+Les diagrammes de collaboration ne sont pas reproduits s\'epar\'ement~: pour
+les deux sc\'enarios ci-dessus, ils montreraient les m\^emes objets et les
+m\^emes \'echanges que les diagrammes de s\'equences, seule la mise en page
+diff\'erant (spatiale plut\^ot que temporelle).
+
+\subsection{Diagramme d'\'etats-transitions}
+Une intervention poss\`ede deux \'etats~: \emph{en cours} (\texttt{in\_progress})
+d\`es sa cr\'eation par le technicien, puis \emph{termin\'ee}
+(\texttt{finished}) une fois la cl\^oture confirm\'ee et les dur\'ees
+calcul\'ees. La transition est irr\'eversible~: une intervention cl\^otur\'ee
+ne peut \^etre rouverte, seule une correction de ses champs reste possible et
+elle est alors journalis\'ee dans la piste d'audit. \`A l'int\'erieur m\^eme de
+l'\'etat \emph{en cours}, le champ \texttt{active\_technician\_id} distingue
+une intervention effectivement prise en charge par un technicien (valeur non
+nulle) d'une intervention c\'ed\'ee et en attente de reprise par un
+coll\`egue (valeur nulle)~: cette nuance, invisible dans un diagramme
+d'\'etats \`a deux \'etats seulement, est d\'etaill\'ee dans la figure
+ci-dessous.
+
+\figslot{13-etats-intervention.png}{Diagramme d'\'etats-transitions --- cycle de vie d'une intervention}{0.20}
+
+\subsection{Diagramme d'activit\'e --- cycle de vie complet d'une intervention}
+Le diagramme d'\'etats-transitions ci-dessus d\'ecrit les \'etats
+que peut prendre une intervention~; il ne montre en revanche pas
+l'encha\^inement des actions --- humaines et syst\`eme --- qui produisent ces
+transitions, ni la branche de cession entre techniciens qui s'ins\`ere \`a
+l'int\'erieur m\^eme de l'\'etat \emph{en cours}. Le d\'eroulement complet,
+depuis la constatation de la panne jusqu'\`a la cl\^oture, se pr\'esente comme
+suit~:
+
+\begin{enumerate}
+  \item \textbf{Constat de l'arr\^et.} Un technicien constate l'arr\^et d'une
+    machine sur sa ligne et ouvre l'application, depuis un poste fixe ou son
+    t\'el\'ephone.
+  \item \textbf{S\'election de la machine.} Il s\'electionne le projet, la
+    ligne puis la machine concern\'ee dans la hi\'erarchie du catalogue. Le
+    syst\`eme v\'erifie \`a cet instant qu'aucune intervention n'est d\'ej\`a
+    \emph{en cours} sur cette machine (r\`egle de gestion, section~2.2)~; en
+    cas de conflit, la cr\'eation est refus\'ee et le technicien est
+    redirig\'e vers l'intervention existante plut\^ot que d'en cr\'eer une
+    seconde.
+  \item \textbf{D\'emarrage du chronom\'etrage.} L'heure d'arr\^et est
+    saisie --- l'heure courante par d\'efaut, modifiable pour une saisie
+    r\'etroactive --- et l'intervention est cr\'e\'ee au
+    statut \emph{en cours}, avec le technicien courant comme technicien
+    actif. Le chronom\`etre de r\'eparation d\'emarre \`a cet instant.
+  \item \textbf{Diagnostic et r\'eparation.} Le technicien proc\`ede \`a la
+    r\'eparation. Cette \'etape peut se prolonger au-del\`a d'un changement
+    d'\'equipe (2x8 ou 3x8)~: c'est ici que s'ins\`ere la
+    branche de cession.
+  \begin{enumerate}
+    \item[4a.] \textbf{Branche de cession.} Si le technicien actif doit
+      quitter son poste avant la fin de la r\'eparation, il c\`ede
+      l'intervention \`a un coll\`egue de l'\'equipe montante. Le syst\`eme met
+      \`a jour le champ \texttt{active\_technician\_id} sur l'intervention
+      existante --- elle reste au statut \emph{en cours}, aucune nouvelle
+      intervention n'est cr\'e\'ee --- et enregistre un nouveau segment de
+      prise en charge (\texttt{InterventionSegment}). Le
+      chronom\`etre de r\'eparation n'est jamais interrompu~: seule la
+      personne responsable de la suite change, ce qui pr\'eserve
+      l'exactitude du temps de r\'eparation total \`a la cl\^oture. Cette
+      branche peut se r\'ep\'eter autant de fois que n\'ecessaire tant que
+      l'intervention reste ouverte.
+  \end{enumerate}
+  \item \textbf{Saisie du diagnostic de cl\^oture.} Une fois la r\'eparation
+    achev\'ee, le technicien alors actif renseigne le type de panne (champ
+    obligatoire), une description du
+    probl\`eme rencontr\'e, l'action corrective effectu\'ee et, le cas
+    \'ech\'eant, les pi\`eces consomm\'ees.
+  \item \textbf{Validation de la cl\^oture.} Le syst\`eme v\'erifie que les
+    champs obligatoires sont renseign\'es. En cas de champ manquant --- le
+    plus souvent le type de panne --- la cl\^oture est refus\'ee et le champ
+    en cause est signal\'e, sans perte de la saisie d\'ej\`a effectu\'ee~; le
+    technicien peut alors compl\'eter le formulaire et soumettre \`a nouveau.
+  \item \textbf{Cl\^oture effective.} La validation r\'eussit~: l'heure de fin
+    est enregistr\'ee, les dur\'ees d'arr\^et et de r\'eparation sont
+    calcul\'ees automatiquement \`a partir des horodatages successifs
+    (y compris \`a travers d'\'eventuelles cessions), et l'intervention passe
+    au statut \emph{termin\'ee}. Cette transition est irr\'eversible, comme
+    d\'ecrit ci-dessus.
+  \item \textbf{Disponibilit\'e imm\'ediate des indicateurs.} D\`es la
+    cl\^oture, l'intervention est prise en compte dans le calcul des
+    indicateurs de performance (MTTR, MTBF, disponibilit\'e) et devient une
+    entr\'ee exploitable par le module de pr\'ediction des pannes lors du
+    prochain recalcul des variables par machine~; aucune action manuelle de
+    consolidation, contrairement au classeur Excel historique, n'est
+    n\'ecessaire pour que cette mise \`a jour se propage.
+\end{enumerate}
+
+\noindent Ce d\'eroulement met en \'evidence un choix de conception
+d\'ej\`a justifi\'e en section~3.3~: la s\'eparation entre
+\texttt{Intervention} et \texttt{InterventionSegment} est ce qui permet \`a la
+branche de cession (\'etape~4a) de s'ins\'erer sans jamais dupliquer
+l'intervention ni interrompre son chronom\'etrage, contrairement \`a ce
+qu'aurait produit une mod\'elisation o\`u chaque changement de technicien
+aurait cr\'e\'e un nouvel enregistrement.
+
+\subsection{Diagramme d'activit\'e --- import des donn\'ees}
+Le flux d'import d'un classeur Excel illustre bien l'aspect \guillemotleft~
+activit\'e\guillemotright{} du syst\`eme~: le fichier est d\'epos\'e, son
+format est d\'etect\'e par signature binaire (et non par son extension), l'en-t\^ete
+de chaque feuille est recherch\'e dans les 15 premi\`eres lignes, chaque
+feuille est class\'ee catalogue ou historique selon les colonnes trouv\'ees,
+puis chaque ligne est valid\'ee individuellement~: une ligne refus\'ee est
+rapport\'ee avec son num\'ero et la raison du refus, sans jamais interrompre
+le traitement des lignes suivantes.
+
+\figslot{12-activite-import.png}{Diagramme d'activit\'e --- import d'un fichier de donn\'ees}{0.62}
+
+\section{Mod\'elisation statique}
+
+\subsection{Diagramme de classes}
+La figure suivante pr\'esente le diagramme de classes couvrant le c\oe{}ur du
+domaine~: la hi\'erarchie du catalogue (\texttt{Project}, \texttt{Line},
+\texttt{Equipment}), le suivi des interventions (\texttt{Intervention},
+\texttt{InterventionSegment}, \texttt{InterventionPart}) et le module de
+pr\'ediction (\texttt{Prediction}, \texttt{ModelVersion}).
+
+\figslot{04-diagramme-classes.png}{Diagramme de classes}{0.52}
+
+\noindent Le tableau ci-dessous d\'ecrit la responsabilit\'e de chaque classe
+principale du domaine, class\'ee par groupe fonctionnel.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\ttfamily}p{3.4cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Classe} & \textbf{Responsabilit\'e} \\
+\midrule
+Project & Regroupe les lignes de production d'un m\^eme projet client
+  (c\^ablage HSCA, assemblage, moulage, etc.). \\
+Line & Rattach\'ee \`a un projet, regroupe les \'equipements physiquement
+  align\'es sur une m\^eme ligne. \\
+Equipment & Machine ou poste de travail individuel, unit\'e sur laquelle une
+  intervention est ouverte. \\
+Intervention & Repr\'esente un \'ev\'enement de panne et sa r\'eparation~:
+  statut, dates, technicien actif, type de panne, action corrective. \\
+InterventionSegment & Trace les p\'eriodes de prise en charge successives
+  d'une intervention (utile lorsqu'elle est c\'ed\'ee entre plusieurs
+  techniciens). \\
+InterventionPart & Association entre une intervention et une pi\`ece
+  consomm\'ee lors de la r\'eparation. \\
+User & Compte d'acc\`es \`a la plateforme, technicien ou administrateur. \\
+Prediction & Score de risque calcul\'e pour une machine \`a une date
+  donn\'ee, avec ses facteurs explicatifs. \\
+ModelVersion & Version du mod\`ele pr\'edictif ayant produit une pr\'ediction
+  donn\'ee, pour en garder la tra\c{c}abilit\'e dans le temps. \\
+\bottomrule
+\end{tabularx}
+\caption{Responsabilit\'e des principales classes du domaine}
+\end{table}
+
+\noindent Deux choix de conception m\'eritent d'\^etre justifi\'es. D'une
+part, la s\'eparation entre \texttt{Intervention} et
+\texttt{InterventionSegment}~: une intervention unique peut \^etre
+prise en charge successivement par plusieurs techniciens (cession de
+poste, section~3.1.1)~; sans cette s\'eparation, seul le dernier technicien
+actif resterait visible, ce qui romprait la tra\c{c}abilit\'e exig\'ee par le
+d\'epartement Maintenance. D'autre part, la pr\'esence de
+\texttt{ModelVersion} comme classe \`a part enti\`ere plut\^ot que comme
+simple champ texte sur \texttt{Prediction}~: elle permet de comparer les
+performances de plusieurs versions du mod\`ele pr\'edictif dans le temps, ce
+qui est indispensable au m\'ecanisme de backtesting d\'ecrit en
+section~3.4.
+
+\subsection{Mod\`ele relationnel}
+Le passage au mod\`ele relationnel suit les r\`egles standard~: chaque classe
+devient une table, chaque association 1--N se traduit par une cl\'e
+\'etrang\`ere port\'ee par la table du c\^ot\'e \guillemotleft~N\guillemotright{}
+(par exemple \texttt{equipment\_id} sur \texttt{Intervention}). Le sch\'ema ne
+comporte aucune association N--N, aucune table de jonction n'est donc
+n\'ecessaire. Les migrations du sch\'ema sont g\'er\'ees avec Alembic, ce qui
+permet de faire \'evoluer la base de donn\'ees de fa\c{c}on vers\'ee et
+r\'eversible.
+
+\subsection{Dictionnaire de donn\'ees}
+Le dictionnaire de donn\'ees ci-dessous d\'etaille les colonnes de la table
+centrale du sch\'ema, \texttt{interventions}.
+
+\begin{table}[htbp]\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}l l l l l >{\raggedright\arraybackslash}X c c l@{}}
+\toprule
+\textbf{Colonne} & \textbf{Type} & \textbf{Obl.} & \textbf{D\'efaut} & \textbf{Cl\'e prim.} & \textbf{Valeurs autoris\'ees} & \textbf{Cl\'e \'etr.} & \textbf{Table} \\
+\midrule
+id & integer & Oui & auto & Oui & --- & --- & --- \\
+equipment\_id & integer & Oui & --- & Non & --- & Oui & equipment \\
+technician\_id & integer & Oui & --- & Non & --- & Oui & users \\
+active\_technician\_id & integer & Non & NULL & Non & --- & Oui & users \\
+date & date & Oui & --- & Non & --- & --- & --- \\
+stop\_time & timestamp & Oui & --- & Non & --- & --- & --- \\
+start\_time & timestamp & Non & NULL & Non & --- & --- & --- \\
+end\_time & timestamp & Non & NULL & Non & --- & --- & --- \\
+status & enum & Oui & in\_progress & Non & in\_progress, finished & --- & --- \\
+kind & enum & Oui & corrective & Non & corrective, preventive & --- & --- \\
+failure\_type & varchar(60) & Oui & Other & Non & --- & --- & --- \\
+\bottomrule
+\end{tabularx}
+\caption{Dictionnaire de donn\'ees --- table \texttt{interventions}}
+\end{table}
+
+\noindent Les tables \texttt{equipment} (\'equipements du catalogue) et
+\texttt{users} (comptes techniciens et administrateurs) compl\`etent le
+sch\'ema~; leurs colonnes principales sont d\'ecrites ci-dessous.
+
+\begin{table}[htbp]\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}l l l l l >{\raggedright\arraybackslash}X c l@{}}
+\toprule
+\textbf{Colonne} & \textbf{Type} & \textbf{Obl.} & \textbf{D\'efaut} & \textbf{Cl\'e prim.} & \textbf{Valeurs autoris\'ees} & \textbf{Cl\'e \'etr.} & \textbf{Table} \\
+\midrule
+id & integer & Oui & auto & Oui & --- & --- & --- \\
+name & varchar(120) & Oui & --- & Non & --- & --- & --- \\
+line\_id & integer & Oui & --- & Non & --- & Oui & lines \\
+status & enum & Oui & active & Non & active, retired & --- & --- \\
+\bottomrule
+\end{tabularx}
+\caption{Dictionnaire de donn\'ees --- table \texttt{equipment}}
+\end{table}
+
+\begin{table}[htbp]\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}l l l l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Colonne} & \textbf{Type} & \textbf{Obl.} & \textbf{D\'efaut} & \textbf{Cl\'e prim.} & \textbf{Valeurs autoris\'ees} \\
+\midrule
+id & integer & Oui & auto & Oui & --- \\
+username & varchar(60) & Oui & --- & Non & unique \\
+password\_hash & varchar(255) & Oui & --- & Non & --- (bcrypt) \\
+role & enum & Oui & technician & Non & technician, admin \\
+is\_active & boolean & Oui & true & Non & true, false \\
+\bottomrule
+\end{tabularx}
+\caption{Dictionnaire de donn\'ees --- table \texttt{users}}
+\end{table}
+
+\section{Le module de pr\'ediction des pannes}
+Le module pr\'edictif transforme l'historique des interventions correctives
+en un score de risque par machine, selon le pipeline repr\'esent\'e
+ci-dessous.
+
+\figslot{10-pipeline-predictif.png}{Pipeline du module de pr\'ediction des pannes}{0.42}
+
+\noindent Neuf variables sont calcul\'ees par machine \`a la date
+d'\'evaluation~: \^age depuis la derni\`ere panne, nombre de pannes sur les 30
+et 90 derniers jours, temps de r\'eparation moyen r\'ecent, entre autres.
+Un premier niveau statistique ajuste une loi de Weibull sur l'historique des
+temps entre pannes de chaque machine pour estimer une probabilit\'e de panne
+\`a horizon donn\'e~; ce niveau reste exploitable m\^eme avec peu de
+donn\'ees et sert de r\'ef\'erence de base (\emph{baseline}). Un second
+niveau, un classifieur d'apprentissage automatique entra\^in\'e sur
+l'ensemble des machines, n'est promu \guillemotleft~champion\guillemotright{}
+et utilis\'e en production que s'il surpasse le niveau statistique lors du
+backtesting. Le backtesting proc\`ede par origine glissante~: le mod\`ele est
+entra\^in\'e sur les donn\'ees ant\'erieures \`a une date D et \'evalu\'e sur
+les pannes survenues apr\`es D, ce qui \'evite toute fuite d'information
+temporelle et donne une mesure r\'ealiste du gain apport\'e par le second
+niveau. Le score final, combin\'e \`a des facteurs explicatifs, est
+converti en bande de risque (rouge / orange / vert) selon des seuils
+r\'eglables par l'administrateur, puis persist\'e avec la version du
+mod\`ele qui l'a produit afin de garder une tra\c{c}abilit\'e compl\`ete des
+pr\'edictions dans le temps.
+
+\section{Qualit\'e du mod\`ele pr\'edictif}
+Disposer d'un score de risque ne suffit pas~: encore faut-il pouvoir
+affirmer, avec un minimum de rigueur, que ce score vaut mieux qu'une simple
+estimation na\"ive. Cette section d\'etaille comment la qualit\'e du mod\`ele
+pr\'edictif est mesur\'ee, ce que recouvre concr\`etement la
+\guillemotleft~promotion au rang de champion\guillemotright{} \'evoqu\'ee
+ci-dessus, et comment le probl\`eme du d\'emarrage \`a froid --- une machine
+disposant de peu d'historique --- est trait\'e.
+
+\subsection{Mesure de la qualit\'e~: au-del\`a du simple taux de bonnes pr\'edictions}
+Un taux global de bonnes pr\'edictions serait trompeur ici~: les pannes
+restent, par nature, des \'ev\'enements rares au regard du nombre de jours
+o\`u une machine fonctionne normalement, si bien qu'un mod\`ele qui
+pr\'edirait syst\'ematiquement \guillemotleft~pas de panne\guillemotright{}
+afficherait d\'ej\`a un taux de r\'eussite tr\`es \'elev\'e sans aucune valeur
+op\'erationnelle. L'\'evaluation du classifieur de niveau~2 repose donc sur
+deux angles compl\'ementaires~:
+\begin{itemize}
+  \item \textbf{Le couple pr\'ecision / rappel}, plut\^ot que le seul taux de
+    r\'eussite global~: le rappel mesure la proportion de pannes r\'eellement
+    survenues que le mod\`ele avait correctement plac\'ees en bande de risque
+    \'elev\'e (rouge) avant qu'elles ne surviennent~; la pr\'ecision mesure,
+    parmi les machines class\'ees en risque \'elev\'e, la proportion ayant
+    effectivement subi une panne dans l'horizon consid\'er\'e. Un mod\`ele
+    trop prudent (rappel faible) laisse passer des pannes \'evitables~; un
+    mod\`ele trop alarmiste (pr\'ecision faible) use la confiance des
+    \'equipes de maintenance \`a force de fausses alertes --- un risque
+    d'autant plus concret que le d\'epartement Maintenance dispose de
+    ressources limit\'ees \`a mobiliser sur chaque alerte.
+  \item \textbf{Le gain (\emph{lift}) par rapport \`a la r\'ef\'erence de
+    base}~: plut\^ot que d'exiger une performance absolue arbitraire, le
+    classifieur de niveau~2 est compar\'e au mod\`ele statistique de
+    fiabilit\'e (Weibull) qui sert de \emph{baseline}~; c'est l'am\'elioration
+    relative apport\'ee --- davantage de pannes correctement anticip\'ees, \`a
+    nombre d'alertes \'egal --- qui justifie ou non son usage en production,
+    et non un seuil de performance d\'econnect\'e de ce que le mod\`ele le
+    plus simple obtenait d\'ej\`a.
+\end{itemize}
+
+\noindent Un troisi\`eme aspect, moins visible mais tout aussi important,
+concerne la \textbf{calibration} des probabilit\'es produites~: une
+probabilit\'e de panne annonc\'ee \`a 70~\% doit correspondre, sur un grand
+nombre de machines ainsi \'evalu\'ees, \`a une fr\'equence r\'eelle de panne
+proche de 70~\%, et non \`a une simple valeur de score sans rapport avec une
+fr\'equence observable. Un mod\`ele bien class\'e (qui ordonne correctement
+les machines les plus \`a risque) peut n\'eanmoins \^etre mal calibr\'e (dont
+les valeurs absolues de probabilit\'e sont trompeuses)~; les deux propri\'et\'es
+sont v\'erifi\'ees s\'epar\'ement lors du backtesting, la premi\`ere \'etant
+n\'ecessaire au classement par bande de risque (rouge / orange / vert), la
+seconde \`a la confiance que l'administrateur peut accorder au chiffre
+affich\'e lui-m\^eme.
+
+\subsection{La promotion au rang de champion}
+Le terme \guillemotleft~champion\guillemotright{} d\'esigne concr\`etement
+le mod\`ele --- statistique ou classifieur de niveau~2 --- effectivement
+utilis\'e pour produire les pr\'edictions expos\'ees \`a l'administrateur \`a
+un instant donn\'e. Le classifieur de niveau~2 est entra\^in\'e \`a chaque
+cycle de r\'eentra\^inement, mais son adoption n'est jamais automatique~: il
+n'est promu champion, et ne remplace le mod\`ele statistique de base en
+production, que s'il le surpasse sur l'ensemble des p\'eriodes de
+backtesting par origine glissante. Ce principe r\'epond \`a un risque
+concret~: un classifieur peut afficher de bons r\'esultats sur une seule
+p\'eriode d'\'evaluation par simple effet du hasard d'\'echantillonnage, en
+particulier lorsque le volume de pannes observ\'ees reste mod\'er\'e.
+Exiger une sup\'eriorit\'e constat\'ee sur plusieurs origines de backtesting
+successives, plut\^ot que sur une seule, r\'eduit ce risque de d\'ecision
+prise sur un r\'esultat non repr\'esentatif. En cas d'\'echec de la
+promotion, le mod\`ele statistique de base reste champion~: la plateforme
+ne se retrouve donc jamais sans pr\'ediction utilisable, m\^eme lorsque le
+classifieur le plus r\'ecent ne parvient pas encore \`a d\'emontrer un gain
+suffisant --- une garantie particuli\`erement importante dans un contexte
+industriel o\`u l'absence de score serait plus p\'enalisante qu'un score
+mod\'estement pr\'ecis.
+
+\subsection{Le probl\`eme du d\'emarrage \`a froid}
+Une machine r\'ecemment mise en service, ou dont l'historique de pannes
+import\'e reste tr\`es court, pose un probl\`eme distinct de celui de la
+performance globale du mod\`ele~: les variables calcul\'ees par machine ---
+\^age depuis la derni\`ere panne, nombre de pannes sur les
+30 et 90 derniers jours --- perdent tout leur sens statistique lorsqu'elles
+reposent sur une ou deux observations seulement. Ajuster une loi de Weibull,
+ou entra\^iner un classifieur, sur un historique aussi mince produirait une
+estimation instable, potentiellement plus trompeuse qu'utile. Deux
+dispositions traitent ce cas~:
+\begin{itemize}
+  \item \textbf{Seuil minimal d'historique.} En dessous d'un nombre minimal
+    de pannes observ\'ees pour une machine, celle-ci est signal\'ee comme
+    \guillemotleft~non \'evaluable\guillemotright{} plut\^ot que de recevoir
+    un score peu fiable pr\'esent\'e sans nuance --- comportement d\'ej\`a
+    d\'ecrit au niveau du sc\'enario alternatif du cas d'utilisation
+    \guillemotleft~Consulter les pr\'edictions\guillemotright{}. Ce choix
+    privil\'egie sciemment l'absence de r\'eponse \`a une r\'eponse peu
+    fiable pr\'esent\'ee sans distinction par rapport aux machines
+    correctement \'evalu\'ees.
+  \item \textbf{Repli sur un niveau agr\'eg\'e.} Lorsque l'historique
+    propre \`a une machine reste insuffisant pour une estimation individuelle
+    mais que d'autres machines du m\^eme type existent sur le site, une
+    estimation de repli, fond\'ee sur le comportement agr\'eg\'e de ce groupe
+    de machines comparables plut\^ot que sur l'historique strictement
+    individuel, reste envisageable~: elle demeure n\'ecessairement moins
+    pr\'ecise qu'une estimation individuelle mais informe mieux
+    l'administrateur qu'une absence totale de score, \`a condition d'\^etre
+    clairement identifi\'ee comme telle dans les facteurs explicatifs
+    affich\'es, afin de ne jamais laisser croire \`a une
+    pr\'ediction fond\'ee sur l'historique propre de la machine lorsque ce
+    n'est pas le cas.
+\end{itemize}
+
+\noindent Ce probl\`eme du d\'emarrage \`a froid s'att\'enue naturellement
+avec le temps~: chaque semaine d'exploitation suppl\'ementaire enrichit
+l'historique disponible, ce qui rejoint la remarque formul\'ee en conclusion
+g\'en\'erale sur l'affinement progressif attendu des pr\'edictions \`a mesure
+que la plateforme accumule des donn\'ees en production.
+
+\section{L'assistant conversationnel}
+L'assistant permet \`a l'administrateur d'interroger en langage naturel
+l'historique des interventions. Son architecture, repr\'esent\'ee
+ci-dessous, repose sur une boucle agentique~: le mod\`ele de langage ne
+calcule jamais lui-m\^eme de valeur, il d\'ecide quels outils appeler pour
+obtenir les donn\'ees n\'ecessaires \`a sa r\'eponse.
+
+\figslot{11-architecture-assistant.png}{Architecture de l'assistant conversationnel}{0.44}
+
+\noindent La question de l'administrateur est transmise au mod\`ele de
+langage, qui peut demander l'ex\'ecution d'un ou plusieurs des seize outils
+disponibles (calcul de KPI, diagramme de Pareto, comparaison de p\'eriodes,
+recherche de cas similaires par similarit\'e s\'emantique --- une approche de
+type RAG ---, regroupement des modes de d\'efaillance, consultation des
+risques pr\'edictifs, entre autres), chacun interrogeant directement la base
+de donn\'ees, source unique de v\'erit\'e. Les r\'esultats, r\'eduits \`a
+l'essentiel pour limiter la taille du contexte transmis au mod\`ele, sont
+renvoy\'es \`a la boucle agentique qui peut soit demander un nouvel appel
+d'outil, soit r\'ediger la r\'eponse finale~; la boucle est born\'ee \`a trois
+tours au maximum afin de garantir un temps de r\'eponse ma\^itris\'e. Chaque
+r\'eponse conserve la trace des outils appel\'es, ce qui permet \`a
+l'administrateur de v\'erifier qu'elle s'appuie effectivement sur les donn\'ees
+de la plateforme et non sur une extrapolation du mod\`ele --- un point
+particuli\`erement important dans un contexte industriel o\`u une
+recommandation erron\'ee peut avoir un co\^ut r\'eel.
+
+\section{Architecture de l'application}
+
+\subsection{Architecture logicielle}
+L'application suit une architecture en couches~: l'interface React consomme
+une API REST expos\'ee par FastAPI, elle-m\^eme appuy\'ee sur une couche
+m\'etier (calcul des KPI, r\`egles de gestion, moteur pr\'edictif) puis sur
+l'ORM SQLAlchemy pour l'acc\`es aux donn\'ees.
+
+\figslot{08-architecture-logicielle.png}{Architecture logicielle en couches}{0.42}
+
+\noindent Cette s\'eparation en couches r\'epond \`a un objectif de
+maintenabilit\'e~: la couche m\'etier ne d\'epend d'aucun d\'etail de
+pr\'esentation (elle ignore tout de React) ni de d\'etail de stockage
+au-del\`a de l'interface fournie par l'ORM, ce qui permettrait en th\'eorie
+de remplacer l'une ou l'autre sans réécrire les r\`egles de gestion
+d\'ecrites en section~2.4. Concr\`etement, chaque point d'entr\'ee de l'API
+suit le m\^eme sch\'ema~: validation du corps de requ\^ete par un mod\`ele
+Pydantic, d\'el\'egation \`a une fonction de la couche m\'etier
+correspondante, puis s\'erialisation de la r\'eponse selon un second mod\`ele
+Pydantic~; cette homog\'en\'eit\'e a facilit\'e l'ajout de nouveaux points
+d'entr\'ee au fil des versions livrables sans devoir red\'ecouvrir \`a chaque
+fois la structure du code existant.
+
+\subsection{Architecture mat\'erielle}
+Le diagramme de d\'eploiement ci-dessous positionne ces couches sur les
+n\oe{}uds physiques~: un poste client ex\'ecutant le navigateur, et un
+serveur h\'ebergeant l'ensemble des conteneurs Docker (application, base de
+donn\'ees, sauvegarde) ainsi que le volume des mod\`eles de pr\'ediction
+entra\^in\'es.
+
+\figslot{05-diagramme-deploiement.png}{Diagramme de d\'eploiement}{0.40}
+
+\noindent Le choix d'un d\'eploiement auto-h\'eberg\'e, plut\^ot qu'un service
+infog\'er\'e (cloud public), r\'epond \`a deux contraintes du contexte
+industriel~: les donn\'ees de production (historique des pannes, indicateurs)
+ne quittent jamais le r\'eseau local de l'usine, et l'application reste
+accessible aux postes atelier m\^eme en cas de coupure du lien internet du
+site, seule la synchronisation \`a distance des responsables de production
+\'etant alors interrompue. Docker Compose orchestre trois services
+ind\'ependants~: le conteneur applicatif (API~+~interface servie), le
+conteneur PostgreSQL, et un conteneur de sauvegarde ex\'ecutant une t\^ache
+planifi\'ee ind\'ependante du cycle de vie de l'application --- de sorte
+qu'un red\'emarrage ou une mise \`a jour de l'application n'interrompt jamais
+la politique de sauvegarde.
+
+\subsection{S\'ecurit\'e}
+La s\'ecurit\'e de la plateforme s'appuie sur plusieurs m\'ecanismes
+compl\'ementaires, conform\'ement au besoin non fonctionnel de
+s\'ecurit\'e formul\'e en section~2.3~:
+\begin{itemize}
+  \item \textbf{Authentification}~: chaque requ\^ete \`a l'API, hors
+    connexion, doit pr\'esenter un jeton JWT valide, sign\'e c\^ot\'e serveur
+    et v\'erifi\'e \`a chaque appel~; le jeton porte le r\^ole de
+    l'utilisateur (technicien ou administrateur) et sa dur\'ee de validit\'e
+    est limit\'ee, ce qui r\'eduit la fen\^etre d'exploitation en cas de vol de
+    jeton.
+  \item \textbf{Mots de passe}~: aucun mot de passe n'est stock\'e en clair~;
+    seul un hachage bcrypt, sal\'e individuellement, est conserv\'e en base.
+  \item \textbf{Contr\^ole d'acc\`es}~: chaque point d'entr\'ee de l'API
+    v\'erifie le r\^ole port\'e par le jeton avant d'ex\'ecuter l'op\'eration
+    demand\'ee~; un technicien ne peut par exemple pas acc\'eder aux points
+    d'entr\'ee de gestion des comptes ou des sauvegardes, r\'eserv\'es \`a
+    l'administrateur.
+  \item \textbf{Validation des entr\'ees}~: toutes les donn\'ees re\c{c}ues
+    par l'API, qu'elles proviennent de l'interface ou d'un fichier
+    import\'e, sont valid\'ees c\^ot\'e serveur avant tout enregistrement en
+    base, l'interface ne pouvant \^etre consid\'er\'ee comme une fronti\`ere
+    de confiance suffisante.
+  \item \textbf{Journalisation}~: toute correction apport\'ee \`a une
+    intervention d\'ej\`a cl\^otur\'ee est trac\'ee (auteur, horodatage,
+    ancienne et nouvelle valeur), ce qui permet d'auditer a posteriori toute
+    modification contest\'ee.
+\end{itemize}
+
+\section{Choix technologiques}
+Plusieurs alternatives \'etaient envisageables pour chaque brique de la
+plateforme. Cette section justifie les choix retenus par rapport aux
+alternatives les plus couramment employ\'ees pour ce type de projet, \`a
+partir des contraintes propres au contexte du stage~: \'equipe r\'eduite \`a
+un stagiaire, d\'elai de sept semaines, d\'eploiement sur un serveur du site
+sans \'equipe d'exploitation d\'edi\'ee.
+
+\paragraph{FastAPI plut\^ot que Django ou Flask.}
+Django impose une structure applicative compl\`ete (ORM propri\'etaire,
+gabarits, panneau d'administration) dont une grande partie --- notamment le
+moteur de gabarits c\^ot\'e serveur --- n'a aucune utilit\'e dans une
+architecture o\`u l'interface est enti\`erement rendue c\^ot\'e client par
+React. Flask, \`a l'inverse, ne fournit aucune validation de donn\'ees
+int\'egr\'ee~: il aurait fallu \'ecrire \`a la main la validation des corps de
+requ\^ete que FastAPI g\`ere nativement via Pydantic, au prix d'un risque
+accru d'incoh\'erence entre les contr\^oles c\^ot\'e serveur d\'ecrits en
+section~2.4 (r\`egles de gestion). FastAPI offre par ailleurs une g\'en\'eration
+automatique de la documentation interactive de l'API \`a partir des m\^emes
+sch\'emas Pydantic, ce qui a facilit\'e les \'echanges avec le Responsable
+M\'ethode sur les points d'entr\'ee disponibles sans document de sp\'ecification
+s\'epar\'e \`a maintenir. Son mod\`ele asynchrone natif convient enfin
+directement aux appels sortants du module d'assistant conversationnel
+(section~3.3), qui interroge un mod\`ele de langage externe sans devoir
+bloquer le reste de l'API pendant l'attente de la r\'eponse.
+
+\paragraph{PostgreSQL plut\^ot que MySQL ou MongoDB.}
+Le domaine mod\'elis\'e (section~3.3.1) est fortement relationnel~: la
+hi\'erarchie Projet~/~Ligne~/~\'Equipement, les interventions et leur piste
+d'audit s'expriment naturellement en tables li\'ees par cl\'es \'etrang\`eres,
+avec des contraintes d'int\'egrit\'e (unicit\'e, cl\'es \'etrang\`eres non
+nulles) qu'un magasin de documents comme MongoDB ne fait pas respecter
+nativement~: ces contraintes auraient d\^u \^etre r\'e-impl\'ement\'ees au
+niveau applicatif, avec un risque de contournement en cas d'oubli. Face \`a
+MySQL, PostgreSQL a \'et\'e pr\'ef\'er\'e pour son typage plus strict (utile
+pour les colonnes num\'eriques des dur\'ees et des indicateurs), son support
+plus complet des contraintes \texttt{CHECK} et des index partiels, et sa
+bonne int\'egration avec SQLAlchemy, sans divergence de comportement notable
+entre les deux syst\`emes \`a l'\'echelle de donn\'ees de ce projet.
+
+\paragraph{React plut\^ot que Vue ou Angular.}
+Les trois biblioth\`eques/frameworks auraient permis de construire l'interface
+demand\'ee. React a \'et\'e retenu pour la maturit\'e de son \'ecosyst\`eme de
+composants de visualisation (graphiques du tableau de bord, section~4.4) et
+la disponibilit\'e de retours d'exp\'erience abondants sur les probl\`emes
+concrets rencontr\'es en cours de d\'eveloppement (par exemple la difficult\'e
+de mise en page rapport\'ee en section~4.6). Coupl\'e \`a TypeScript, il
+apporte un typage statique des donn\'ees \'echang\'ees avec l'API, ce qui
+r\'eduit les erreurs d'int\'egration entre le sch\'ema r\'eellement renvoy\'e
+par FastAPI et ce que l'interface suppose recevoir --- un risque d'autant plus
+r\'eel que le stage \'etait men\'e par un d\'eveloppeur unique sans revue
+crois\'ee syst\'ematique du contrat d'API. Angular, plus prescriptif et
+appuy\'e sur un plus grand volume de code g\'en\'er\'e par projet, a \'et\'e
+jug\'e disproportionn\'e pour le p\'erim\`etre de l'application~; Vue, bien
+que l\'eger et adapt\'e, dispose d'un \'ecosyst\`eme de composants graphiques
+moins fourni que celui de React au moment du choix.
+
+\paragraph{SQLAlchemy et Alembic pour l'acc\`es aux donn\'ees.}
+L'usage d'un ORM plut\^ot que du SQL brut r\'epond \`a un besoin de
+maintenabilit\'e~: les relations entre classes du domaine (section~3.3.1)
+s'expriment directement en Python, ce qui r\'eduit la duplication entre la
+d\'efinition du sch\'ema et son utilisation dans la couche m\'etier.
+SQLAlchemy a \'et\'e pr\'ef\'er\'e \`a des alternatives plus l\'eg\`eres
+(requ\^etes SQL param\'etr\'ees directes) pour sa compatibilit\'e native avec
+Alembic, qui g\'en\`ere et applique les migrations de sch\'ema de fa\c{c}on
+vers\'ee et r\'eversible~: chaque \'evolution du mod\`ele de donn\'ees en
+cours de stage (ajout du champ \texttt{active\_technician\_id}, de la table
+d'audit) a ainsi pu \^etre appliqu\'ee sans perte des donn\'ees d\'ej\`a
+saisies par les techniciens lors des d\'emonstrations interm\'ediaires.
+
+\paragraph{Docker Compose plut\^ot que Kubernetes.}
+Kubernetes r\'epond \`a des besoins d'orchestration \`a grande \'echelle
+(mise \`a l'\'echelle automatique, r\'epartition sur plusieurs n\oe{}uds) sans
+objet ici~: la plateforme est destin\'ee \`a un unique serveur du site,
+d\'ecrit dans le diagramme de d\'eploiement (section~3.5.2). Docker Compose
+suffit \`a d\'ecrire et \`a orchestrer les trois conteneurs n\'ecessaires
+(application, base de donn\'ees, sauvegarde) avec une configuration tenant en
+un seul fichier, sans la complexit\'e op\'erationnelle d'un cluster
+Kubernetes --- complexit\'e qui aurait par ailleurs exig\'e une comp\'etence
+d'exploitation que le site ne poss\`ede pas en interne pour ce type
+d'application. Ce choix reste r\'eversible~: la conteneurisation des services
+d\`es le d\'epart n'exclut pas une migration ult\'erieure vers un
+orchestrateur plus lourd si le p\'erim\`etre s'\'etendait \`a plusieurs sites
+du groupe, \'evoqu\'ee en perspective dans la conclusion g\'en\'erale.
+
+\paragraph{scikit-learn pour le classifieur du module pr\'edictif.}
+Le volume d'historique disponible en fin de stage restait mod\'er\'e
+(risque identifi\'e en section~1.5), ce qui orientait naturellement vers des
+mod\`eles classiques d'apprentissage automatique (for\^ets al\'eatoires,
+r\'egression logistique) plut\^ot que vers des r\'eseaux de neurones profonds,
+gourmands en donn\'ees et difficiles \`a rendre interpr\'etables --- alors
+que l'interpr\'etabilit\'e du score de risque est une exigence explicite du
+besoin fonctionnel \guillemotleft~Pr\'ediction des pannes\guillemotright{}
+(section~2.2.4). scikit-learn couvre cette famille de mod\`eles avec une
+interface homog\`ene, s'int\`egre nativement avec les outils d'\'evaluation
+n\'ecessaires au backtesting (section~3.4) et dispose d'une documentation et
+d'un usage suffisamment r\'epandus pour limiter le risque li\'e \`a
+l'apprentissage d'un nouvel outil dans un d\'elai de stage contraint.
+
+\section{Conclusion}
+Ce chapitre a pr\'esent\'e la conception de la plateforme~: mod\'elisation
+dynamique et statique du domaine, architecture logicielle et
+mat\'erielle retenue, ainsi que les choix technologiques justifiant chaque
+composant. Le chapitre suivant d\'etaille l'environnement de
+r\'ealisation et les principales interfaces d\'evelopp\'ees.
+
+
+% =====================================================================
+\chapter{Chapitre 4~: R\'ealisation du syst\`eme}\label{ch:realisation}
+
+\section{Introduction}
+Nous d\'etaillons dans ce chapitre l'environnement de d\'eveloppement
+retenu, puis pr\'esentons les interfaces principales de l'application
+finalis\'ee.
+
+\section{M\'ethodologie de mise en \oe{}uvre}
+La mise en \oe{}uvre de chaque version livrable (annexe~D) a suivi un cycle
+constant~: mod\'elisation du besoin \`a partir des retours de l'it\'eration
+pr\'ec\'edente, impl\'ementation c\^ot\'e back-end (mod\`ele de donn\'ees, point
+d'entr\'ee API, r\`egles de gestion associ\'ees), impl\'ementation c\^ot\'e
+front-end consommant ce point d'entr\'ee, puis tests et d\'emonstration. Ce
+d\'ecoupage syst\'ematique back-end avant front-end --- plut\^ot que l'inverse
+--- a permis de valider t\^ot la forme des donn\'ees expos\'ees par l'API
+(via la documentation interactive g\'en\'er\'ee automatiquement par FastAPI,
+section~3.5.3) avant d'investir du temps dans l'interface qui les consomme,
+r\'eduisant le risque de devoir refaire une interface d\'ej\`a construite \`a
+la suite d'un changement de contrat d'API tardif.
+
+\section{Environnement de d\'eveloppement}
+
+\subsection{Environnement mat\'eriel}
+Le d\'eveloppement a \'et\'e r\'ealis\'e sur un poste de travail \'equip\'e
+d'un processeur Intel Core~i7, de 16~Go de m\'emoire vive et du syst\`eme
+d'exploitation Windows~11. L'application est d\'eploy\'ee sur un serveur
+Linux ex\'ecutant Docker, accessible depuis le r\'eseau local de l'usine par
+les postes atelier et, \`a distance, par les responsables de production.
+
+\subsection{Environnement logiciel}
+Le back-end est d\'evelopp\'e en Python avec le framework FastAPI, l'ORM
+SQLAlchemy et les migrations Alembic~; le front-end en React et TypeScript,
+avec Vite comme outil de build~; la base de donn\'ees est PostgreSQL~16.
+L'ensemble des services (application, base de donn\'ees, sauvegarde
+automatique) est orchestr\'e par Docker Compose. Le d\'eveloppement a \'et\'e
+r\'ealis\'e avec Visual Studio Code et versionn\'e avec Git sur GitHub. Le
+module de pr\'ediction des pannes s'appuie sur scikit-learn et une
+mod\'elisation de la fiabilit\'e de type Weibull~; l'assistant conversationnel
+s'appuie sur un mod\`ele de langage interrog\'e via une API compatible OpenAI.
+
+\noindent Le tableau ci-dessous r\'ecapitule les principaux composants
+techniques retenus et leur r\^ole dans l'application.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Composant} & \textbf{R\^ole} \\
+\midrule
+FastAPI & Framework Python exposant l'API REST, choisi pour sa validation de
+  donn\'ees int\'egr\'ee (Pydantic) et ses performances asynchrones. \\
+SQLAlchemy~+~Alembic & ORM et gestion vers\'ee des migrations du sch\'ema de
+  base de donn\'ees. \\
+PostgreSQL~16 & Syst\`eme de gestion de base de donn\'ees relationnelle,
+  choisi pour sa robustesse et son support natif des contraintes
+  d'int\'egrit\'e r\'ef\'erentielle. \\
+React~+~TypeScript & Biblioth\`eque et langage du front-end, pour une
+  interface r\'eactive typ\'ee statiquement. \\
+Vite & Outil de build du front-end, pour un temps de rechargement r\'eduit
+  pendant le d\'eveloppement. \\
+scikit-learn & Biblioth\`eque d'apprentissage automatique utilis\'ee pour le
+  classifieur de niveau~2 du module pr\'edictif. \\
+Docker~/~Docker Compose & Conteneurisation et orchestration des services
+  (application, base de donn\'ees, sauvegarde) pour un d\'eploiement
+  reproductible. \\
+\bottomrule
+\end{tabularx}
+\caption{Principaux composants techniques et leur r\^ole}
+\end{table}
+
+\section{Journal de bord du stage}
+Le tableau ci-dessous retrace, semaine par semaine, les travaux men\'es et
+les principales d\'ecisions prises, en compl\'ement du planning
+pr\'evisionnel du chapitre~1 qui n'en donnait que la vue cibl\'ee.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Semaine} & \textbf{Travaux r\'ealis\'es} \\
+\midrule
+S1 & Entretiens avec le Responsable M\'ethode et observation du processus de
+  saisie sur le terrain~; analyse du classeur Excel existant et de ses
+  limites (section~1.3)~; r\'edaction du cahier des charges et premi\`ere
+  version de la liste des besoins fonctionnels. \\
+S2 & Mod\'elisation UML (cas d'utilisation, classes)~; conception du mod\`ele
+  relationnel et premi\`ere ébauche de l'architecture~; choix des
+  technologies (section~3.5) discut\'e et valid\'e avec l'encadrant
+  professionnel. \\
+S3 & Mise en place du projet (back-end FastAPI, front-end React, base
+  PostgreSQL conteneuris\'ee)~; impl\'ementation de l'authentification et du
+  catalogue Projet~/~Ligne~/~\'Equipement. \\
+S4 & D\'eveloppement du suivi des interventions (d\'emarrer, c\'eder,
+  cl\^oturer)~; premi\`ere d\'emonstration au Responsable M\'ethode, retours
+  sur l'ergonomie de la saisie mobile int\'egr\'es imm\'ediatement. \\
+S5 & D\'eveloppement des tableaux de bord et du calcul des indicateurs KPI~;
+  export Excel~; correction du bogue de suppression en cascade rencontr\'e
+  lors des tests (section~4.6). \\
+S6 & Mise en place du module pr\'edictif~: calcul des variables, ajustement
+  du mod\`ele statistique de fiabilit\'e, puis du classifieur de niveau~2 et
+  du backtesting par origine glissante. \\
+S7 & D\'eveloppement de l'assistant conversationnel (boucle agentique, seize
+  outils) et du module d'import~; mise en place des sauvegardes
+  automatiques~; correction du bogue d'import des interventions encore
+  ouvertes (section~4.6)~; consolidation de la suite de tests automatis\'es,
+  corrections finales issues de la validation avec le Responsable
+  M\'ethode, r\'edaction de la documentation et du pr\'esent rapport. \\
+\bottomrule
+\end{tabularx}
+\caption{Journal de bord hebdomadaire du stage}
+\end{table}
+
+\section{Choix d'impl\'ementation notables}
+Au-del\`a de l'architecture g\'en\'erale expos\'ee au chapitre~3, plusieurs
+choix d'impl\'ementation ont eu un impact direct sur la robustesse ou
+l'utilisabilit\'e de la plateforme et m\'eritent d'\^etre d\'etaill\'es.
+
+\paragraph{D\'etection du format de fichier par signature binaire.}
+Les fichiers fournis par le site portent parfois une extension \texttt{.xlsx}
+alors que leur contenu r\'eel est un CSV renomm\'e, ou inversement. Plut\^ot
+que de se fier \`a l'extension du fichier, l'import lit les premiers octets
+du fichier (sa \guillemotleft~signature\guillemotright{} binaire) pour
+d\'eterminer son format r\'eel avant de le traiter, ce qui \'evite des
+erreurs de lecture syst\'ematiques sur les fichiers mal nomm\'es --- un cas
+observ\'e plusieurs fois sur les fichiers r\'eellement fournis par le site.
+
+\paragraph{Recherche tol\'erante de l'en-t\^ete.}
+Les classeurs Excel du site ne commencent pas syst\'ematiquement leurs
+donn\'ees en premi\`ere ligne~: certains contiennent un titre, un logo ou une
+ligne vide avant l'en-t\^ete r\'eel. L'import recherche donc l'en-t\^ete dans
+les quinze premi\`eres lignes de chaque feuille, en comparant les cellules
+trouv\'ees \`a un ensemble de libell\'es attendus (avec tol\'erance sur la
+casse et les espaces), plut\^ot que d'exiger un format rigide en premi\`ere
+ligne.
+
+\paragraph{Validation ligne par ligne plut\^ot que rejet en bloc.}
+Un fichier de plusieurs centaines de lignes contient presque toujours
+quelques lignes probl\'ematiques (date manquante, machine inconnue). Rejeter
+le fichier entier pour quelques lignes fautives aurait oblig\'e
+l'administrateur \`a corriger le fichier source avant tout nouvel essai. La
+validation traite donc chaque ligne ind\'ependamment~: les lignes valides
+sont int\'egr\'ees imm\'ediatement, les lignes rejet\'ees sont report\'ees
+individuellement avec leur num\'ero, la colonne en cause et la raison du
+rejet (figure~4.7).
+
+\paragraph{Backtesting par origine glissante pour le module pr\'edictif.}
+\'Evaluer un mod\`ele pr\'edictif sur les m\^emes donn\'ees que celles ayant
+servi \`a l'entra\^iner produirait une estimation artificiellement optimiste
+de sa performance. Le backtesting proc\`ede donc par origine glissante~: pour
+plusieurs dates d'\'evaluation successives, le mod\`ele n'est entra\^in\'e
+que sur les donn\'ees ant\'erieures \`a cette date, puis \'evalu\'e sur les
+pannes r\'eellement survenues apr\`es~; cette discipline, bien que plus
+co\^uteuse en temps de calcul qu'une simple s\'eparation al\'eatoire
+train/test, est n\'ecessaire pour obtenir une mesure fiable du gain apport\'e
+par le classifieur de niveau~2 avant de le promouvoir en production.
+
+\paragraph{Born\'ee \`a trois tours pour la boucle agentique de l'assistant.}
+Un assistant conversationnel laiss\'e libre d'encha\^iner un nombre
+illimit\'e d'appels d'outils pourrait, en cas de question ambigu\"e, entrer
+dans une s\'equence longue et co\^uteuse sans garantie de r\'eponse utile. La
+boucle agentique est donc born\'ee \`a trois tours~: au-del\`a, l'assistant
+doit r\'epondre avec les informations d\'ej\`a obtenues plut\^ot que de
+poursuivre indéfiniment, ce qui garantit un temps de r\'eponse ma\^itris\'e.
+
+\section{Principales interfaces graphiques}
+Nous pr\'esentons ci-dessous les interfaces les plus repr\'esentatives de la
+plateforme.
+
+\figslot{40-login.png}{\'Ecran de connexion}{0.30}
+Point d'entr\'ee unique de l'application~; l'authentification distingue le
+r\^ole technicien du r\^ole administrateur d\`es la connexion.
+
+\figslot{01-repair-tech.jpeg}{Fiche d'intervention en cours, avec chronom\`etre de r\'eparation, c\^ot\'e technicien}{0.40}
+Vue mobile utilis\'ee par le technicien pendant la r\'eparation~: chronom\`etre
+actif, description du probl\`eme et pi\`eces consomm\'ees.
+
+\figslot{02-mobile-profile.jpeg}{Profil technicien, vue mobile}{0.40}
+Informations de compte et raccourcis vers les interventions en cours du
+technicien connect\'e, accessibles en un geste depuis le terrain.
+
+\figslot{42-manual-entry.png}{Saisie manuelle d'une intervention pass\'ee}{0.42}
+Formulaire de saisie r\'etroactive, utilis\'e lorsqu'une intervention n'a pas
+pu \^etre enregistr\'ee en temps r\'eel (zone sans r\'eseau, panne de courte
+dur\'ee trait\'ee sur place sans acc\`es \`a un poste).
+
+\figslot{03-dashboard-kpis.png}{Tableau de bord --- indicateurs de disponibilit\'e, MTTR et MTBF}{0.42}
+Vue de synth\`ese destin\'ee au Responsable M\'ethode, filtrable par projet,
+ligne ou p\'eriode.
+
+\figslot{04-dashboard-charts.png}{Tableau de bord --- \'evolution des indicateurs et r\'epartition des pannes}{0.42}
+Compl\'ement graphique du tableau de bord~: \'evolution temporelle des
+indicateurs et diagramme de Pareto des types de panne les plus fr\'equents.
+
+\figslot{05-intervention-list.png}{Journal des interventions, avec filtres}{0.42}
+Historique complet des interventions, avec filtres par machine, technicien et
+p\'eriode.
+
+\figslot{06-correction-audit.png}{Piste d'audit d'une intervention corrig\'ee}{0.40}
+D\'etail des corrections apport\'ees \`a une intervention d\'ej\`a
+cl\^otur\'ee~: auteur, ancienne valeur et nouvelle valeur de chaque champ
+modifi\'e, conform\'ement \`a l'exigence de tra\c{c}abilit\'e du
+chapitre~2.
+
+\figslot{07-risk-list.png}{Classement des machines par niveau de risque de panne}{0.42}
+Sortie du module pr\'edictif~: les machines sont class\'ees rouge / orange /
+vert selon leur probabilit\'e de panne \`a l'horizon configur\'e.
+
+\figslot{08-risk-detail.png}{D\'etail des facteurs explicatifs d'un score de risque}{0.42}
+Pour une machine donn\'ee, l'administrateur consulte les variables qui ont le
+plus contribu\'e \`a son niveau de risque, conform\'ement \`a l'exigence
+d'interpr\'etabilit\'e du besoin \guillemotleft~Pr\'ediction des pannes\guillemotright{}
+(section~2.2.4).
+
+\figslot{09-assistant.png}{Assistant conversationnel r\'epondant sur l'historique des pannes}{0.42}
+L'administrateur interroge en langage naturel l'historique des interventions~;
+chaque r\'eponse est trac\'ee jusqu'aux donn\'ees qui l'ont produite.
+
+\figslot{11-data-import.png}{Import d'un classeur Excel, avec diagnostic ligne par ligne}{0.42}
+Chaque ligne refus\'ee \`a l'import est report\'ee avec son num\'ero, la
+colonne en cause et la raison du refus.
+
+\figslot{10-weekly-report-pdf.png}{Export PDF du rapport hebdomadaire d'indicateurs}{0.44}
+Document g\'en\'er\'e automatiquement pour diffusion aux responsables de
+production, reprenant les indicateurs de la semaine \'ecoul\'ee.
+
+\figslot{43-manage-plant.png}{Gestion du catalogue --- projets, lignes, machines}{0.42}
+\'Ecran d'administration du catalogue Projet~/~Ligne~/~\'Equipement.
+
+\figslot{44-edit-machine.png}{\'Edition d'une fiche machine}{0.40}
+Modification des attributs d'un \'equipement du catalogue~: ligne de
+rattachement, statut (active / retir\'ee).
+
+\figslot{46-failure-types.png}{Gestion des types de panne standardis\'es}{0.42}
+\'Ecran d'administration de la liste ferm\'ee des types de panne
+pr\'esent\'ee en annexe~B, utilis\'ee pour fiabiliser le calcul du diagramme
+de Pareto.
+
+\figslot{45-manage-users.png}{Gestion des comptes utilisateurs}{0.42}
+Cr\'eation, activation et d\'esactivation des comptes techniciens et
+administrateurs, avec attribution du r\^ole.
+
+\section{Ergonomie et accessibilit\'e de l'interface}
+Le besoin non fonctionnel d'ergonomie formul\'e au chapitre~2 --- une
+interface pens\'ee pour une saisie rapide par un technicien en atelier ---
+s'est traduit par plusieurs d\'ecisions de conception concr\`etes, d\'etaill\'ees
+ci-dessous plut\^ot que laiss\'ees implicites dans les captures d'\'ecran
+pr\'esent\'ees ci-dessus.
+
+\paragraph{Cible du technicien en atelier, pas de l'utilisateur de bureau.}
+L'\'ecran de r\'eparation est le plus consult\'e par les
+techniciens~: il doit rester utilisable dans les conditions r\'eelles de
+l'atelier --- mains parfois gant\'ees ou humides, \'ecran de t\'el\'ephone
+consult\'e rapidement entre deux op\'erations, \'eclairage variable. Cela a
+orient\'e trois choix~: des zones tactiles larges pour les boutons d'action
+principaux (d\'emarrer, c\'eder, cl\^oturer), sup\'erieures aux dimensions
+minimales usuellement recommand\'ees pour une cible tactile fiable~; une
+disposition en colonne unique sur mobile, sans \'el\'ement secondaire
+disput\'e \`a l'action principale~; et l'\'evitement des interactions fines
+(glisser-d\'eposer, menus \`a plusieurs niveaux) au profit de boutons et de
+listes d\'eroulantes simples.
+
+\paragraph{Minimisation des champs obligatoires.}
+Le formulaire de d\'emarrage d'une intervention ne demande que la machine et
+l'heure d'arr\^et~; les champs de diagnostic (type de panne, description,
+action corrective, pi\`eces) ne sont exig\'es qu'\`a la cl\^oture, une fois
+la r\'eparation achev\'ee et l'urgence de l'intervention retomb\'ee. Ce
+s\'equencement volontaire --- peu de champs au moment o\`u le technicien est
+le plus sollicit\'e, davantage une fois la panne r\'esolue --- \'evite de
+faire porter la charge de saisie sur le moment le moins propice \`a une
+saisie soigneuse, cause identifi\'ee de la saisie libre et peu fiable qui
+caract\'erisait le classeur Excel existant.
+
+\paragraph{Mise en page mobile-first pour l'\'ecran de r\'eparation.}
+L'\'ecran de r\'eparation a \'et\'e con\c{c}u d'abord pour l'affichage mobile,
+puis adapt\'e \`a l'\'ecran plus large d'un poste fixe --- d\'emarche inverse
+de celle usuellement suivie pour une application de gestion --- car
+l'observation du terrain en d\'ebut de stage a montr\'e que
+la majorit\'e des saisies en cours de r\'eparation se font depuis un
+t\'el\'ephone port\'e par le technicien plut\^ot que depuis un poste fixe,
+rarement \`a proximit\'e imm\'ediate de la machine en panne. Concevoir
+d'abord pour la contrainte la plus stricte (largeur d'\'ecran r\'eduite,
+saisie \`a une main) puis \'etendre vers le poste fixe s'est r\'ev\'el\'e
+plus fiable que la d\'emarche inverse, qui aurait risqu\'e de produire une
+mise en page dense reposant sur un espace disponible que l'\'ecran mobile
+n'offre pas.
+
+\paragraph{Bandes de risque color\'ees et lisibilit\'e pour le daltonisme.}
+Le classement des machines par niveau de risque s'appuie sur
+trois bandes --- rouge, orange, vert --- choisies pour leur association
+imm\'ediate et intuitive au niveau d'urgence dans un contexte industriel
+d\'ej\`a familier de la signalisation par code couleur (arr\^ets d'urgence,
+signal\'etique de s\'ecurit\'e). Le daltonisme le plus fr\'equent
+(deutéranomalie, confusion rouge/vert) rend n\'eanmoins un code reposant sur
+la seule teinte insuffisant pour une partie des utilisateurs~: chaque bande
+de risque est donc doubl\'ee d'un second signal ind\'ependant de la couleur
+--- le libell\'e textuel du niveau (\guillemotleft~\'elev\'e\guillemotright,
+\guillemotleft~mod\'er\'e\guillemotright, \guillemotleft~faible\guillemotright)
+affich\'e syst\'ematiquement \`a c\^ot\'e de la pastille de couleur, et un
+tri par ordre de risque d\'ecroissant qui reste exploitable sans distinguer
+les couleurs. Les teintes retenues visent en outre un contraste suffisant
+avec le texte affich\'e par-dessus, plut\^ot que des couleurs vives
+choisies pour leur seul impact visuel.
+
+\paragraph{Interface exclusivement en fran\c{c}ais.}
+Aucune internationalisation n'a \'et\'e mise en place~: l'interface est
+enti\`erement r\'edig\'ee en fran\c{c}ais, langue de travail unique du site
+de Tanger observ\'ee tout au long du stage, aussi bien dans les \'echanges
+oraux que dans le classeur Excel existant lui-m\^eme. Ajouter
+une couche de traduction aurait repr\'esent\'e un effort de d\'eveloppement
+non justifi\'e par un besoin r\'eel exprim\'e par le d\'epartement
+Maintenance, et aurait risqu\'e d'introduire une ambigu\"it\'e de vocabulaire
+m\'etier (types de panne, statuts d'intervention) l\`a o\`u les termes
+fran\c{c}ais employ\'es sur le terrain font d\'ej\`a r\'ef\'erence sans
+\'equivoque. Ce choix constitue n\'eanmoins une
+limite explicite en cas d'extension future \`a un site non francophone du
+groupe, discut\'ee plus loin dans ce chapitre.
+
+\section{Tests et validation}
+La qualit\'e du back-end a \'et\'e assur\'ee par une suite de tests
+automatis\'es, ex\'ecut\'ee avec pytest \`a chaque modification significative
+du code. Le tableau ci-dessous pr\'esente les principaux cas de test, choisis
+pour couvrir les points les plus \`a risque de l'application~: le calcul des
+indicateurs, le module pr\'edictif, la limitation du d\'ebit d'appels \`a
+l'assistant conversationnel et le m\'ecanisme de sauvegarde.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}X l@{}}
+\toprule
+\textbf{Fichier de test} & \textbf{Objectif} & \textbf{R\'esultat} \\
+\midrule
+\texttt{test\_reliability.py} & V\'erifier l'ajustement du mod\`ele de
+  fiabilit\'e Weibull et la coh\'erence des probabilit\'es produites
+  ($\in[0,1]$, croissantes avec l'horizon). & Succ\`es \\
+\texttt{test\_features.py} & V\'erifier le calcul des variables par machine
+  (fen\^etres glissantes 30/90~jours) sur des historiques synth\'etiques aux
+  bornes connues. & Succ\`es \\
+\texttt{test\_rate\_limit.py} & V\'erifier que l'assistant conversationnel
+  refuse les appels au-del\`a du quota configur\'e par utilisateur et par
+  fen\^etre de temps. & Succ\`es \\
+\texttt{test\_backups.py} & V\'erifier la cr\'eation, le t\'el\'echargement et
+  la purge des sauvegardes selon la politique de conservation. & Succ\`es \\
+\bottomrule
+\end{tabularx}
+\caption{Principaux cas de test automatis\'es}
+\end{table}
+
+\noindent Au-del\`a des tests automatis\'es, chaque version livrable a fait
+l'objet d'une validation manuelle avec le Responsable M\'ethode, sur des
+sc\'enarios refl\'etant l'usage r\'eel~: saisie d'une intervention depuis un
+t\'el\'ephone en atelier, import d'un fichier Excel authentique du site,
+lecture des indicateurs sur une p\'eriode connue et comparaison avec les
+chiffres pr\'ec\'edemment calcul\'es manuellement.
+
+\section{Gestion de version et qualit\'e du code}
+Bien que men\'e par un stagiaire unique, le d\'eveloppement a suivi une
+discipline de gestion de version et de qualit\'e du code proche des pratiques
+d'\'equipe, afin de garder un historique exploitable et un code relisible par
+l'encadrant professionnel.
+
+\subsection{Organisation du d\'ep\^ot et des branches}
+Le code est versionn\'e avec Git et h\'eberg\'e sur GitHub. La branche
+principale refl\`ete en permanence une version fonctionnelle de
+l'application~: chaque fonctionnalit\'e notable (module pr\'edictif, assistant
+conversationnel, import de fichiers) a \'et\'e d\'evelopp\'ee sur une branche
+d\'edi\'ee, valid\'ee localement puis fusionn\'ee une fois op\'erationnelle,
+plut\^ot que d\'evelopp\'ee directement sur la branche principale. Cette
+organisation, m\^eme sans second d\'eveloppeur imposant une revue de pull
+request formelle, a permis de d\'elimiter clairement le p\'erim\`etre de
+chaque version livrable list\'ee en annexe~D et d'isoler les correctifs
+(section~4.6) de l'ajout de fonctionnalit\'es.
+
+\subsection{Discipline de commit}
+Les messages de commit d\'ecrivent l'intention du changement plut\^ot que son
+seul contenu technique (par exemple \guillemotleft~corriger le rejet \`a
+l'import des interventions encore ouvertes\guillemotright{} plut\^ot que
+\guillemotleft~modification de import.py\guillemotright), afin qu'un historique
+consult\'e a posteriori --- notamment lors de la r\'edaction de la section~4.6
+--- reste compr\'ehensible sans devoir relire le diff correspondant. Les
+commits sont volontairement cibl\'es sur un seul changement logique~: un
+correctif de bogue et l'ajout d'une fonctionnalit\'e ind\'ependante ne sont
+jamais m\'elang\'es dans un m\^eme commit, ce qui facilite l'identification
+de l'origine d'une r\'egression le cas \'ech\'eant.
+
+\subsection{Relecture et validation avec l'encadrant}
+En l'absence d'une seconde personne d\'eveloppant sur le m\^eme code, la
+fonction de relecture a \'et\'e assur\'ee diff\'eremment~: les d\'emonstrations
+de fin d'it\'eration au Responsable M\'ethode (section~1.4) ont jou\'e un
+r\^ole de validation fonctionnelle r\'eguli\`ere, compl\'et\'ees par des points
+d'avancement technique o\`u les choix de conception les plus structurants
+(s\'eparation \texttt{Intervention} / \texttt{InterventionSegment}, born\'ee
+\`a trois tours de la boucle agentique, section~3.3) ont \'et\'e expos\'es et
+discut\'es avant d'\^etre fig\'es, plut\^ot que d\'ecid\'es unilat\'eralement
+puis pr\'esent\'es a posteriori.
+
+\subsection{Suite de tests automatis\'es dans le flux de travail}
+La suite de tests \texttt{pytest} pr\'esent\'ee ci-dessus
+(\texttt{test\_reliability.py}, \texttt{test\_features.py},
+\texttt{test\_rate\_limit.py}, \texttt{test\_backups.py}) n'intervient pas
+uniquement en fin de d\'eveloppement~: elle est ex\'ecut\'ee localement avant
+chaque fusion d'une branche de fonctionnalit\'e vers la branche principale,
+de fa\c{c}on \`a ne jamais fusionner un changement qui casserait un
+comportement d\'ej\`a valid\'e. Les tests portant sur le module pr\'edictif
+(\texttt{test\_reliability.py}, \texttt{test\_features.py}) se sont
+r\'ev\'el\'es particuli\`erement utiles \`a chaque ajustement du mod\`ele
+\'evoqu\'e en section~1.4~: ils garantissent, ind\'ependamment des r\'esultats
+de backtesting, que les probabilit\'es produites restent born\'ees dans
+$[0,1]$ et croissantes avec l'horizon d'estimation, propri\'et\'es que
+l'observation d'un seul exemple de sortie ne suffit pas \`a v\'erifier de
+mani\`ere fiable. Le test du m\'ecanisme de sauvegarde
+(\texttt{test\_backups.py}) a de la m\^eme fa\c{c}on \'et\'e ajout\'e
+d\`es la conception de la politique de conservation glissante
+(annexe~C), avant m\^eme la premi\`ere ex\'ecution r\'eelle en production,
+pour s\'ecuriser un m\'ecanisme dont une d\'efaillance silencieuse
+n'aurait \'et\'e d\'ecouverte qu'au moment o\`u une restauration devenait
+n\'ecessaire --- soit trop tard pour la corriger sans perte.
+
+\noindent Au-del\`a des tests automatis\'es, la qualit\'e du code s'est
+appuy\'ee sur le typage syst\'ematique du back-end (annotations Python et
+sch\'emas Pydantic pour chaque point d'entr\'ee de l'API, section~2.3) et du
+front-end (TypeScript), qui font remonter \`a la compilation ou \`a
+l'ex\'ecution des sch\'emas une grande partie des erreurs qu'une relecture
+manuelle risquerait de manquer, notamment aux points de couture entre
+l'interface et l'API o\`u une seule personne d\'eveloppant les deux c\^ot\'es
+peut plus facilement laisser une incoh\'erence non d\'etect\'ee.
+
+\section{Limites de la version actuelle}
+La version livr\'ee \`a l'issue du stage r\'epond \`a l'ensemble des besoins
+fonctionnels du chapitre~2, mais reste, comme tout premier d\'eploiement
+r\'ealis\'e dans un d\'elai de sept semaines, porteuse de limites
+assum\'ees. Les recenser explicitement ici, plut\^ot que de les laisser
+appara\^itre uniquement en creux dans les perspectives d'\'evolution de la
+conclusion g\'en\'erale, permet d'en distinguer clairement l'origine~: un
+choix de p\'erim\`etre d\'elib\'er\'e, et non un d\'efaut non identifi\'e.
+
+\paragraph{Absence de mode hors-ligne sur mobile.}
+L'interface mobile utilis\'ee par les techniciens en atelier
+suppose une connexion r\'eseau disponible~: une saisie
+tent\'ee dans une zone de l'atelier mal couverte \'echoue sans possibilit\'e
+de mise en file d'attente locale et de synchronisation diff\'er\'ee. Le
+contournement actuel --- la saisie r\'etroactive d'une intervention pass\'ee
+--- reste fonctionnel mais reporte la charge de m\'emorisation
+des d\'etails de l'intervention sur le technicien plut\^ot que de
+l'automatiser.
+
+\paragraph{Absence d'alerte automatique sur franchissement de bande de risque.}
+Le passage d'une machine en bande de risque \'elev\'e (rouge) n'est visible
+qu'\`a la consultation volontaire de la page des pr\'edictions par
+l'administrateur~: aucune notification --- courriel, message applicatif ---
+n'est d\'eclench\'ee automatiquement lors de ce franchissement. Cette limite
+reporte sur l'administrateur la responsabilit\'e de consulter
+r\'eguli\`erement le classement des risques, plut\^ot que d'\^etre averti
+proactivement au moment o\`u le niveau de risque change.
+
+\paragraph{D\'eploiement mono-serveur, sans haute disponibilit\'e.}
+L'architecture retenue repose sur un unique serveur h\'ebergeant l'ensemble
+des conteneurs applicatifs~: en cas de panne mat\'erielle de ce serveur,
+l'application devient indisponible jusqu'\`a son r\'etablissement, malgr\'e
+la politique de sauvegarde quotidienne (annexe~C) qui garantit la
+r\'ecup\'eration des donn\'ees mais pas la continuit\'e du service
+lui-m\^eme. Un m\'ecanisme de bascule automatique vers un serveur de secours
+(haute disponibilit\'e) n'entrait pas dans le p\'erim\`etre d'un stage de
+sept semaines, et aurait par ailleurs exig\'e une infrastructure et une
+comp\'etence d'exploitation que le site ne poss\`ede pas en interne pour ce
+type d'application.
+
+\paragraph{R\'eentra\^inement du mod\`ele pr\'edictif d\'eclench\'e manuellement.}
+Le classifieur de niveau~2 n'est pas r\'eentra\^in\'e selon un
+calendrier automatique~: son r\'eentra\^inement, suivi du cycle de
+backtesting et de promotion \'eventuelle au rang de champion,
+reste d\'eclench\'e manuellement par l'administrateur.
+Cette limite est sans cons\'equence imm\'ediate sur la fiabilit\'e des
+pr\'edictions --- le mod\`ele statistique de base reste toujours disponible
+en champion par d\'efaut --- mais signifie que le classifieur peut, en
+l'absence de d\'eclenchement r\'egulier, s'appuyer sur un historique
+d'entra\^inement qui ne refl\`ete plus les semaines les plus r\'ecentes.
+
+\paragraph{Absence de support multilingue.}
+Conform\'ement au choix justifi\'e plus haut dans ce chapitre, l'interface
+est exclusivement en fran\c{c}ais~; aucune couche d'internationalisation n'a
+\'et\'e mise en place. Cette limite n'a aucune incidence sur l'usage actuel
+du site de Tanger, mais constituerait un pr\'ealable \`a lever avant toute
+extension \`a un site non francophone du groupe APTIV, \'evoqu\'ee en
+perspective dans la conclusion g\'en\'erale.
+
+\noindent Ces limites ne remettent pas en cause l'atteinte du besoin exprim\'e
+au chapitre~2~: elles d\'elimitent le p\'erim\`etre exact de la version
+livr\'ee et fournissent, pour chacune, une base concr\`ete aux pistes
+d'\'evolution discut\'ees en conclusion g\'en\'erale.
+
+\section{Difficult\'es rencontr\'ees et solutions apport\'ees}
+Plusieurs difficult\'es concr\`etes ont \'emaill\'e le d\'eveloppement~;
+chacune a donn\'e lieu \`a une correction dont le raisonnement est
+r\'esum\'e ci-dessous, \`a titre d'illustration de la d\'emarche de
+d\'ebogage suivie durant le stage.
+
+\paragraph{Suppression des donn\'ees et contraintes d'int\'egrit\'e.}
+La fonctionnalit\'e de r\'einitialisation des donn\'ees \'echouait par une
+violation de contrainte de cl\'e \'etrang\`ere~: les interventions
+r\'ef\'eren\c{c}aient encore des \'equipements que la suppression tentait de
+retirer avant elles. La correction a consist\'e \`a ordonner explicitement les
+suppressions en respectant les d\'ependances du sch\'ema (interventions avant
+\'equipements, \'equipements avant lignes) plut\^ot que de s'en remettre \`a
+l'ordre implicite des requ\^etes.
+
+\paragraph{Interventions encore ouvertes rejet\'ees \`a l'import.}
+Certaines lignes d'un fichier d'historique r\'eel \'etaient rejet\'ees \`a
+l'import faute d'heure de fin renseign\'ee, alors qu'une absence d'heure de
+fin signifie l\'egitimement qu'une intervention est encore en cours. La
+validation a \'et\'e corrig\'ee pour accepter ces lignes et cr\'eer
+l'intervention correspondante avec le statut \guillemotleft~en cours
+\guillemotright{} plut\^ot que de la rejeter comme une ligne incompl\`ete.
+
+\paragraph{R\'eponses de l'assistant non appuy\'ees sur les donn\'ees.}
+Les premi\`eres versions de l'assistant conversationnel pouvaient produire des
+r\'eponses plausibles mais non v\'erifi\'ees, faute d'\^etre syst\'ematiquement
+appuy\'ees sur un appel d'outil interrogeant la base de donn\'ees. La
+correction a consist\'e \`a exiger explicitement, dans les instructions du
+mod\`ele, qu'aucune valeur chiffr\'ee ne soit avanc\'ee sans provenir d'un
+appel d'outil trac\'e, et \`a fournir un outil suppl\'ementaire l\`a o\`u une
+question fr\'equente ne trouvait pas de r\'eponse dans la bo\^ite \`a outils
+existante.
+
+\paragraph{Mise en page de la page Gestion du catalogue.}
+L'affichage de la hi\'erarchie Projet~/~Ligne~/~\'Equipement ne remplissait
+pas la hauteur disponible de l'\'ecran, obligeant \`a faire d\'efiler la page
+enti\`ere m\^eme pour une liste courte. Plusieurs it\'erations ont \'et\'e
+n\'ecessaires pour identifier la cause~: un conteneur parent sans hauteur
+minimale explicite emp\^echait les r\`egles de mise en page flexible de se
+propager correctement aux \'el\'ements enfants. La correction a fix\'e la
+hauteur minimale sur la cha\^ine compl\`ete de conteneurs parents, avec un
+d\'efilement localis\'e \`a la seule liste plut\^ot qu'\`a la page enti\`ere.
+
+\section{Conclusion}
+Ce chapitre a pr\'esent\'e l'environnement de r\'ealisation, les principales
+interfaces d\'evelopp\'ees, la strat\'egie de tests suivie ainsi que les
+principales difficult\'es rencontr\'ees durant le d\'eveloppement,
+concr\'etisant la conception expos\'ee au chapitre pr\'ec\'edent.
+
+\clearpage
+
+% =============================================================== conclusion
+\chapter*{Conclusion g\'en\'erale}
+\addcontentsline{toc}{chapter}{Conclusion g\'en\'erale}
+\markboth{Conclusion g\'en\'erale}{}
+
+\noindent Ce stage nous a permis de concevoir et de d\'evelopper, pour le
+d\'epartement Maintenance d'APTIV Tanger, une plateforme web qui remplace un
+suivi jusque-l\`a tenu manuellement sur un classeur Excel partag\'e. La
+solution mise en \oe{}uvre couvre l'ensemble du besoin exprim\'e au
+chapitre~2~: saisie guid\'ee des interventions par les techniciens, calcul
+automatique des indicateurs de performance (disponibilit\'e, MTTR, MTBF), et
+un module de pr\'ediction des pannes qui exploite l'historique d\'esormais
+structur\'e en base de donn\'ees pour classer les machines par niveau de
+risque --- une fonctionnalit\'e qu'un simple fichier Excel ne pouvait pas
+offrir. Un assistant conversationnel compl\`ete l'ensemble en permettant
+d'interroger cet historique en langage naturel. D'un point de vue personnel,
+ce stage a \'et\'e l'occasion de mettre en pratique, sur un cas r\'eel et sur
+la dur\'ee, l'ensemble du cycle de d\'eveloppement d'une application~: de
+l'analyse des besoins jusqu'au d\'eploiement, en passant par la conception
+d'un mod\`ele de donn\'ees et l'int\'egration d'un module d'apprentissage
+automatique. Le principal point \`a am\'eliorer, avec le recul, concerne le
+volume d'historique encore limit\'e pour entra\^iner le mod\`ele pr\'edictif~;
+la pr\'ecision des pr\'edictions devrait continuer \`a s'affiner \`a mesure
+que la plateforme accumule des donn\'ees en production, le classifieur de
+niveau~2 n'\'etant appel\'e \`a remplacer le mod\`ele statistique de base que
+lorsque le backtesting confirmera un gain suffisant.
+
+\medskip
+\noindent Plusieurs pistes d'\'evolution se dégagent de ce premier
+d\'eploiement. Une application mobile d\'edi\'ee aux techniciens,
+compl\'ementaire \`a l'interface web actuelle d\'ej\`a utilisable sur mobile,
+permettrait de tirer parti de fonctionnalit\'es natives (notifications
+push lors de l'assignation d'une intervention, mode hors-ligne pour les
+zones de l'atelier mal couvertes par le r\'eseau). Sur le plan pr\'edictif,
+l'ajout de variables issues de capteurs (vibration, temp\'erature) l\`a o\`u
+ils existent d\'ej\`a sur certaines lignes enrichirait le mod\`ele
+au-del\`a du seul historique d'interventions. Enfin, une extension \`a
+d'autres sites du groupe APTIV confirmerait la g\'en\'ericit\'e de la
+d\'emarche retenue, le mod\`ele de donn\'ees ayant \'et\'e con\c{c}u sans
+hypoth\`ese sp\'ecifique au site de Tanger.
+
+\clearpage
+
+% ============================================================= bibliographie
+\chapter*{Bibliographie et N\'etographie}
+\addcontentsline{toc}{chapter}{Bibliographie et N\'etographie}
+\markboth{Bibliographie et N\'etographie}{}
+
+\section*{Bibliographie}
+\begin{itemize}
+  \item ROQUES, Pascal. \emph{UML~2 par la pratique --- \'Etudes de cas et
+    exercices corrig\'es}, Paris, Eyrolles, 5\textsuperscript{e}~\'edition,
+    2006, 358~p.
+  \item GILLENSON, Mark~L. \emph{Fundamentals of Database Management
+    Systems}, Wiley, 2\textsuperscript{e}~\'edition, 2011, 648~p.
+\end{itemize}
+
+\section*{N\'etographie}
+\begin{itemize}
+  \item \url{https://fastapi.tiangolo.com/}~: documentation officielle du
+    framework FastAPI.
+  \item \url{https://react.dev/}~: documentation officielle de React.
+  \item \url{https://www.postgresql.org/docs/}~: documentation officielle de
+    PostgreSQL.
+  \item \url{https://docs.sqlalchemy.org/}~: documentation officielle de
+    l'ORM SQLAlchemy.
+  \item \url{https://docs.docker.com/compose/}~: documentation officielle de
+    Docker Compose.
+  \item \url{https://scikit-learn.org/stable/}~: documentation officielle de
+    scikit-learn, utilis\'ee pour le module de pr\'ediction des pannes.
+\end{itemize}
+
+\clearpage
+
+% ==================================================================== annexes
+\chapter*{Annexes}
+\addcontentsline{toc}{chapter}{Annexes}
+\markboth{Annexes}{}
+
+\section*{Annexe A --- Principaux points d'entr\'ee de l'API}
+Le tableau ci-dessous liste les principaux points d'entr\'ee expos\'es par
+l'API REST, group\'es par domaine fonctionnel.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+\textbf{M\'ethode / route} & \textbf{Description} & \textbf{R\^ole requis} \\
+\midrule
+POST /auth/login & Authentification et \'emission du jeton JWT & Public \\
+GET /interventions & Liste des interventions, avec filtres & Technicien \\
+POST /interventions & D\'emarrage d'une intervention & Technicien \\
+PATCH /interventions/\{id\}/close & Cl\^oture d'une intervention & Technicien \\
+GET /kpi/summary & Indicateurs agr\'eg\'es (disponibilit\'e, MTTR, MTBF) & Administrateur \\
+GET /predictions & Classement des machines par risque & Administrateur \\
+POST /assistant/ask & Question en langage naturel \`a l'assistant & Administrateur \\
+POST /imports & D\'ep\^ot d'un fichier \`a importer & Administrateur \\
+GET /backups & Liste des sauvegardes disponibles & Administrateur \\
+POST /backups/\{id\}/restore & Restauration d'une sauvegarde & Administrateur \\
+\bottomrule
+\end{tabularx}
+\caption{Extrait des principaux points d'entr\'ee de l'API REST}
+\end{table}
+
+\section*{Annexe B --- Types de panne standardis\'es}
+Afin de fiabiliser le calcul des indicateurs de type Pareto, les
+interventions sont cat\'egoris\'ees selon une liste ferm\'ee de types de
+panne, d\'efinie avec le Responsable M\'ethode \`a partir des cat\'egories
+d\'ej\`a en usage dans le classeur Excel historique~:
+
+\begin{itemize}
+  \item \textbf{M\'ecanique}~: usure, casse ou d\'esalignement d'un
+    composant m\'ecanique~;
+  \item \textbf{\'Electrique}~: d\'efaut de c\^ablage, capteur ou
+    actionneur d\'efaillant~;
+  \item \textbf{Pneumatique}~: fuite ou perte de pression sur un circuit
+    d'air comprim\'e~;
+  \item \textbf{Logiciel / automate}~: erreur de programme sur l'automate
+    pilotant la machine~;
+  \item \textbf{Qualit\'e mati\`ere}~: arr\^et li\'e \`a un d\'efaut de la
+    mati\`ere premi\`ere plut\^ot qu'\`a la machine elle-m\^eme~;
+  \item \textbf{Autre}~: cat\'egorie de repli lorsque la cause ne
+    correspond \`a aucune des cat\'egories pr\'ec\'edentes, utilis\'ee comme
+    valeur par d\'efaut du dictionnaire de donn\'ees (section~3.3.3).
+\end{itemize}
+
+\section*{Annexe C --- Politique de sauvegarde}
+La sauvegarde automatique quotidienne de la base de donn\'ees est d\'eclench\'ee
+par un conteneur d\'edi\'e de l'architecture Docker Compose (section~3.4.2),
+ind\'ependant du conteneur applicatif. Chaque sauvegarde est un export complet
+au format SQL, horodat\'e et conserv\'e selon une politique glissante~: les
+sauvegardes des sept derniers jours sont conserv\'ees individuellement, au-del\`a
+seule une sauvegarde hebdomadaire est conserv\'ee. Une sauvegarde peut
+\'egalement \^etre d\'eclench\'ee manuellement par l'administrateur avant toute
+op\'eration \`a risque (import massif, r\'einitialisation des donn\'ees de
+d\'emonstration), et restaur\'ee soit depuis l'interface d'administration, soit
+directement en base via l'ex\'ecution du fichier SQL export\'e.
+
+\section*{Annexe D --- Journal des versions livr\'ees}
+Conform\'ement \`a la d\'emarche it\'erative pr\'esent\'ee en
+section~1.4, le tableau ci-dessous retrace les versions livr\'ees durant le
+stage.
+
+\begin{table}[htbp]\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Version} & \textbf{Contenu} \\
+\midrule
+V1 & Authentification, catalogue, suivi des interventions (d\'emarrer /
+  c\'eder / cl\^oturer) \\
+V2 & Tableaux de bord et indicateurs KPI, export Excel \\
+V3 & Module de pr\'ediction des pannes (mod\`ele statistique puis
+  classifieur) \\
+V4 & Assistant conversationnel, import de fichiers, sauvegardes
+  automatiques \\
+V5 (finale) & Corrections issues des tests et de la validation avec le
+  Responsable M\'ethode, documentation \\
+\bottomrule
+\end{tabularx}
+\caption{Journal des versions livr\'ees durant le stage}
+\end{table}
+
+\end{document}
