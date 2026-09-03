@@ -643,7 +643,7 @@ def assistant_architecture():
     reponse = box(0.3, 1.8, 2.6, 1.6, "Réponse", ["+ trace des outils", "appelés"], fill="#eceef0")
     boucle = box(3.6, 3.9, 2.9, 2.0, "Boucle agentique", ["3 tours maximum"])
     modele = box(3.9, 7.4, 2.3, 1.3, "Modèle de langage", ["raisonne, rédige", "ne calcule pas"])
-    outils = box(7.3, 3.9, 2.6, 2.0, "Boîte à outils", ["16 outils"])
+    outils = box(7.3, 3.9, 2.6, 2.0, "Boîte à outils", ["17 outils"])
     bdd = box(10.9, 4.15, 1.7, 1.5, "Base de\ndonnées", ["source unique", "de vérité"], fill="#eceef0")
 
     arrow((question[0] + question[2], question[1] + question[3] / 2), (boucle[0], boucle[1] + boucle[3] * 0.7))
@@ -661,7 +661,7 @@ def assistant_architecture():
     tool_groups = [
         "KPI, Pareto,\ncomparaisons",
         "Recherche de cas\nsimilaires (RAG)",
-        "Regroupement des\nmodes de défaillance",
+        "Modes de défaillance,\nanalyse détaillée",
         "Risques prédictifs\ncourants",
     ]
     ty = 3.55
