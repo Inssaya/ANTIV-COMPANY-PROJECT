@@ -4,10 +4,18 @@
 """Application settings, loaded from environment variables (see .env.example)."""
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    # Managed hosts (Render, Heroku, Fly, Railway) hand out the connection
+    # string as `postgres://...`, which SQLAlchemy 2 refuses with
+    # "Can't load plugin: sqlalchemy.dialects:postgres". Pasting the platform's
+    # value verbatim then killed the container on every boot — `alembic upgrade
+    # head` aborted before the first migration and the entrypoint exited 1. The
+    # validator below rewrites the scheme, so any of these forms works:
+    #   postgres://  postgresql://  postgresql+psycopg2://
     database_url: str = "postgresql+psycopg2://maintenance:maintenance@db:5432/maintenance"
     jwt_secret: str = "dev-secret-do-not-use-in-production"
     jwt_expire: int = 720  # minutes; long-lived so technicians stay logged in a full shift
@@ -89,6 +97,19 @@ class Settings(BaseSettings):
     ai_report_enabled: bool = True
 
     model_config = {"env_file": ".env", "extra": "ignore"}
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        """Force the psycopg2 dialect on a bare PostgreSQL URL.
+
+        Only the scheme is touched: credentials, host, database and query
+        parameters are left exactly as given.
+        """
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg2://" + value[len(prefix):]
+        return value
 
 
 @lru_cache

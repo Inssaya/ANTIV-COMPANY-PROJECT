@@ -103,6 +103,10 @@ def start_scheduler() -> BackgroundScheduler | None:
         return _scheduler
 
     scheduler = BackgroundScheduler(timezone=settings.local_timezone)
+    # The two weekly jobs run an hour after the nightly slot. Wrap at midnight:
+    # PREDICTION_RUN_HOUR=23 gives hour=24, which CronTrigger rejects outright —
+    # the exception escaped the lifespan handler and the process died on boot.
+    hour_after = (settings.prediction_run_hour + 1) % 24
     scheduler.add_job(
         _nightly_job,
         CronTrigger(hour=settings.prediction_run_hour, minute=0),
@@ -113,7 +117,7 @@ def start_scheduler() -> BackgroundScheduler | None:
     # Weekly self-check: Sunday, one hour after the nightly scoring slot.
     scheduler.add_job(
         _weekly_ml_job,
-        CronTrigger(day_of_week="sun", hour=settings.prediction_run_hour + 1, minute=0),
+        CronTrigger(day_of_week="sun", hour=hour_after, minute=0),
         id="weekly_ml_self_check",
         replace_existing=True,
         misfire_grace_time=3600,
@@ -122,7 +126,7 @@ def start_scheduler() -> BackgroundScheduler | None:
     if settings.ai_report_enabled:
         scheduler.add_job(
             _weekly_report_job,
-            CronTrigger(day_of_week="mon", hour=settings.prediction_run_hour + 1, minute=30),
+            CronTrigger(day_of_week="mon", hour=hour_after, minute=30),
             id="weekly_ai_report",
             replace_existing=True,
             misfire_grace_time=3600,

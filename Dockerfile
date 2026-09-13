@@ -31,7 +31,9 @@ COPY --from=frontend /frontend/dist ./static
 RUN mkdir -p /models
 
 EXPOSE 8000
-# Apply migrations, seed the initial admin, then start the API server.
-# Honour $PORT when the platform injects one (Render, Fly, etc.); fall back to
-# 8000 for local docker-compose.
-CMD ["sh", "-c", "alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Wait for the database, apply migrations, seed the initial admin, then serve.
+# See backend/docker-entrypoint.sh: the previous inline `&&` chain exited 1 —
+# taking the whole container with it — whenever Postgres was a few seconds
+# slower to come up than the app.
+RUN chmod +x ./docker-entrypoint.sh
+CMD ["./docker-entrypoint.sh"]
