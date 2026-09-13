@@ -25,30 +25,11 @@ DB_WAIT_TIMEOUT="${DB_WAIT_TIMEOUT:-90}"      # seconds to wait for the first co
 MIGRATE_RETRIES="${MIGRATE_RETRIES:-5}"       # attempts at `alembic upgrade head`
 
 # ---- 1. Wait until the database accepts connections -------------------------
-# Asks SQLAlchemy, not pg_isready: it uses the very DATABASE_URL the app will
-# use, so a wrong host or bad credentials surface here instead of looking ready.
-echo "entrypoint: waiting for the database (up to ${DB_WAIT_TIMEOUT}s)..."
-python - "$DB_WAIT_TIMEOUT" <<'PY'
-import sys, time
-from sqlalchemy import create_engine, text
-from app.config import get_settings
-
-deadline = time.monotonic() + float(sys.argv[1])
-engine = create_engine(get_settings().database_url, pool_pre_ping=True)
-last = None
-while True:
-    try:
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        print("entrypoint: database is up.")
-        break
-    except Exception as exc:  # not ready yet, or not reachable at all
-        last = exc
-        if time.monotonic() >= deadline:
-            print(f"entrypoint: database still unreachable: {last}", file=sys.stderr)
-            sys.exit(1)
-        time.sleep(2)
-PY
+# See app/dbwait.py. It goes through SQLAlchemy and the app's own DATABASE_URL
+# rather than pg_isready, so a wrong host, user or database surfaces here at
+# deploy time; and it separates "not up yet" (retry until DB_WAIT_TIMEOUT) from
+# "this will never work" (stop at once and print what to fix).
+python -m app.dbwait "$DB_WAIT_TIMEOUT"
 
 # ---- 2. Migrate, retrying transient failures --------------------------------
 attempt=1

@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from apscheduler.schedulers.background import BackgroundScheduler
 
+from app import dbwait
 from app.config import Settings
 from app.predictive import scheduler as scheduler_mod
 
@@ -104,3 +105,95 @@ def test_entrypoint_waits_and_retries_instead_of_exiting_on_the_first_failure():
     assert "python -m app.seed ||" in body
     # uvicorn takes over PID 1 so the platform's SIGTERM is a clean shutdown.
     assert "exec uvicorn" in body
+
+
+# --------------------------------------------------------- connection failures
+# The exact line the Supabase-backed deploy printed before dying, kept verbatim
+# so a reworded matcher cannot silently stop recognizing it.
+SUPABASE_TENANT_ERROR = (
+    '(psycopg2.OperationalError) connection to server at '
+    '"aws-0-eu-west-1.pooler.supabase.com" (34.241.16.247), port 5432 failed: '
+    'FATAL:  (ENOTFOUND) tenant/user postgres.gsonvjkxxcsqaqilnriz not found'
+)
+
+
+def test_supabase_tenant_error_is_permanent_and_explained():
+    hint = dbwait.classify(SUPABASE_TENANT_ERROR)
+    assert hint is not None, "retrying this for 90s helps nobody"
+    # The hint has to name the three things that actually produce it.
+    assert "postgres.<project-ref>" in hint
+    assert "aws-0-" in hint and "aws-1-" in hint
+    assert "paused" in hint
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        # Postgres not up yet — the case the wait loop exists for.
+        '(psycopg2.OperationalError) connection to server at "db" (172.18.0.2), '
+        "port 5432 failed: Connection refused",
+        "(psycopg2.OperationalError) the database system is starting up",
+        '(psycopg2.OperationalError) could not translate host name "db" to address: '
+        "Temporary failure in name resolution",
+        "(psycopg2.OperationalError) server closed the connection unexpectedly",
+    ],
+)
+def test_transient_failures_keep_retrying(message):
+    assert dbwait.classify(message) is None
+
+
+@pytest.mark.parametrize(
+    "message, expected_in_hint",
+    [
+        ("FATAL:  password authentication failed for user \"postgres\"", "percent-encoded"),
+        ('FATAL:  database "maintenanc" does not exist', "database name"),
+        ("FATAL:  no pg_hba.conf entry for host", "sslmode=require"),
+    ],
+)
+def test_other_permanent_failures_are_explained(message, expected_in_hint):
+    hint = dbwait.classify(message)
+    assert hint is not None and expected_in_hint in hint
+
+
+def test_permanent_failure_stops_immediately_rather_than_waiting_out_the_timeout(monkeypatch):
+    """A misconfigured URL must not cost a 90s wait on every deploy attempt."""
+    slept = []
+    monkeypatch.setattr(dbwait.time, "sleep", lambda s: slept.append(s))
+
+    class _Boom:
+        def connect(self):
+            raise RuntimeError(SUPABASE_TENANT_ERROR)
+
+    monkeypatch.setattr(dbwait, "create_engine", lambda *a, **kw: _Boom())
+    with pytest.raises(SystemExit) as exc:
+        dbwait.wait_for_database(timeout=90)
+    assert exc.value.code == 1
+    assert slept == [], "a permanent error must not be retried at all"
+
+
+def test_transient_failure_is_retried_until_the_timeout(monkeypatch):
+    slept = []
+    monkeypatch.setattr(dbwait.time, "sleep", lambda s: slept.append(s))
+
+    class _Refused:
+        def connect(self):
+            raise RuntimeError("connection to server at \"db\" failed: Connection refused")
+
+    monkeypatch.setattr(dbwait, "create_engine", lambda *a, **kw: _Refused())
+    with pytest.raises(SystemExit):
+        dbwait.wait_for_database(timeout=5)
+    assert slept, "a transient error must be retried"
+
+
+def test_timeout_argument_falls_back_when_unset_or_unreadable(monkeypatch):
+    """`python -m app.dbwait "$DB_WAIT_TIMEOUT"` passes an empty string when the
+    variable is unset — refusing to start over that would be absurd."""
+    seen = []
+    monkeypatch.setattr(dbwait, "wait_for_database", lambda t: seen.append(t))
+    for argv in (["app.dbwait"], ["app.dbwait", ""], ["app.dbwait", "  "], ["app.dbwait", "abc"]):
+        monkeypatch.setattr(dbwait.sys, "argv", argv)
+        dbwait.main()
+    assert seen == [dbwait.DEFAULT_TIMEOUT] * 4
+    monkeypatch.setattr(dbwait.sys, "argv", ["app.dbwait", "30"])
+    dbwait.main()
+    assert seen[-1] == 30.0
